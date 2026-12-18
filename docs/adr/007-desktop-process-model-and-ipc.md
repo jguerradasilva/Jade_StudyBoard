@@ -98,6 +98,42 @@ Not verified: Windows and macOS, a packaged app, and hot reload in development.
 - External pages are opened by name from a fixed list (`links:open`); the renderer never passes
   a URL to `shell.openExternal`.
 
+### Capture browser (F5, F6, F7)
+
+- The capture browser is one `WebContentsView` inside the app window, created the first time it
+  is shown. It uses the session `persist:capture`, kept on disk so a sign-in lasts between runs,
+  and never the session of the app. It has no preload script, a sandboxed renderer, context
+  isolation, no Node and no `<webview>`.
+- Its session denies every permission, cancels every download and every `file:` request. The
+  session of the app does not serve `jade://` to it. Its pages may go to web addresses only; a
+  link that asks for a new window opens in the same view. A page can still blank itself
+  (`about:blank`); a page that is not on the web cannot be captured.
+- The user agent of the capture session is the one of the Chromium inside, without the name of
+  the app and of Electron: sites that check the browser treat an unknown name as unsupported.
+  The user drives this browser by hand; the app does not hide that it reads the page from the
+  user, and asks for the confirmation of each site first.
+- The renderer places the view (`capture:show` with a rectangle, clamped to the window) and
+  drives it through the contract: `capture:navigate` (a web address, or text that becomes one;
+  never a file, a page of the app or a script), `capture:history`, `capture:state`. The main
+  process sends `capture:stateChanged` events to the app window; the preload script exposes
+  `on(event, listener)` for the events named in the contract and no other.
+- `capture:run` is where the rules are applied, in the main process: no capture without a web
+  page; no capture of a site the user has not confirmed (F23). For a new site it reads the
+  site's `robots.txt` (without cookies) and returns `consent-needed` with what it says;
+  `capture:confirmConsent` stores the confirmation only for the site that is on show at that
+  moment, so the interface cannot confirm a site by naming it.
+- The capture pipeline (`src/main/capture/pipeline.ts`) runs the extraction script of core in
+  every frame, hands the raw results to `assembleCapture` in core, which validates them, and
+  then fetches the images through the capture session, so that images behind the sign-in are
+  reachable. Only responses the server calls an image are read, up to 15 MB each, and they are
+  scaled to 1568 px on the long edge. An image without an address, or one that cannot be
+  fetched, is cut from the rendered page when it is visible in the main frame. Screenshots are
+  the visible area or the whole page as viewport tiles. The page is scrolled for clips and
+  tiles and put back where it was; nothing is clicked or typed.
+- The result that crosses the bridge is the validated capture plus a description of each image
+  and screenshot. The bytes stay in the main process, in one pending capture, until the user
+  keeps or discards it (the capture panel, issue #17).
+
 ### Tests
 
 - The rules that can be stated without Electron (`security.ts`, `ipc.ts`, `database.ts`) are unit
@@ -106,6 +142,13 @@ Not verified: Windows and macOS, a packaged app, and hot reload in development.
   the baseline from the inside: preferences of the window, no Node globals, calls outside the
   contract refused, network, navigation and new windows blocked, a path outside the renderer
   directory not served. CI runs it under Xvfb.
+- The capture browser is tested in the real app against the fixture pages of core, served from
+  two local origins: text of every frame, hidden content, images, tiles, the refusal of a page
+  that tampers with the extraction, and the isolation (own session, no bridge, no Node, no app
+  page, no file, no permission, no download, no new window). Removing the download rule, the
+  separate session or the capture rules makes one of these tests fail. The navigation rule is
+  the exception: Chromium refuses the same navigations by itself, so the test shows the outcome
+  and the rule is a second barrier, covered as a function by a unit test.
 - One of these tests starts the app with `--log-net-log`, uses the text fields, and fails if
   Chromium's network log names any address outside the app. This is the check for "no request
   the user did not ask for"; watching a proxy or a firewall for a few runs is not.
@@ -116,8 +159,12 @@ Not verified: Windows and macOS, a packaged app, and hot reload in development.
   do anything the contract does not name, and each handler is testable without a window.
 - In development the renderer is loaded from the Vite server and the content security policy
   header is not applied; the request filter and the navigation rules still are.
-- The capture browser (ADR 004) gets its own session and its own navigation rules. It has no
+- The capture browser (ADR 004) has its own session and its own navigation rules. It has no
   preload script, so it cannot make IPC calls, and the sender check refuses it in any case.
+- The main process fetches image addresses a page names. It reaches what the page itself could
+  already load in that session, and keeps only what the server calls an image.
+- Pages in the capture browser can make any web request a browser can. Local-first applies to
+  the app, not to the sites the user chooses to open in it.
 - Left for the installer work: Electron fuses (`RunAsNode`, `EnableNodeCliInspectArguments`,
   ASAR integrity) and code signing.
 - No spell checking in text fields on Windows and Linux. Bringing it back means shipping the

@@ -44,6 +44,45 @@ afterEach(() => {
 });
 
 describe('key vault with a system keychain', () => {
+  it('keeps the last key when saves overlap, and leaves no temporary file behind', async () => {
+    const { cipher } = fakeCipher();
+    // Encryption that finishes in the opposite order of the calls, as a keychain may.
+    let pending = 0;
+    const slowCipher: KeyCipher = {
+      ...cipher,
+      encrypt: async (plain) => {
+        pending += 1;
+        await new Promise((resolve) => setTimeout(resolve, 30 - pending * 10));
+        return cipher.encrypt(plain);
+      },
+    };
+    const vault = createKeyVault(file, slowCipher);
+
+    const results = await Promise.allSettled([
+      vault.store(`${KEY}-first`),
+      vault.store(`${KEY}-second`),
+      vault.store(`${KEY}-third`),
+    ]);
+
+    expect(results.map((result) => result.status)).toEqual(['fulfilled', 'fulfilled', 'fulfilled']);
+    expect(await vault.read()).toBe(`${KEY}-third`);
+    expect(readdirSync(join(directory, 'nested'))).toEqual(['api-key.bin']);
+  });
+
+  it('does not bring an older key back when the keychain rotates during a save', async () => {
+    const { cipher, state } = fakeCipher();
+    const vault = createKeyVault(file, cipher);
+    await vault.store(`${KEY}-old`);
+    state.generation = 2;
+
+    // The read finds the old key under the old keychain key while a new key is being stored.
+    const [read] = await Promise.all([vault.read(), vault.store(`${KEY}-new`)]);
+
+    expect([`${KEY}-old`, `${KEY}-new`]).toContain(read);
+    expect(await vault.read()).toBe(`${KEY}-new`);
+    expect(readFileSync(file).toString().startsWith('v2:')).toBe(true);
+  });
+
   it('has no key at first', async () => {
     const vault = createKeyVault(file, fakeCipher().cipher);
     expect(await vault.storage()).toBe('vault');

@@ -2,6 +2,7 @@
 // safeStorage) in a file of its own, outside the database, exports and the sync file. The key is
 // read here, in the main process, and handed to the Claude client per call. It is never sent to
 // the renderer and never logged.
+import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 
@@ -31,15 +32,36 @@ export interface KeyVault {
 export function createKeyVault(file: string, cipher: KeyCipher): KeyVault {
   // Only used when there is no keychain.
   let sessionKey: string | null = null;
+  // Changes to the file run one at a time, in the order they were asked for: two saves that
+  // overlap must not write over each other's file.
+  let queue: Promise<unknown> = Promise.resolve();
+  const inTurn = <Value>(task: () => Promise<Value>): Promise<Value> => {
+    const result = queue.then(task);
+    queue = result.catch(() => undefined);
+    return result;
+  };
 
   const write = async (key: string): Promise<void> => {
     const data = await cipher.encrypt(key);
     await mkdir(dirname(file), { recursive: true });
     // Written next to the file and moved over it, so a crash cannot leave half a key behind.
-    const temporary = `${file}.tmp`;
-    await writeFile(temporary, data, { mode: 0o600 });
-    await rename(temporary, file);
+    const temporary = `${file}.${randomUUID()}.tmp`;
+    try {
+      await writeFile(temporary, data, { mode: 0o600 });
+      await rename(temporary, file);
+    } catch (error) {
+      await rm(temporary, { force: true });
+      throw error;
+    }
   };
+
+  // In its turn, and from the file as it is then: a key stored while this waited is the one that
+  // gets written again, never the older one that was read before.
+  const reEncrypt = (): Promise<void> =>
+    inTurn(async () => {
+      const { text, shouldReEncrypt } = await cipher.decrypt(await readFile(file));
+      if (shouldReEncrypt && text !== '') await write(text);
+    });
 
   const read = async (): Promise<string | null> => {
     if (!(await cipher.isAvailable())) return sessionKey;
@@ -53,7 +75,7 @@ export function createKeyVault(file: string, cipher: KeyCipher): KeyVault {
       const { text, shouldReEncrypt } = await cipher.decrypt(data);
       if (text === '') return null;
       // The keychain rotated its key: store the same API key under the new one.
-      if (shouldReEncrypt) await write(text).catch(() => undefined);
+      if (shouldReEncrypt) await reEncrypt().catch(() => undefined);
       return text;
     } catch {
       // The file is damaged, or it was encrypted by another user or machine: as good as no key.
@@ -65,15 +87,16 @@ export function createKeyVault(file: string, cipher: KeyCipher): KeyVault {
     storage: async () => ((await cipher.isAvailable()) ? 'vault' : 'session'),
     has: async () => (await read()) !== null,
     read,
-    store: async (key) => {
-      if (await cipher.isAvailable()) {
-        await write(key);
-        sessionKey = null;
-      } else {
-        sessionKey = key;
-        // A file left from a time when the keychain worked would be a second, stale key.
-        await rm(file, { force: true });
-      }
-    },
+    store: (key) =>
+      inTurn(async () => {
+        if (await cipher.isAvailable()) {
+          await write(key);
+          sessionKey = null;
+        } else {
+          sessionKey = key;
+          // A file left from a time when the keychain worked would be a second, stale key.
+          await rm(file, { force: true });
+        }
+      }),
   };
 }

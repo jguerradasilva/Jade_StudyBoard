@@ -3,6 +3,14 @@
 // to the Claude API. Each call is checked again in the main process (see src/main/ipc.ts).
 import type { ClaudeErrorKind, WorkspaceSummary } from '@jade/core';
 
+import type {
+  CaptureBrowserState,
+  CaptureRunResult,
+  NavigateResult,
+  ScreenshotMode,
+  ViewBounds,
+} from './capture';
+
 export interface AppInfo {
   name: string;
   version: string;
@@ -48,6 +56,24 @@ export interface IpcContract {
   'apiKey:test': { input: null; output: ApiKeyCheck };
   'apiKey:postponeSetup': { input: null; output: null };
   'links:open': { input: { link: ExternalLink }; output: null };
+  /** Puts the capture browser in this rectangle of the window (CSS pixels of the app page). */
+  'capture:show': { input: { bounds: ViewBounds }; output: null };
+  'capture:hide': { input: null; output: null };
+  /** Loads what the user typed in the address field, when it is a web address. */
+  'capture:navigate': { input: { address: string }; output: NavigateResult };
+  'capture:history': {
+    input: { action: 'back' | 'forward' | 'reload' | 'stop' };
+    output: null;
+  };
+  'capture:state': { input: null; output: CaptureBrowserState };
+  /**
+   * Captures the page on show. Refused with `consent-needed` until the user has confirmed the
+   * site (F23). The capture waits in the main process until it is kept or discarded.
+   */
+  'capture:run': { input: { screenshot: ScreenshotMode }; output: CaptureRunResult };
+  /** The user confirms the site they were asked about. False when the page changed meanwhile. */
+  'capture:confirmConsent': { input: { domain: string }; output: { confirmed: boolean } };
+  'capture:discard': { input: { pendingId: string }; output: null };
 }
 
 export type IpcChannel = keyof IpcContract;
@@ -64,6 +90,14 @@ const CHANNELS: Record<IpcChannel, true> = {
   'apiKey:test': true,
   'apiKey:postponeSetup': true,
   'links:open': true,
+  'capture:show': true,
+  'capture:hide': true,
+  'capture:navigate': true,
+  'capture:history': true,
+  'capture:state': true,
+  'capture:run': true,
+  'capture:confirmConsent': true,
+  'capture:discard': true,
 };
 
 export const IPC_CHANNELS = Object.keys(CHANNELS) as IpcChannel[];
@@ -84,12 +118,29 @@ export type IpcFailureCode = 'invalid-input' | 'not-found' | 'forbidden' | 'inte
 export type IpcResult<Value> =
   { ok: true; value: Value } | { ok: false; code: IpcFailureCode; message: string };
 
+/** What the main process tells the app window without being asked. */
+export interface IpcEvents {
+  'capture:stateChanged': CaptureBrowserState;
+}
+
+export type IpcEvent = keyof IpcEvents;
+
+const EVENTS: Record<IpcEvent, true> = {
+  'capture:stateChanged': true,
+};
+
+export function isIpcEvent(value: unknown): value is IpcEvent {
+  return typeof value === 'string' && Object.hasOwn(EVENTS, value);
+}
+
 /** What the preload script puts on `window.jade`. */
 export interface JadeBridge {
   invoke: <C extends IpcChannel>(
     channel: C,
     input: IpcInput<C>,
   ) => Promise<IpcResult<IpcOutput<C>>>;
+  /** Listens to an event of the main process. Returns the function that stops listening. */
+  on: <E extends IpcEvent>(event: E, listener: (payload: IpcEvents[E]) => void) => () => void;
 }
 
 export const BRIDGE_KEY = 'jade';
