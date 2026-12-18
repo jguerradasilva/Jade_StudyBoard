@@ -62,7 +62,7 @@ export function parseRobotsTxt(text: string): Rule[] {
 export function normalizeRobotsPath(text: string): string {
   let encoded: string;
   try {
-    encoded = text.replace(/[^\u0000-\u007f]+/g, (run) => encodeURIComponent(run));
+    encoded = text.replace(/[\u0080-\uffff]+/g, (run) => encodeURIComponent(run));
   } catch {
     // Half of a surrogate pair cannot be encoded: leave the text as it is.
     encoded = text;
