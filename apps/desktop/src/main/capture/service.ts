@@ -1,0 +1,49 @@
+// What the rest of the main process knows of the capture browser. No Electron here: the IPC
+// handlers are tested against a stand-in for this interface.
+import type { CapturedPage, ImageMediaType } from '@jade/core';
+
+import type {
+  CaptureBrowserState,
+  CapturedImageInfo,
+  ScreenshotInfo,
+  ScreenshotMode,
+  ViewBounds,
+} from '../../shared/capture';
+
+export interface StoredImage {
+  mediaType: ImageMediaType;
+  bytes: Uint8Array;
+  width: number | null;
+  height: number | null;
+}
+
+export interface PageCapture {
+  capture: CapturedPage;
+  images: CapturedImageInfo[];
+  /** Bytes by image id. An image that shares the bytes of another is not repeated here. */
+  imageData: Map<number, StoredImage>;
+  screenshots: ScreenshotInfo[];
+  /** Same order as `screenshots`. */
+  screenshotData: StoredImage[];
+  screenshotsComplete: boolean;
+  durationMs: number;
+}
+
+export type PageCaptureResult = ({ ok: true } & PageCapture) | { ok: false; message: string };
+
+export type HistoryAction = 'back' | 'forward' | 'reload' | 'stop';
+
+export interface CaptureBrowser {
+  /** Puts the browser in the app window, in this rectangle of it. */
+  show: (bounds: ViewBounds) => void;
+  hide: () => void;
+  /** Starts loading a web address. The state says how the load goes. */
+  load: (url: string) => void;
+  history: (action: HistoryAction) => void;
+  state: () => CaptureBrowserState;
+  /** The address of the page on show. Null when there is no web page. */
+  currentUrl: () => string | null;
+  capture: (screenshot: ScreenshotMode) => Promise<PageCaptureResult>;
+  /** Reads a small text file, without cookies. For robots.txt. Throws when unreachable. */
+  getText: (url: string) => Promise<{ status: number; text: string }>;
+}

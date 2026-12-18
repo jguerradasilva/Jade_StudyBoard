@@ -1,9 +1,17 @@
-import { ClaudeError, RecordNotFoundError, type ClaudeApi } from '@jade/core';
+import {
+  captureFromText,
+  ClaudeError,
+  getDomainConsent,
+  RecordNotFoundError,
+  type ClaudeApi,
+} from '@jade/core';
 import { createFakeClaudeApi } from '@jade/core/testing/fake-claude';
 import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
+import type { ViewBounds } from '../shared/capture';
 import { EXTERNAL_LINKS, IPC_CHANNELS } from '../shared/ipc';
+import type { CaptureBrowser, PageCaptureResult } from './capture/service';
 import { openDatabase, type OpenDatabase } from './database';
 import { createIpcDispatcher, createIpcHandlers, registerIpc, type IpcRegistrar } from './ipc';
 import type { KeyStorage, KeyVault } from './key-vault';
@@ -32,9 +40,99 @@ function memoryVault(storage: KeyStorage = 'vault') {
   return { vault, state };
 }
 
+const IMAGE_BYTES = new Uint8Array([137, 80, 78, 71, 1, 2, 3, 4]);
+
+/** A capture of `url`, as the pipeline gives it: one image, with its bytes, and one screenshot. */
+function pageCapture(url: string): PageCaptureResult {
+  const text = captureFromText({
+    text: 'The mitochondrion is the powerhouse of the cell.',
+    capturedAt: '2026-12-18T10:00:00.000Z',
+    kind: 'share',
+    title: 'Lesson 1',
+    url,
+  });
+  if (!text.ok) throw new Error(text.error);
+  return {
+    ok: true,
+    capture: { ...text.capture, kind: 'page' },
+    images: [
+      {
+        id: 1,
+        mediaType: 'image/png',
+        width: 2,
+        height: 2,
+        byteLength: IMAGE_BYTES.length,
+        method: 'fetch',
+        partial: false,
+        duplicateOf: null,
+        problem: null,
+      },
+    ],
+    imageData: new Map([[1, { mediaType: 'image/png', bytes: IMAGE_BYTES, width: 2, height: 2 }]]),
+    screenshots: [{ index: 1, width: 4, height: 4, byteLength: 8, pageY: null, pageRows: null }],
+    screenshotData: [{ mediaType: 'image/jpeg', bytes: IMAGE_BYTES, width: 4, height: 4 }],
+    screenshotsComplete: true,
+    durationMs: 12,
+  };
+}
+
+/** A stand-in for the capture browser that records what it was asked to do. */
+function fakeCaptureBrowser() {
+  const state = {
+    url: null as string | null,
+    /** The address the page has when the capture ends; the same page when null. */
+    urlAfterCapture: null as string | null,
+    robotsTxt: 'User-agent: *\nDisallow: /private/\n' as string | null,
+    shown: [] as ViewBounds[],
+    hidden: 0,
+    loaded: [] as string[],
+    history: [] as string[],
+    captures: [] as string[],
+    textRequests: [] as string[],
+  };
+  const browser: CaptureBrowser = {
+    show: (bounds) => {
+      state.shown.push(bounds);
+    },
+    hide: () => {
+      state.hidden += 1;
+    },
+    load: (url) => {
+      state.loaded.push(url);
+      state.url = url;
+    },
+    history: (action) => {
+      state.history.push(action);
+    },
+    state: () => ({
+      url: state.url ?? '',
+      title: state.url === null ? '' : 'Lesson 1',
+      loading: false,
+      canGoBack: false,
+      canGoForward: false,
+      loadError: null,
+      capturing: false,
+    }),
+    currentUrl: () => state.url,
+    capture: (screenshot) => {
+      state.captures.push(screenshot);
+      if (state.url === null)
+        return Promise.resolve({ ok: false, message: 'Open a web page first.' });
+      return Promise.resolve(pageCapture(state.urlAfterCapture ?? state.url));
+    },
+    getText: (url) => {
+      state.textRequests.push(url);
+      if (state.robotsTxt === null) return Promise.reject(new Error('unreachable'));
+      return Promise.resolve({ status: 200, text: state.robotsTxt });
+    },
+  };
+  return { browser, state };
+}
+
 /** The handlers over an empty database, with a Claude API that gives `answers` to key checks. */
 function setup(answers: Error[] = [], storage: KeyStorage = 'vault') {
   database = openDatabase(':memory:');
+  const capture = fakeCaptureBrowser();
   const { vault, state } = memoryVault(storage);
   const fake = createFakeClaudeApi(answers);
   const keysUsed: string[] = [];
@@ -51,8 +149,17 @@ function setup(answers: Error[] = [], storage: KeyStorage = 'vault') {
       opened.push(url);
       return Promise.resolve();
     },
+    captureBrowser: capture.browser,
   });
-  return { handlers, vault: state, fake, keysUsed, opened };
+  return {
+    handlers,
+    vault: state,
+    fake,
+    keysUsed,
+    opened,
+    capture: capture.state,
+    context: database.context,
+  };
 }
 
 describe('IPC dispatcher', () => {
@@ -272,6 +379,233 @@ describe('API key calls', () => {
     });
     expect(opened).toEqual([EXTERNAL_LINKS['create-api-key']]);
     for (const url of Object.values(EXTERNAL_LINKS)) expect(url).toMatch(/^https:\/\//);
+  });
+});
+
+describe('capture calls', () => {
+  const LESSON = 'https://www.example.com/course/lesson-1';
+
+  it('loads web addresses only, and completes one typed without https', async () => {
+    const { handlers, capture } = setup();
+    const dispatch = createIpcDispatcher(handlers);
+
+    expect(await dispatch('capture:navigate', { address: ' example.com/lesson ' })).toEqual({
+      ok: true,
+      value: { ok: true, url: 'https://example.com/lesson' },
+    });
+    for (const address of [
+      'file:///etc/passwd',
+      'jade://app/index.html',
+      'javascript:alert(1)',
+      'data:text/html,<p>hi</p>',
+      'chrome://settings',
+      'about:blank',
+      'what is a mitochondrion',
+      '',
+    ]) {
+      expect(await dispatch('capture:navigate', { address }), address).toMatchObject({
+        ok: true,
+        value: { ok: false },
+      });
+    }
+    expect(capture.loaded).toEqual(['https://example.com/lesson']);
+  });
+
+  it('passes the rectangle, the history actions and the state through', async () => {
+    const { handlers, capture } = setup();
+    const dispatch = createIpcDispatcher(handlers);
+    const bounds = { x: 280, y: 96, width: 800, height: 600 };
+
+    expect(await dispatch('capture:show', { bounds })).toEqual({ ok: true, value: null });
+    expect(await dispatch('capture:hide', null)).toEqual({ ok: true, value: null });
+    for (const action of ['back', 'forward', 'reload', 'stop']) {
+      expect(await dispatch('capture:history', { action })).toEqual({ ok: true, value: null });
+    }
+    expect(capture.shown).toEqual([bounds]);
+    expect(capture.hidden).toBe(1);
+    expect(capture.history).toEqual(['back', 'forward', 'reload', 'stop']);
+    expect(await dispatch('capture:state', null)).toMatchObject({
+      ok: true,
+      value: { url: '', capturing: false },
+    });
+  });
+
+  it('refuses capture input that does not match the contract', async () => {
+    const { handlers, capture } = setup();
+    const dispatch = createIpcDispatcher(handlers);
+    for (const [channel, input] of [
+      ['capture:show', { bounds: { x: 0, y: 0, width: 10 } }],
+      ['capture:show', { bounds: { x: 0, y: 0, width: Number.NaN, height: 10 } }],
+      ['capture:show', { bounds: { x: 0, y: 0, width: Infinity, height: 10 } }],
+      ['capture:show', { bounds: { x: '0', y: 0, width: 10, height: 10 } }],
+      ['capture:show', { bounds: { x: 0, y: 0, width: 10, height: 10 }, window: 2 }],
+      ['capture:navigate', { address: 7 }],
+      ['capture:navigate', { address: 'x'.repeat(5000) }],
+      ['capture:navigate', { url: 'https://example.com/' }],
+      ['capture:history', { action: 'close' }],
+      ['capture:run', { screenshot: 'all' }],
+      ['capture:run', { screenshot: 'none', url: 'https://example.com/' }],
+      ['capture:run', null],
+      ['capture:confirmConsent', { domain: '' }],
+      ['capture:confirmConsent', { url: 'https://example.com/' }],
+      ['capture:discard', { pendingId: 7 }],
+    ] as const) {
+      expect(await dispatch(channel, input), channel).toMatchObject({
+        ok: false,
+        code: 'invalid-input',
+      });
+    }
+    expect(capture.shown).toEqual([]);
+    expect(capture.loaded).toEqual([]);
+    expect(capture.captures).toEqual([]);
+  });
+
+  it('does not capture when no web page is open', async () => {
+    const { handlers, capture } = setup();
+    const dispatch = createIpcDispatcher(handlers);
+    expect(await dispatch('capture:run', { screenshot: 'none' })).toEqual({
+      ok: true,
+      value: { ok: false, reason: 'failed', message: 'Open a web page first.' },
+    });
+    expect(capture.captures).toEqual([]);
+  });
+
+  it('asks for the confirmation of a new site before reading anything from it', async () => {
+    const { handlers, capture, context } = setup();
+    const dispatch = createIpcDispatcher(handlers);
+    capture.url = LESSON;
+
+    const first = await dispatch('capture:run', { screenshot: 'visible' });
+    expect(first).toMatchObject({
+      ok: true,
+      value: {
+        ok: false,
+        reason: 'consent-needed',
+        domain: 'example.com',
+        robots: { status: 'no-rule', rule: null },
+        robotsText: "The site's robots.txt has no rule for this page.",
+      },
+    });
+    expect(capture.textRequests).toEqual(['https://www.example.com/robots.txt']);
+    // Asking again changes nothing: the page is still not read.
+    await dispatch('capture:run', { screenshot: 'visible' });
+    expect(capture.captures).toEqual([]);
+    expect(getDomainConsent(context, 'example.com')).toBeNull();
+  });
+
+  it('says what robots.txt has for the page, and stores it with the confirmation', async () => {
+    const { handlers, capture, context } = setup();
+    const dispatch = createIpcDispatcher(handlers);
+    capture.url = 'https://example.com/private/lesson';
+
+    expect(await dispatch('capture:run', { screenshot: 'none' })).toMatchObject({
+      value: {
+        reason: 'consent-needed',
+        robots: { status: 'disallowed', rule: 'Disallow: /private/' },
+      },
+    });
+    expect(await dispatch('capture:confirmConsent', { domain: 'example.com' })).toEqual({
+      ok: true,
+      value: { confirmed: true },
+    });
+    expect(getDomainConsent(context, 'example.com')).toMatchObject({
+      domain: 'example.com',
+      robots: { status: 'disallowed', rule: 'Disallow: /private/' },
+    });
+
+    capture.robotsTxt = null;
+    capture.url = 'https://other.example.org/lesson';
+    expect(await dispatch('capture:run', { screenshot: 'none' })).toMatchObject({
+      value: {
+        reason: 'consent-needed',
+        domain: 'other.example.org',
+        robots: { status: 'unreachable' },
+      },
+    });
+  });
+
+  it('confirms only the site that is on show', async () => {
+    const { handlers, capture, context } = setup();
+    const dispatch = createIpcDispatcher(handlers);
+    capture.url = LESSON;
+    await dispatch('capture:run', { screenshot: 'none' });
+
+    // The interface cannot confirm a site by naming it.
+    expect(await dispatch('capture:confirmConsent', { domain: 'bank.example.net' })).toEqual({
+      ok: true,
+      value: { confirmed: false },
+    });
+    // The user went elsewhere before answering: the answer was for another site.
+    capture.url = 'https://elsewhere.example.org/';
+    expect(await dispatch('capture:confirmConsent', { domain: 'example.com' })).toEqual({
+      ok: true,
+      value: { confirmed: false },
+    });
+    expect(getDomainConsent(context, 'example.com')).toBeNull();
+    expect(getDomainConsent(context, 'bank.example.net')).toBeNull();
+    expect(getDomainConsent(context, 'elsewhere.example.org')).toBeNull();
+    expect(capture.captures).toEqual([]);
+  });
+
+  it('captures a confirmed site and keeps the image bytes in the main process', async () => {
+    const { handlers, capture } = setup();
+    const dispatch = createIpcDispatcher(handlers);
+    capture.url = LESSON;
+    await dispatch('capture:run', { screenshot: 'full' });
+    await dispatch('capture:confirmConsent', { domain: 'example.com' });
+
+    const result = await dispatch('capture:run', { screenshot: 'full' });
+
+    expect(capture.captures).toEqual(['full']);
+    expect(result).toMatchObject({
+      ok: true,
+      value: {
+        ok: true,
+        capture: { kind: 'page', url: LESSON, title: 'Lesson 1' },
+        images: [{ id: 1, mediaType: 'image/png', byteLength: IMAGE_BYTES.length }],
+        screenshots: [{ index: 1 }],
+        screenshotsComplete: true,
+      },
+    });
+    if (!result.ok) throw new Error('expected a result');
+    const value = result.value as Record<string, unknown>;
+    expect(Object.keys(value).sort()).toEqual([
+      'capture',
+      'durationMs',
+      'images',
+      'ok',
+      'pendingId',
+      'screenshots',
+      'screenshotsComplete',
+    ]);
+    expect(typeof value['pendingId']).toBe('string');
+    // The other pages of a confirmed site need no new question.
+    capture.url = 'https://example.com/course/lesson-2';
+    expect(await dispatch('capture:run', { screenshot: 'none' })).toMatchObject({
+      value: { ok: true },
+    });
+    expect(await dispatch('capture:discard', { pendingId: value['pendingId'] as string })).toEqual({
+      ok: true,
+      value: null,
+    });
+  });
+
+  it('drops a capture of a page that moved to a site the user has not confirmed', async () => {
+    const { handlers, capture } = setup();
+    const dispatch = createIpcDispatcher(handlers);
+    capture.url = LESSON;
+    await dispatch('capture:run', { screenshot: 'none' });
+    await dispatch('capture:confirmConsent', { domain: 'example.com' });
+    capture.urlAfterCapture = 'https://tracker.example.net/landing';
+
+    expect(await dispatch('capture:run', { screenshot: 'none' })).toEqual({
+      ok: true,
+      value: {
+        ok: false,
+        reason: 'failed',
+        message: 'The page changed while it was being captured. Try again.',
+      },
+    });
   });
 });
 

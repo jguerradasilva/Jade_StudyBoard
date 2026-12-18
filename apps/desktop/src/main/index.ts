@@ -5,7 +5,8 @@ import { COLORS, createSdkClaudeApi, DatabaseTooNewError, redactKeys } from '@ja
 import { app, BrowserWindow, dialog, ipcMain, protocol, session, shell } from 'electron';
 import type { IpcMainInvokeEvent, Session } from 'electron';
 
-import { openDatabase, type OpenDatabase } from './database';
+import { createCaptureBrowser, guardCaptureContents, isCaptureContents } from './capture/browser';
+import { openDatabase, systemClock, type OpenDatabase } from './database';
 import { systemKeyCipher } from './electron-cipher';
 import { createIpcDispatcher, createIpcHandlers, registerIpc } from './ipc';
 import { createKeyVault } from './key-vault';
@@ -19,6 +20,7 @@ import {
   isAppUrl,
   resolveRendererFile,
 } from './security';
+import type { IpcEvent } from '../shared/ipc';
 
 const PRELOAD_FILE = join(import.meta.dirname, '../preload/index.cjs');
 const RENDERER_DIR = join(import.meta.dirname, '../renderer');
@@ -159,6 +161,15 @@ function start(): void {
     keyVault: createKeyVault(join(app.getPath('userData'), 'api-key.bin'), systemKeyCipher),
     createClaudeApi: (apiKey) => createSdkClaudeApi({ apiKey }),
     openExternal: (url) => shell.openExternal(url),
+    captureBrowser: createCaptureBrowser({
+      window: () => mainWindow,
+      clock: systemClock,
+      onState: (state) => {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send('capture:stateChanged' satisfies IpcEvent, state);
+        }
+      },
+    }),
   });
   const dispatch = createIpcDispatcher(handlers, (channel, error) => {
     // An error can quote what was sent to it. Nothing key-shaped reaches the log.
@@ -169,9 +180,14 @@ function start(): void {
   mainWindow = createWindow();
 }
 
-// These rules cover every web contents the app creates. The capture browser (its own session,
-// no preload, no access to the app) gets its own navigation rules when it is added.
+// These rules cover every web contents the app creates. Pages of the capture browser (its own
+// session, no preload, no access to the app) may go anywhere on the web and nowhere else;
+// everything else stays on the pages of the app.
 app.on('web-contents-created', (_event, contents) => {
+  if (isCaptureContents(contents)) {
+    guardCaptureContents(contents);
+    return;
+  }
   contents.setWindowOpenHandler(() => ({ action: 'deny' }));
   const stayInApp = (event: { preventDefault: () => void }, url: string) => {
     if (!isAppUrl(url, devServerUrl)) event.preventDefault();
@@ -183,7 +199,7 @@ app.on('web-contents-created', (_event, contents) => {
   });
 });
 
-// Any session created later (the capture browser will have its own) starts restricted too.
+// Any session created later (the capture browser has its own) starts restricted too.
 app.on('session-created', restrictSession);
 
 if (!app.requestSingleInstanceLock()) {

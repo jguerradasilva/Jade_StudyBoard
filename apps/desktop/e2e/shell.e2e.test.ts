@@ -109,7 +109,7 @@ describe('security baseline', () => {
       require: 'undefined',
       process: 'undefined',
       buffer: 'undefined',
-      bridge: ['invoke'],
+      bridge: ['invoke', 'on'],
     });
   });
 

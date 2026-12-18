@@ -1,0 +1,207 @@
+import { describe, expect, it } from 'vitest';
+
+import { clampBounds, decodeDataUrl, fitSize, sliceTile } from './geometry';
+import { browserUserAgent, isAllowedCaptureNavigation, isWebUrl, toWebUrl } from './web-url';
+
+describe('isWebUrl', () => {
+  it('accepts http and https and nothing else', () => {
+    expect(isWebUrl('https://example.com/lesson')).toBe(true);
+    expect(isWebUrl('http://127.0.0.1:8080/')).toBe(true);
+    for (const url of [
+      'file:///etc/passwd',
+      'jade://app/index.html',
+      'javascript:alert(1)',
+      'data:text/html,<script>1</script>',
+      'chrome://settings',
+      'about:blank',
+      'ftp://example.com/',
+      'not a url',
+      '',
+    ]) {
+      expect(isWebUrl(url), url).toBe(false);
+    }
+  });
+});
+
+describe('toWebUrl', () => {
+  it('keeps a full web address and completes a bare one with https', () => {
+    expect(toWebUrl('  https://example.com/lesson?page=2 ')).toBe(
+      'https://example.com/lesson?page=2',
+    );
+    expect(toWebUrl('http://localhost:5173')).toBe('http://localhost:5173/');
+    expect(toWebUrl('example.com')).toBe('https://example.com/');
+    expect(toWebUrl('course.example.com/unit-1/lesson#top')).toBe(
+      'https://course.example.com/unit-1/lesson#top',
+    );
+    expect(toWebUrl('localhost:3000/x')).toBe('https://localhost:3000/x');
+  });
+
+  it('refuses everything that is not a web address', () => {
+    for (const input of [
+      '',
+      '   ',
+      'prompt caching',
+      'lesson',
+      'file:///etc/passwd',
+      'jade://app/index.html',
+      'javascript:alert(1)',
+      'javascript://example.com/%0Aalert(1)',
+      'data:text/html,hi',
+      'view-source:https://example.com',
+      'example.com/a b',
+    ]) {
+      expect(toWebUrl(input), input).toBeNull();
+    }
+  });
+});
+
+describe('isAllowedCaptureNavigation', () => {
+  it('lets the page itself go to the web only', () => {
+    expect(isAllowedCaptureNavigation('https://example.com/next', true)).toBe(true);
+    for (const url of [
+      'jade://app/index.html',
+      'file:///etc/passwd',
+      'about:blank',
+      'data:text/html,<p>hi</p>',
+      'blob:https://example.com/1',
+      'chrome://settings',
+      'javascript:alert(1)',
+    ]) {
+      expect(isAllowedCaptureNavigation(url, true), url).toBe(false);
+    }
+  });
+
+  it('lets a frame show content the page made itself, and never a file or a page of the app', () => {
+    for (const url of [
+      'https://player.example.com/embed',
+      'about:blank',
+      'about:srcdoc',
+      'data:text/html,<p>hi</p>',
+      'blob:https://example.com/1',
+    ]) {
+      expect(isAllowedCaptureNavigation(url, false), url).toBe(true);
+    }
+    for (const url of [
+      'jade://app/index.html',
+      'file:///etc/passwd',
+      'chrome://settings',
+      'blob:jade://app/1',
+      'javascript:alert(1)',
+    ]) {
+      expect(isAllowedCaptureNavigation(url, false), url).toBe(false);
+    }
+  });
+});
+
+describe('browserUserAgent', () => {
+  it('keeps the browser and drops the names of the app and of Electron', () => {
+    expect(
+      browserUserAgent(
+        'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) JadeFlashcards/0.1.0 Chrome/140.0.0.0 Electron/45.8.2 Safari/537.36',
+      ),
+    ).toBe(
+      'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36',
+    );
+    expect(
+      browserUserAgent(
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) @jade/desktop/0.0.0 Chrome/140.0.0.0 Electron/45.8.2 Safari/537.36',
+      ),
+    ).toBe(
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36',
+    );
+  });
+});
+
+describe('fitSize', () => {
+  it('leaves a small image alone and scales a large one to the long edge', () => {
+    expect(fitSize({ width: 800, height: 600 })).toEqual({ width: 800, height: 600 });
+    expect(fitSize({ width: 3136, height: 1568 })).toEqual({ width: 1568, height: 784 });
+    expect(fitSize({ width: 1000, height: 4000 })).toEqual({ width: 392, height: 1568 });
+    expect(fitSize({ width: 100_000, height: 10 })).toEqual({ width: 1568, height: 1 });
+  });
+});
+
+describe('sliceTile', () => {
+  const page = { viewportHeight: 800, pageHeight: 2000 };
+
+  it('takes whole viewports while the page can scroll that far', () => {
+    expect(sliceTile({ ...page, wantedY: 0, scrollY: 0 })).toEqual({ skip: 0, rows: 800 });
+    expect(sliceTile({ ...page, wantedY: 800, scrollY: 800 })).toEqual({ skip: 0, rows: 800 });
+  });
+
+  it('cuts the part of the last screenshot that the previous tile has already', () => {
+    // The page ends at 2000, so the browser stops at 1200 when asked for 1600.
+    expect(sliceTile({ ...page, wantedY: 1600, scrollY: 1200 })).toEqual({ skip: 400, rows: 400 });
+  });
+
+  it('covers a whole page with no gap and no overlap', () => {
+    for (const pageHeight of [1, 799, 800, 801, 2000, 2399, 2400, 7777]) {
+      let y = 0;
+      let tiles = 0;
+      while (y < pageHeight) {
+        const scrollY = Math.min(y, Math.max(0, pageHeight - 800));
+        const { skip, rows } = sliceTile({ wantedY: y, scrollY, viewportHeight: 800, pageHeight });
+        expect(rows).toBeGreaterThan(0);
+        // The rows kept from the screenshot are exactly the page rows from y on.
+        expect(scrollY + skip).toBe(y);
+        y += rows;
+        tiles += 1;
+      }
+      expect(y).toBe(pageHeight);
+      expect(tiles).toBe(Math.ceil(pageHeight / 800));
+    }
+  });
+
+  it('says the page is covered when there is nothing left', () => {
+    expect(sliceTile({ ...page, wantedY: 2000, scrollY: 1200 }).rows).toBeLessThanOrEqual(0);
+  });
+});
+
+describe('decodeDataUrl', () => {
+  it('reads base64 and percent-encoded data', () => {
+    const png = decodeDataUrl('data:image/png;base64,iVBORw0KGgo=');
+    expect(png?.mediaType).toBe('image/png');
+    expect([...(png?.bytes ?? [])].slice(0, 4)).toEqual([0x89, 0x50, 0x4e, 0x47]);
+
+    const svg = decodeDataUrl('data:image/svg+xml;charset=utf-8,%3Csvg%3E%3C%2Fsvg%3E');
+    expect(svg?.mediaType).toBe('image/svg+xml');
+    expect(Buffer.from(svg?.bytes ?? []).toString()).toBe('<svg></svg>');
+  });
+
+  it('gives null for what it cannot read', () => {
+    expect(decodeDataUrl('https://example.com/a.png')).toBeNull();
+    expect(decodeDataUrl('data:image/png')).toBeNull();
+    expect(decodeDataUrl('data:text/plain,%E0%A4%A')).toBeNull();
+  });
+});
+
+describe('clampBounds', () => {
+  const window = { width: 1440, height: 900 };
+
+  it('keeps bounds inside the window', () => {
+    expect(clampBounds({ x: 224, y: 60, width: 860, height: 840 }, window)).toEqual({
+      x: 224,
+      y: 60,
+      width: 860,
+      height: 840,
+    });
+    expect(clampBounds({ x: 1000.4, y: 500.6, width: 900, height: 900 }, window)).toEqual({
+      x: 1000,
+      y: 501,
+      width: 440,
+      height: 399,
+    });
+    expect(clampBounds({ x: -50, y: -10, width: 100, height: 100 }, window)).toEqual({
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 100,
+    });
+  });
+
+  it('gives null when nothing would be visible', () => {
+    expect(clampBounds({ x: 2000, y: 0, width: 100, height: 100 }, window)).toBeNull();
+    expect(clampBounds({ x: 0, y: 0, width: 0, height: 100 }, window)).toBeNull();
+    expect(clampBounds({ x: 0, y: 0, width: 100, height: -5 }, window)).toBeNull();
+  });
+});
