@@ -53,7 +53,10 @@ export function App() {
   const apiKey = useApiKeyStatus();
   // Outlives the Drafts screen, which is taken down while another section is on show.
   const unsavedDraftEdit = useRef<UnsavedDraftEdit | null>(null);
-  const unsavedCollectionEdits = useRef<UnsavedCollectionEdits>({ profile: null, card: null });
+  const unsavedCollectionEdits = useRef<UnsavedCollectionEdits>({
+    profiles: new Map(),
+    cards: new Map(),
+  });
 
   const problem = error ?? apiKey.error;
   const banner = problem ? (

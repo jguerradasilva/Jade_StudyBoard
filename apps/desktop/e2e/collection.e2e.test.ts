@@ -31,6 +31,7 @@ const PASTED = [
 
 const FIRST = 'How long does a cache entry live?';
 const SECOND = 'How long is the default lifetime?';
+const THIRD = 'What renews a cache entry?';
 
 const sections = (page: Page) => page.getByRole('navigation', { name: 'Sections' });
 const collections = (page: Page) => page.getByRole('navigation', { name: 'Collections' });
@@ -40,8 +41,9 @@ const rows = (page: Page) => page.locator('.card-table tbody tr');
 const questions = (page: Page) => rows(page).locator('.row-button').allTextContents();
 
 async function pasteText(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Paste text' }).click();
-  await page.getByLabel('Text to draft cards from').fill(PASTED);
+  const field = page.getByLabel('Text to draft cards from');
+  if (!(await field.isVisible())) await page.getByRole('button', { name: 'Paste text' }).click();
+  await field.fill(PASTED);
 }
 
 async function draft(page: Page): Promise<void> {
@@ -58,9 +60,12 @@ async function openCollection(page: Page, name: string): Promise<void> {
 
 describe('Collection screen', () => {
   it('lists the cards, finds them, and edits and deletes one (F15, F16)', async () => {
-    launched = await startWithReplay(userData.path, replay.path, [[card(FIRST), card(SECOND)]], {
-      withKey: true,
-    });
+    launched = await startWithReplay(
+      userData.path,
+      replay.path,
+      [[card(FIRST), card(SECOND)], [card(THIRD)]],
+      { withKey: true },
+    );
     let { page } = launched;
     await createCollection(page, 'Notes');
     await page.getByText('This collection has no cards yet.').waitFor();
@@ -138,6 +143,30 @@ describe('Collection screen', () => {
     expect(await editor(page).getByLabel('Explanation').inputValue()).toBe(
       'Five minutes, and a read renews it.',
     );
+
+    // It is the edit of this collection: opening and editing a card of another one leaves it.
+    await createCollection(page, 'Other');
+    await page.getByRole('main').getByRole('button', { name: 'Add cards' }).click();
+    await page.getByRole('toolbar', { name: 'Capture browser' }).waitFor();
+    await pasteText(page);
+    await draft(page);
+    await page.getByRole('button', { name: 'Save 1 to collection' }).click();
+    await page.getByRole('status').getByText('1 card saved to Other.').waitFor();
+    await openCollection(page, 'Other');
+    await rows(page).first().getByRole('button', { name: THIRD }).click();
+    await editor(page).getByLabel('Question').fill('What starts the five minutes again?');
+    await openCollection(page, 'Notes');
+    expect(await editor(page).getByLabel('Explanation').inputValue()).toBe(
+      'Five minutes, and a read renews it.',
+    );
+    await openCollection(page, 'Other');
+    expect(await editor(page).getByLabel('Question').inputValue()).toBe(
+      'What starts the five minutes again?',
+    );
+    await editor(page).getByRole('button', { name: 'Revert' }).click();
+    expect(await editor(page).getByLabel('Question').inputValue()).toBe(THIRD);
+
+    await openCollection(page, 'Notes');
     await editor(page).getByRole('button', { name: 'Save changes' }).click();
     await expect
       .poll(() => editor(page).getByRole('button', { name: 'Save changes' }).isDisabled())
@@ -168,7 +197,8 @@ describe('Collection screen', () => {
     await expect.poll(() => questions(page)).toEqual([SECOND]);
     await page.getByText('1 card · 1 due today · 1 source').waitFor();
     await profile(page).waitFor();
-    await sections(page).getByText('1 cards to review today').waitFor({ state: 'attached' });
+    // One card is left here, and one in the other collection.
+    await sections(page).getByText('2 cards to review today').waitFor({ state: 'attached' });
 
     // "Review 1" reviews this collection.
     await page.getByRole('main').getByRole('button', { name: 'Review 1' }).click();
@@ -210,9 +240,12 @@ describe('Collection screen', () => {
     await profile(page).getByRole('group', { name: 'Explanation' }).getByLabel('Detailed').check();
     await profile(page).getByText('You have changes that are not saved.').waitFor();
 
-    // Unsaved changes survive a visit to another section.
+    // Unsaved changes survive a visit to another section, and typing in the profile of another
+    // collection, which keeps its own.
     await sections(page).getByRole('button', { name: 'Settings' }).click();
     await page.getByRole('heading', { level: 1, name: 'Settings' }).waitFor();
+    await openCollection(page, 'Biology');
+    await profile(page).getByLabel('Question style').fill('Short questions about plants.');
     await openCollection(page, 'Zoology');
     expect(await profile(page).getByLabel('Question style').inputValue()).toBe(
       'Scenario questions about animals, one paragraph of context.',
