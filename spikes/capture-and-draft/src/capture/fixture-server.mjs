@@ -84,6 +84,10 @@ export async function startFixtureServers() {
       png(response, makePng(2400, 600, [15, 118, 110]));
     } else if (route === '/lazy.png') {
       png(response, makePng(300, 120, [180, 83, 9]));
+    } else if (route === '/pixel.png') {
+      png(response, makePng(1, 1, [255, 255, 255]));
+    } else if (route === '/lazy-real.png') {
+      png(response, makePng(320, 128, [22, 101, 52]));
     } else if (route === '/hidden-figure.png') {
       png(response, makePng(200, 80, [67, 56, 202]));
     } else if (route === '/private.png') {

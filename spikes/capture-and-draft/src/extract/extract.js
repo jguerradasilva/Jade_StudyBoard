@@ -288,13 +288,18 @@
     if (kind === 'img') {
       const loaded = element.currentSrc || element.src || null;
       const lazySource = absoluteUrl(
-        element.getAttribute('data-src') || element.getAttribute('data-lazy-src'),
+        element.getAttribute('data-src') ||
+          element.getAttribute('data-lazy-src') ||
+          element.getAttribute('data-original'),
       );
-      entry.src = loaded || lazySource;
-      entry.lazy = !loaded && Boolean(lazySource);
+      // Until a lazy image is swapped in, `src` is empty or a placeholder and the real address
+      // sits in a data attribute. The placeholder's size says nothing about the real image.
+      const pending = Boolean(lazySource) && lazySource !== loaded;
+      entry.src = pending ? lazySource : loaded;
+      entry.lazy = pending;
       entry.alt = element.getAttribute('alt');
-      entry.naturalWidth = element.naturalWidth || null;
-      entry.naturalHeight = element.naturalHeight || null;
+      entry.naturalWidth = pending ? null : element.naturalWidth || null;
+      entry.naturalHeight = pending ? null : element.naturalHeight || null;
       const tiny =
         (entry.naturalWidth !== null && entry.naturalWidth < 8) ||
         (entry.naturalHeight !== null && entry.naturalHeight < 8);
