@@ -18,6 +18,24 @@ describe('endOfLocalDay', () => {
     expect(end('2026-12-18T15:00:00.000Z')).toBe('2026-12-19T15:00:00.000Z');
   });
 
+  it('follows a change of offset before midnight in the time zone of the device', () => {
+    const before = process.env.TZ;
+    process.env.TZ = 'America/New_York';
+    try {
+      // Clocks go forward at 02:00 on 2026-03-08: midnight is 04:00 UTC that night.
+      expect(endOfLocalDay(new Date('2026-03-08T05:30:00.000Z')).toISOString()).toBe(
+        '2026-03-09T04:00:00.000Z',
+      );
+      // Clocks go back at 02:00 on 2026-11-01: midnight is 05:00 UTC that night.
+      expect(endOfLocalDay(new Date('2026-11-01T04:30:00.000Z')).toISOString()).toBe(
+        '2026-11-02T05:00:00.000Z',
+      );
+    } finally {
+      if (before === undefined) delete process.env.TZ;
+      else process.env.TZ = before;
+    }
+  });
+
   it('uses the time zone of the device by default', () => {
     const now = new Date('2026-12-18T10:00:00.000Z');
     const end = endOfLocalDay(now);

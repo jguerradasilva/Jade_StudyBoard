@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { ulid } from '../testing/fixtures';
 import { DEFAULT_SCHEDULING_PARAMS } from './params';
-import { createScheduler, type ReplayLog } from './scheduler';
+import { createScheduler, reviewTimeFor, type ReplayLog } from './scheduler';
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
@@ -157,11 +157,15 @@ describe('preview', () => {
     }
   });
 
-  it('never rates before the last review when a clock was ahead', () => {
+  it('rates right after the last review when a clock was ahead', () => {
+    const one = history.slice(0, 1);
     const early = new Date(START - DAY);
-    const atLastReview = new Date(START);
-    expect(scheduler.preview(history.slice(0, 1), early)).toEqual(
-      scheduler.preview(history.slice(0, 1), atLastReview),
+    expect(reviewTimeFor(one, early).toISOString()).toBe('2026-01-01T10:00:00.001Z');
+    expect(reviewTimeFor(one, new Date(START + DAY)).toISOString()).toBe(
+      '2026-01-02T10:00:00.000Z',
     );
+    expect(reviewTimeFor([], early)).toEqual(early);
+    // Good on the second learning step graduates the card: the preview is not "a new card".
+    expect(scheduler.preview(one, early)[2]).toMatchObject({ rating: 'Good', state: 'Review' });
   });
 });

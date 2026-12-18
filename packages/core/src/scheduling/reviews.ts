@@ -14,6 +14,7 @@ import {
 } from './params';
 import {
   createScheduler,
+  reviewTimeFor,
   type CardSchedule,
   type FsrsState,
   type RatingPreview,
@@ -129,8 +130,10 @@ export function rateCard(
   return context.db.transaction((tx) => {
     const inner = { ...context, db: tx };
     requireLiveCard(inner, input.cardId);
-    const log = appendReviewLog(inner, input);
-    const schedule = scheduler.replay(listReviewLogs(inner, input.cardId));
+    const earlier = listReviewLogs(inner, input.cardId);
+    const reviewedAt = reviewTimeFor(earlier, context.clock.now()).toISOString();
+    const log = appendReviewLog(inner, { ...input, reviewedAt });
+    const schedule = scheduler.replay([...earlier, log]);
     if (!schedule) throw new Error('A card with a review log always has a schedule');
     writeCardState(inner, input.cardId, schedule);
     return { log, schedule };

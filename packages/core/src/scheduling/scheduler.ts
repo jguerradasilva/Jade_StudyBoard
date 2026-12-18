@@ -49,7 +49,10 @@ export interface Scheduler {
    * The logs are replayed by (`reviewedAt`, `id`), so the order they are given in does not matter.
    */
   replay(logs: readonly ReplayLog[]): CardSchedule | null;
-  /** The four possible outcomes of rating the card at `now`, in the order Again, Hard, Good, Easy. */
+  /**
+   * The four possible outcomes of rating the card now, in the order Again, Hard, Good, Easy.
+   * The rating time is `reviewTimeFor(logs, now)`.
+   */
   preview(logs: readonly ReplayLog[], now: Date): RatingPreview[];
 }
 
@@ -72,6 +75,17 @@ function inReplayOrder(logs: readonly ReplayLog[]): ReplayLog[] {
     if (byTime !== 0) return byTime;
     return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
   });
+}
+
+/**
+ * The time a rating given at `now` is recorded with: `now`, or one millisecond after the latest
+ * log of the card when that log is later (it came from a device whose clock is ahead). A new
+ * rating is then always the last event of the card, and what the preview showed is what happens.
+ */
+export function reviewTimeFor(logs: readonly ReplayLog[], now: Date): Date {
+  let latest = Number.NEGATIVE_INFINITY;
+  for (const log of logs) latest = Math.max(latest, Date.parse(log.reviewedAt));
+  return new Date(Math.max(now.getTime(), latest + 1));
 }
 
 export function createScheduler(input: SchedulingParams): Scheduler {
@@ -131,10 +145,8 @@ export function createScheduler(input: SchedulingParams): Scheduler {
     },
 
     preview(logs, now) {
-      const replayed = replayToLibCard(logs);
-      // A log from a device whose clock is ahead can be later than `now`; never rate in the past.
-      const at = new Date(Math.max(now.getTime(), replayed?.lastReviewAt?.getTime() ?? 0));
-      const card = replayed ?? scheduler.newCard({ now: at });
+      const at = reviewTimeFor(logs, now);
+      const card = replayToLibCard(logs) ?? scheduler.newCard({ now: at });
       return RATINGS.map((rating) => {
         const next = scheduler.review({ card, grade: GRADE_OF[rating], now: at }).card;
         return {
