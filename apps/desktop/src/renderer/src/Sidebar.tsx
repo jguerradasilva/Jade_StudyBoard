@@ -6,7 +6,7 @@ import type { View } from './view';
 
 interface SidebarProps {
   view: View;
-  summary: WorkspaceSummary | null;
+  summary: WorkspaceSummary;
   onNavigate: (view: View) => void;
   onCollectionCreated: (id: string) => void;
 }
@@ -103,8 +103,8 @@ function NewCollection({ onCreated }: { onCreated: (id: string) => void }) {
 
 export function Sidebar({ view, summary, onNavigate, onCollectionCreated }: SidebarProps) {
   const counts: Partial<Record<View['name'], number>> = {
-    review: summary?.reviewCount,
-    drafts: summary?.draftCount,
+    review: summary.reviewCount,
+    drafts: summary.draftCount,
   };
   const countLabels: Partial<Record<View['name'], string>> = {
     review: 'cards to review today',
@@ -151,7 +151,7 @@ export function Sidebar({ view, summary, onNavigate, onCollectionCreated }: Side
           Collections
         </h2>
         <ul className="nav-list">
-          {summary?.collections.map((collection) => (
+          {summary.collections.map((collection) => (
             <li key={collection.id}>
               <button
                 type="button"

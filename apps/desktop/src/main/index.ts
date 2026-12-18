@@ -1,12 +1,14 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { COLORS, DatabaseTooNewError } from '@jade/core';
-import { app, BrowserWindow, dialog, ipcMain, protocol, session } from 'electron';
+import { COLORS, createSdkClaudeApi, DatabaseTooNewError, redactKeys } from '@jade/core';
+import { app, BrowserWindow, dialog, ipcMain, protocol, session, shell } from 'electron';
 import type { IpcMainInvokeEvent, Session } from 'electron';
 
 import { openDatabase, type OpenDatabase } from './database';
+import { systemKeyCipher } from './electron-cipher';
 import { createIpcDispatcher, createIpcHandlers, registerIpc } from './ipc';
+import { createKeyVault } from './key-vault';
 import {
   APP_HOST,
   APP_SCHEME,
@@ -35,7 +37,8 @@ protocol.registerSchemesAsPrivileged([
 // that cannot run Chromium's process sandbox) forcing it stops the app from starting; the window
 // still asks for a sandboxed renderer in its own preferences.
 if (!app.commandLine.hasSwitch('no-sandbox')) app.enableSandbox();
-// Local-first: Chromium's own background requests (component updates and the like) are off.
+// Local-first: Chromium's own background services stay off. (The one request that was actually
+// seen, the spell-check dictionary, is stopped in restrictSession.)
 app.commandLine.appendSwitch('disable-component-update');
 app.commandLine.appendSwitch('disable-background-networking');
 
@@ -61,17 +64,25 @@ function serveRenderer(): void {
   });
 }
 
-/** No web content gets a permission (camera, location, notifications and so on). */
-function denyPermissions(target: Session): void {
+/**
+ * Rules for every session, the capture browser's included: no permissions (camera, location,
+ * notifications and so on) and no spell checker. Chromium downloads spell-check dictionaries from
+ * a Google server the first time a text field is used, whatever the window's own `spellcheck`
+ * preference says; turning the checker off for the session is what stops the download.
+ */
+function restrictSession(target: Session): void {
   target.setPermissionRequestHandler((_contents, _permission, callback) => {
     callback(false);
   });
   target.setPermissionCheckHandler(() => false);
+  target.setSpellCheckerEnabled(false);
+  // Not available on macOS, where the system checks spelling and nothing is downloaded.
+  if (process.platform !== 'darwin') target.setSpellCheckerLanguages([]);
 }
 
 /** Rules for the session of the app window: no permissions, and no request to the outside. */
 function lockDownAppSession(): void {
-  denyPermissions(session.defaultSession);
+  restrictSession(session.defaultSession);
   session.defaultSession.webRequest.onBeforeRequest((details, callback) => {
     callback({ cancel: !isAllowedWindowRequest(details.url, devServerUrl) });
   });
@@ -97,8 +108,7 @@ function createWindow(): BrowserWindow {
       allowRunningInsecureContent: false,
       webviewTag: false,
       devTools: !app.isPackaged,
-      // The spell checker downloads its dictionaries from a third-party server on Windows and
-      // Linux. Off until that is a decision.
+      // See restrictSession: the checker is also off for the whole session.
       spellcheck: false,
     },
   });
@@ -144,9 +154,16 @@ function start(): void {
   const handlers = createIpcHandlers({
     context: database.context,
     appInfo: { name: app.getName(), version: app.getVersion(), platform: process.platform },
+    // Encrypted by the system keychain, in a file of its own: not in the database, so it can
+    // never end up in an export or in the sync file.
+    keyVault: createKeyVault(join(app.getPath('userData'), 'api-key.bin'), systemKeyCipher),
+    createClaudeApi: (apiKey) => createSdkClaudeApi({ apiKey }),
+    openExternal: (url) => shell.openExternal(url),
   });
   const dispatch = createIpcDispatcher(handlers, (channel, error) => {
-    console.error(`IPC call ${channel} failed:`, error);
+    // An error can quote what was sent to it. Nothing key-shaped reaches the log.
+    const text = error instanceof Error ? (error.stack ?? error.message) : String(error);
+    console.error(`IPC call ${channel} failed: ${redactKeys(text)}`);
   });
   registerIpc(ipcMain, dispatch, isTrustedSender);
   mainWindow = createWindow();
@@ -166,8 +183,8 @@ app.on('web-contents-created', (_event, contents) => {
   });
 });
 
-// Any session created later (the capture browser will have its own) starts with no permissions.
-app.on('session-created', denyPermissions);
+// Any session created later (the capture browser will have its own) starts restricted too.
+app.on('session-created', restrictSession);
 
 if (!app.requestSingleInstanceLock()) {
   // Two instances would write to the same database file.

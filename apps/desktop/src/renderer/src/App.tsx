@@ -1,6 +1,10 @@
 import type { WorkspaceCollection, WorkspaceSummary } from '@jade/core';
-import { useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 
+import type { ApiKeyStatus } from '../../shared/ipc';
+import { call, messageOf } from './api';
+import { ApiKeySetup } from './ApiKeySetup';
+import { SettingsScreen } from './SettingsScreen';
 import { Sidebar } from './Sidebar';
 import { useWorkspace } from './useWorkspace';
 import type { View } from './view';
@@ -8,8 +12,8 @@ import type { View } from './view';
 interface Screen {
   title: string;
   subtitle: string;
-  /** The message of the work area while the screen has nothing to show. */
-  empty: string;
+  /** The message of the work area while the screen has nothing to show. Null: it has content. */
+  empty: string | null;
   /** The title of the detail panel on the right; screens without one use the full width. */
   detail?: { title: string; empty: string };
 }
@@ -63,8 +67,8 @@ function screenOf(view: View, summary: WorkspaceSummary): Screen {
     case 'settings':
       return {
         title: 'Settings',
-        subtitle: 'Sync, API key, model and export.',
-        empty: 'Settings are not in this build yet.',
+        subtitle: 'API key, model, sync and export.',
+        empty: null,
       };
     case 'collection': {
       const collection = summary.collections.find((entry) => entry.id === view.collectionId);
@@ -75,7 +79,15 @@ function screenOf(view: View, summary: WorkspaceSummary): Screen {
   }
 }
 
-function WorkArea({ screen, banner }: { screen: Screen; banner: ReactNode }) {
+function WorkArea({
+  screen,
+  banner,
+  children,
+}: {
+  screen: Screen;
+  banner: ReactNode;
+  children?: ReactNode;
+}) {
   return (
     <>
       <main className="work-area">
@@ -84,7 +96,8 @@ function WorkArea({ screen, banner }: { screen: Screen; banner: ReactNode }) {
           <h1>{screen.title}</h1>
           {screen.subtitle && <p className="muted">{screen.subtitle}</p>}
         </header>
-        <div className="empty-state">{screen.empty}</div>
+        {screen.empty !== null && <div className="empty-state">{screen.empty}</div>}
+        {children}
       </main>
       {screen.detail && (
         <aside className="detail-panel" aria-label={screen.detail.title}>
@@ -96,15 +109,62 @@ function WorkArea({ screen, banner }: { screen: Screen; banner: ReactNode }) {
   );
 }
 
+/** What the interface may know about the API key. Null until the first answer arrives. */
+function useApiKeyStatus() {
+  const [status, setStatus] = useState<ApiKeyStatus | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const refresh = useCallback(async () => {
+    try {
+      setStatus(await call('apiKey:status', null));
+      setError(null);
+    } catch (caught) {
+      setError(messageOf(caught));
+    }
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  return { status, error, refresh };
+}
+
 export function App() {
   const [view, setView] = useState<View>({ name: 'review' });
+  const [setupClosed, setSetupClosed] = useState(false);
   const { summary, error, refresh } = useWorkspace();
+  const apiKey = useApiKeyStatus();
 
-  const banner = error ? (
+  const problem = error ?? apiKey.error;
+  const banner = problem ? (
     <p className="banner warning" role="alert">
-      {error}
+      {problem}
     </p>
   ) : null;
+
+  if (!summary || !apiKey.status) {
+    return (
+      <div className="workspace">
+        <main className="work-area" aria-busy={problem === null}>
+          {banner}
+        </main>
+      </div>
+    );
+  }
+
+  const keyStatus = apiKey.status;
+  if (!keyStatus.hasKey && !keyStatus.setupPostponed && !setupClosed) {
+    return (
+      <ApiKeySetup
+        storage={keyStatus.storage}
+        onDone={() => {
+          setSetupClosed(true);
+          void apiKey.refresh();
+        }}
+      />
+    );
+  }
 
   return (
     <div className="workspace">
@@ -118,13 +178,11 @@ export function App() {
           });
         }}
       />
-      {summary ? (
-        <WorkArea screen={screenOf(view, summary)} banner={banner} />
-      ) : (
-        <main className="work-area" aria-busy={error === null}>
-          {banner}
-        </main>
-      )}
+      <WorkArea screen={screenOf(view, summary)} banner={banner}>
+        {view.name === 'settings' && (
+          <SettingsScreen keyStatus={keyStatus} onKeyChanged={() => void apiKey.refresh()} />
+        )}
+      </WorkArea>
     </div>
   );
 }
