@@ -212,7 +212,8 @@ export interface BuildExportInput {
 /**
  * Builds an export file from stored records. Only the fields of the format are copied, so nothing
  * else that sits on a record can leak into the file, and the API key is never an input.
- * Throws when the records do not form a valid file, or when a text looks like an API key.
+ * Throws when the records do not form a valid file, or when a text looks like an API key
+ * (`serializeExportFile` checks that again when the file is written).
  */
 export function buildExportFile(input: BuildExportInput): ExportFile {
   const cards = input.cards.filter((card) => card.deletedAt == null);
@@ -233,7 +234,12 @@ export function buildExportFile(input: BuildExportInput): ExportFile {
   return file;
 }
 
-/** The text written to disk. */
+/**
+ * The text written to disk. This is the last step before a file leaves the app, so the key check
+ * runs here too: a file that was parsed or changed after it was built is checked like any other.
+ */
 export function serializeExportFile(file: ExportFile): string {
+  const keyPath = findApiKeyLikeText(file);
+  if (keyPath !== null) throw new ExportContainsApiKeyError(keyPath);
   return `${JSON.stringify(file, null, 2)}\n`;
 }

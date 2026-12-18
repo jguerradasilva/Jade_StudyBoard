@@ -235,6 +235,17 @@ describe('the API key and exports', () => {
     expect(build).toThrow(/cards\[1\]\.explanation/);
   });
 
+  it('refuses to serialize a file that holds key-shaped text, however it was made', () => {
+    const file = contentOnly();
+    const [first, ...rest] = file.cards;
+    const edited = { ...file, cards: [{ ...first, explanation: `My key is ${fakeKey}` }, ...rest] };
+    // An import accepts the text: it is the user's own file.
+    const parsed = parseExportFile(edited);
+    expect(parsed.ok).toBe(true);
+    expect(() => parsed.ok && serializeExportFile(parsed.file)).toThrow(ExportContainsApiKeyError);
+    expect(() => parsed.ok && serializeExportFile(parsed.file)).toThrow(/cards\[0\]\.explanation/);
+  });
+
   it('finds key-like text anywhere and ignores ordinary text', () => {
     expect(findApiKeyLikeText({ a: [{ b: `x ${fakeKey} y` }] })).toBe('a[0].b');
     expect(
