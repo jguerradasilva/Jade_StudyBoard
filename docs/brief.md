@@ -56,8 +56,9 @@ Regras fixas:
 - Electron seguro: contextIsolation ligado, nodeIntegration desligado, nenhum código do app
   exposto às páginas capturadas.
 - Só cards de múltipla escolha. O formato oficial do card é o schema JSON deste brief.
-- Dependências só com licença MIT, Apache-2.0, BSD ou ISC. Nada de código GPL/AGPL e
-  nenhum código copiado do Anki ou do AnkiDroid.
+- Dependências só com licença MIT, Apache-2.0, BSD ou ISC, mais os equivalentes permissivos
+  e as exceções do ADR 001. Nada de código GPL/AGPL e nenhum código copiado do Anki ou do
+  AnkiDroid.
 - Não usar "Anki", "Claude" ou "Anthropic" no nome, ícone ou package id do app.
 ```
 
@@ -86,7 +87,7 @@ Estas decisões estão fechadas para o MVP 1. Mudar qualquer uma exige um novo A
 | D17 | Desktop com Electron: navegador embutido (WebContentsView) para login e captura, instalador com electron-builder | Única opção que dá ao desktop a mesma captura do celular; Electron e electron-builder são MIT | Tamanho do instalador ou consumo de memória virarem problema |
 | D18 | Monorepo TypeScript: `packages/core` com toda a regra de negócio; `apps/desktop` e `apps/mobile` só com interface e integração com a plataforma | As duas versões não divergem; testes do core valem para as duas | Nunca no MVP 1 |
 | D19 | Ordem de construção: core e desktop primeiro, depois Android | O autor cria cards no computador e começa a usar mais cedo | O desktop atrasar mais de 4 semanas além da estimativa |
-| D20 | Interface do desktop em React com react-native-web, reaproveitando componentes do Android onde fizer sentido (*verificar*) | Menos código duplicado; os layouts diferentes ficam em telas próprias de cada plataforma | O spike mostrar que react-native-web atrapalha mais do que ajuda no Electron |
+| D20 | Interface do desktop em React DOM, sem react-native-web; o Android usa React Native. As duas compartilham os view-models do core e os tokens de design (ADR 002, que substitui a proposta original de react-native-web) | O que daria para reaproveitar é pouco, porque os layouts são próprios de cada plataforma; o react-native-web custaria um quarto pacote e suporte pior a tabela, hover e teclado no desktop | As telas das duas plataformas divergirem em comportamento apesar dos view-models compartilhados |
 
 ## Requisitos
 
@@ -132,7 +133,7 @@ O MVP 1 está pronto quando todos os itens “Obrigatório” abaixo passam num 
 - **Offline:** revisão, edição, exportação e importação funcionam sem internet.
 - **Desempenho:** abertura a frio em menos de 2 s num celular intermediário; feedback do toque na revisão em menos de 100 ms.
 - **Acessibilidade:** alvos de toque com pelo menos 44 px; a cor nunca é o único sinal (ícones ou rótulos nas alternativas certa e errada); contraste de texto de pelo menos 4,5:1.
-- **Licenças:** toda dependência MIT, Apache-2.0, BSD ou ISC, verificada no CI.
+- **Licenças:** nenhuma dependência copyleft (GPL, AGPL, LGPL). A lista permitida é MIT, Apache-2.0, BSD e ISC, mais os equivalentes permissivos e as exceções nomeadas no ADR 001, verificada no CI.
 - **Qualidade:** TypeScript strict, lint e testes unitários passando no CI antes do merge.
 
 ## Protótipo
@@ -212,6 +213,9 @@ Cada card é uma pergunta de múltipla escolha; o conteúdo e o agendamento são
   ],
   "scheduling": [
     { "cardId": "card_01H...", "fsrs": { "due": "...", "stability": 0, "difficulty": 0, "state": "New", "reps": 0, "lapses": 0 } }
+  ],
+  "reviewLogs": [
+    { "id": "rev_01H...", "cardId": "card_01H...", "rating": "Good", "reviewedAt": "2026-12-17T21:55:00Z", "deviceId": "dev_01H..." }
   ]
 }
 ```
@@ -221,6 +225,7 @@ Cada card é uma pergunta de múltipla escolha; o conteúdo e o agendamento são
 - Validar toda importação e toda resposta do Claude contra o mesmo schema Zod; rejeitar qualquer erro e dizer qual card falhou.
 - `options` com 2 a 5 itens; `correctOptionIds` não vazio e contido nos ids das alternativas.
 - A ordem das alternativas no arquivo é a canônica; a tela de revisão embaralha na hora de exibir.
+- Com `includesScheduling`, a exportação leva também as revisões (`reviewLogs`) dos cards exportados. O bloco `scheduling` é só informativo: quem importa recalcula o estado do FSRS a partir das revisões (ADR 003). Os campos finais de `reviewLogs` são fechados junto com o schema do core.
 - A chave da API nunca faz parte de nenhuma exportação.
 - Uma mudança incompatível incrementa `schemaVersion` e vem com migração.
 
@@ -235,7 +240,7 @@ TypeScript de ponta a ponta, sobre o Expo. Os itens marcados *verificar* são hi
 | Linguagem | TypeScript, `strict: true` | Uma linguagem para core, desktop, mobile e testes |
 | Monorepo | pnpm workspaces: `packages/core`, `apps/desktop`, `apps/mobile` | Toda regra de negócio no core |
 | App Android | Expo (React Native) com Expo Router | Layout Focus |
-| App desktop | Electron + React (react-native-web para reaproveitar componentes, *verificar*); instalador com electron-builder | Layout Workspace; Windows primeiro, Mac depois |
+| App desktop | Electron + React DOM, sem react-native-web (ADR 002); instalador com electron-builder | Layout Workspace; Windows primeiro, Mac depois |
 | Banco local | SQLite + Drizzle ORM: `expo-sqlite` no Android, `better-sqlite3` no processo principal do Electron | Mesmo schema e migrações vindos do core |
 | Segredos | `expo-secure-store` no Android; `safeStorage` do Electron no desktop | Chave da API no cofre do sistema |
 | Validação | Zod | Um schema para a saída do Claude, importações, exportações e sincronização |
@@ -253,7 +258,7 @@ TypeScript de ponta a ponta, sobre o Expo. Os itens marcados *verificar* são hi
 
 - Idiomas: o Claude Code conversa com o autor em português. Código, comentários, commits, PRs, ADRs e textos da interface ficam em inglês.
 - Conventional Commits; uma feature por branch; a descrição do PR cita os IDs de requisito cobertos (F1…F28) e as plataformas afetadas.
-- Estrutura: `packages/core/src/` (`db/`, `schema/`, `scheduling/`, `claude/`, `capture/`, `sync/`), `apps/desktop/` (Electron: `main/`, `preload/`, `renderer/`), `apps/mobile/` (Expo Router: `app/`, `src/features/`), `docs/adr/`.
+- Estrutura: `packages/core/src/` (`db/`, `schema/`, `scheduling/`, `claude/`, `capture/`, `sync/`, `viewmodels/`), `apps/desktop/` (Electron: `main/`, `preload/`, `renderer/`), `apps/mobile/` (Expo Router: `app/`, `src/features/`), `docs/adr/`.
 - Os prompts ficam em arquivos versionados em `packages/core/src/claude/prompts/`, com um pequeno conjunto de páginas de referência e as propriedades esperadas dos cards, para testes de regressão.
 
 ## Roadmap: MVP 1, MVP 2, MVP 3
