@@ -1,7 +1,7 @@
-// Sample records for tests. Not exported from the package.
-import type { ExportCard } from './card';
-import type { ExportCollection } from './collection';
-import type { ReviewLog, SchedulingEntry } from './review';
+// Sample records for tests. Not exported from the package, and outside the platform boundary check.
+import type { ExportCard } from '../schema/card';
+import type { ExportCollection } from '../schema/collection';
+import type { ReviewLog, SchedulingEntry } from '../schema/review';
 
 /** A valid ULID body that differs per number. */
 export function ulid(number: number): string {

@@ -18,7 +18,7 @@ import {
   makeReviewLog,
   makeSchedulingEntry,
   ulid,
-} from './fixtures.test-util';
+} from '../testing/fixtures';
 
 const exportedAt = '2026-12-17T22:00:00.000Z';
 // Shaped like a key, and not a real one.
