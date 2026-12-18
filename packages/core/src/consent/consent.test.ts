@@ -6,6 +6,7 @@ import {
   checkRobots,
   describeRobots,
   evaluateRobots,
+  normalizeRobotsPath,
   parseRobotsTxt,
   type HttpGetText,
 } from './robots';
@@ -70,6 +71,31 @@ describe('evaluateRobots', () => {
       evaluateRobots('User-agent: *\nDisallow: /page\nAllow: /page', 'https://example.com/page')
         .status,
     ).toBe('allowed');
+  });
+});
+
+describe('evaluateRobots: percent-encoding', () => {
+  const text = [
+    'User-agent: *',
+    'Disallow: /café',
+    'Disallow: /private',
+    'Disallow: /a%2fb',
+    'Disallow: /caf%c3%a9-menu',
+  ].join('\n');
+
+  it.each([
+    ['https://example.com/café', 'Disallow: /café'],
+    ['https://example.com/caf%C3%A9/today', 'Disallow: /café'],
+    ['https://example.com/%70rivate/notes', 'Disallow: /private'],
+    ['https://example.com/a%2Fb', 'Disallow: /a%2fb'],
+    ['https://example.com/café-menu', 'Disallow: /caf%c3%a9-menu'],
+  ])('%s matches %s', (url, rule) => {
+    expect(evaluateRobots(text, url)).toEqual({ status: 'disallowed', rule });
+  });
+
+  it('keeps an encoded slash different from a real one', () => {
+    expect(evaluateRobots(text, 'https://example.com/a/b').status).toBe('no-rule');
+    expect(normalizeRobotsPath('/a%2fb/%7Euser/caf\u00e9')).toBe('/a%2Fb/~user/caf%C3%A9');
   });
 });
 
