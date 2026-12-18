@@ -1,0 +1,8 @@
+{
+  "name": "@jade/desktop",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Electron app (Workspace layout). Placeholder until the desktop shell issue.",
+  "license": "UNLICENSED",
+  "type": "module"
+}

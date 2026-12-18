@@ -1,0 +1,15 @@
+{
+  "name": "@jade/core",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Business logic shared by the desktop and Android apps. No platform imports.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.src.json && tsc -p tsconfig.json",
+    "test": "vitest run"
+  }
+}

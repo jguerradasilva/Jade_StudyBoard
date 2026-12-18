@@ -1,0 +1,9 @@
+node_modules
+dist
+out
+coverage
+pnpm-lock.yaml
+# Documents and the prototype are written by hand; Prettier only formats code and config.
+docs
+*.md
+spikes/**/results
