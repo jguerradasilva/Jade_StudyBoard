@@ -54,6 +54,25 @@ export function parseRobotsTxt(text: string): Rule[] {
   return rules;
 }
 
+/**
+ * One spelling for a path or a rule, so the two can be compared (RFC 9309, section 2.2.2):
+ * characters outside ASCII are percent-encoded as UTF-8, an escape of a letter, digit, "-", ".",
+ * "_" or "~" is decoded, and every other escape is kept with upper-case digits.
+ */
+export function normalizeRobotsPath(text: string): string {
+  let encoded: string;
+  try {
+    encoded = text.replace(/[\u0080-\uffff]+/g, (run) => encodeURIComponent(run));
+  } catch {
+    // Half of a surrogate pair cannot be encoded: leave the text as it is.
+    encoded = text;
+  }
+  return encoded.replace(/%([0-9a-fA-F]{2})/g, (_whole, hex: string) => {
+    const char = String.fromCharCode(parseInt(hex, 16));
+    return /[A-Za-z0-9\-._~]/.test(char) ? char : `%${hex.toUpperCase()}`;
+  });
+}
+
 /** True when a robots.txt pattern, with `*` and a final `$`, matches the start of the path. */
 function matches(pattern: string, path: string): boolean {
   const anchored = pattern.endsWith('$');
@@ -82,10 +101,10 @@ export function evaluateRobots(
   url: string,
 ): { status: 'allowed' | 'disallowed' | 'no-rule'; rule: string | null } {
   const parsed = new URL(url);
-  const path = `${parsed.pathname}${parsed.search}`;
+  const path = normalizeRobotsPath(`${parsed.pathname}${parsed.search}`);
   let best: Rule | null = null;
   for (const rule of parseRobotsTxt(robotsTxt)) {
-    if (!matches(rule.pattern, path)) continue;
+    if (!matches(normalizeRobotsPath(rule.pattern), path)) continue;
     if (
       !best ||
       rule.pattern.length > best.pattern.length ||

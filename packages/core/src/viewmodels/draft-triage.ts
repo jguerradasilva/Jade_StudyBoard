@@ -1,0 +1,183 @@
+// The drafts screen (F11), without any screen: the drafts of one capture, the decision on each,
+// editing, and saving the kept ones to the collection in one action.
+import { toPlainText } from '../capture/linearize';
+import { normalizeForSearch } from '../claude/check';
+import type { DbContext } from '../db/database';
+import {
+  addDrafts,
+  deleteCapture,
+  getCapture,
+  listDrafts,
+  saveKeptDrafts,
+  setDraftDecision,
+  updateDraft,
+  type DraftDecision,
+  type StoredDraft,
+} from '../db/repositories/drafts';
+import { draftCardSchema, type Card, type DraftCard } from '../schema/card';
+import { createStore, type ReadableStore } from './store';
+
+export interface TriageDraft extends StoredDraft {
+  /** False when the quoted excerpt is not in the captured text: worth a look before keeping. */
+  excerptFound: boolean;
+}
+
+export type TriageStatus =
+  /** Drafts are waiting for decisions. */
+  | 'open'
+  /** The kept drafts were saved as cards and the capture is gone. */
+  | 'saved'
+  /** The capture and its drafts were dropped. */
+  | 'discarded'
+  /** There is no such capture (any more). */
+  | 'missing';
+
+export interface DraftTriageState {
+  status: TriageStatus;
+  captureId: string;
+  collectionId: string | null;
+  title: string;
+  url: string | null;
+  drafts: TriageDraft[];
+  keptCount: number;
+  undecidedCount: number;
+  discardedCount: number;
+  /** True when at least one draft is kept. */
+  canSave: boolean;
+  /** The cards made by `save`. */
+  savedCards: Card[];
+}
+
+export type EditResult = { ok: true } | { ok: false; issues: string[] };
+
+export interface DraftTriage extends ReadableStore<DraftTriageState> {
+  keep(draftId: string): void;
+  discard(draftId: string): void;
+  /** Back to undecided. */
+  reset(draftId: string): void;
+  /** Keeps every draft that is still undecided. */
+  keepAllUndecided(): void;
+  /** Replaces the content of a draft. An undecided draft that is edited becomes kept. */
+  edit(draftId: string, card: DraftCard): EditResult;
+  /** Replaces all drafts with new ones from the same capture (F20). */
+  replaceAll(cards: readonly DraftCard[]): void;
+  /** Saves the kept drafts to the collection and closes the capture (F11). */
+  save(): Card[];
+  /** Drops the capture and all its drafts. */
+  discardAll(): void;
+}
+
+export function createDraftTriage(options: { context: DbContext; captureId: string }): DraftTriage {
+  const { context, captureId } = options;
+  const capture = getCapture(context, captureId);
+  const pageText = capture ? normalizeForSearch(toPlainText(capture.payload)) : '';
+
+  const withFlag = (draft: StoredDraft): TriageDraft => {
+    const wanted = normalizeForSearch(draft.card.source.excerpt);
+    return { ...draft, excerptFound: wanted.length > 0 && pageText.includes(wanted) };
+  };
+
+  function build(
+    status: TriageStatus,
+    drafts: readonly StoredDraft[],
+    savedCards: Card[] = [],
+  ): DraftTriageState {
+    const count = (decision: DraftDecision) =>
+      drafts.filter((draft) => draft.decision === decision).length;
+    const keptCount = count('keep');
+    return {
+      status,
+      captureId,
+      collectionId: capture?.collectionId ?? null,
+      title: capture?.title ?? '',
+      url: capture?.url ?? null,
+      drafts: drafts.map(withFlag),
+      keptCount,
+      undecidedCount: count('undecided'),
+      discardedCount: count('discard'),
+      canSave: status === 'open' && keptCount > 0,
+      savedCards,
+    };
+  }
+
+  const store = createStore<DraftTriageState>(
+    capture ? build('open', listDrafts(context, captureId)) : build('missing', []),
+  );
+  const isOpen = () => store.getState().status === 'open';
+  const reload = () => {
+    store.set(build('open', listDrafts(context, captureId)));
+  };
+  const owns = (draftId: string) => store.getState().drafts.some((draft) => draft.id === draftId);
+
+  function decide(draftId: string, decision: DraftDecision): void {
+    if (!isOpen() || !owns(draftId)) return;
+    setDraftDecision(context, draftId, decision);
+    reload();
+  }
+
+  return {
+    getState: store.getState,
+    subscribe: store.subscribe,
+    keep: (draftId) => {
+      decide(draftId, 'keep');
+    },
+    discard: (draftId) => {
+      decide(draftId, 'discard');
+    },
+    reset: (draftId) => {
+      decide(draftId, 'undecided');
+    },
+
+    keepAllUndecided() {
+      if (!isOpen()) return;
+      context.db.transaction((tx) => {
+        const inner = { ...context, db: tx };
+        for (const draft of store.getState().drafts) {
+          if (draft.decision === 'undecided') setDraftDecision(inner, draft.id, 'keep');
+        }
+      });
+      reload();
+    },
+
+    edit(draftId, card) {
+      const draft = store.getState().drafts.find((entry) => entry.id === draftId);
+      if (!isOpen() || !draft) return { ok: false, issues: ['This draft is no longer open.'] };
+      const parsed = draftCardSchema.safeParse(card);
+      if (!parsed.success) {
+        return {
+          ok: false,
+          issues: parsed.error.issues.map((issue) => {
+            const where = issue.path.length > 0 ? `${issue.path.join('.')}: ` : '';
+            return `${where}${issue.message}`;
+          }),
+        };
+      }
+      context.db.transaction((tx) => {
+        const inner = { ...context, db: tx };
+        updateDraft(inner, draftId, parsed.data);
+        if (draft.decision === 'undecided') setDraftDecision(inner, draftId, 'keep');
+      });
+      reload();
+      return { ok: true };
+    },
+
+    replaceAll(cards) {
+      if (!isOpen()) return;
+      addDrafts(context, captureId, cards, { replace: true });
+      reload();
+    },
+
+    save() {
+      if (!store.getState().canSave) return [];
+      const saved = saveKeptDrafts(context, captureId);
+      store.set(build('saved', [], saved));
+      return saved;
+    },
+
+    discardAll() {
+      if (!isOpen()) return;
+      deleteCapture(context, captureId);
+      store.set(build('discarded', []));
+    },
+  };
+}

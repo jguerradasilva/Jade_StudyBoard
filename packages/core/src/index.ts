@@ -14,3 +14,4 @@ export type * from './ports';
 export * from './scheduling/index';
 export * from './schema/index';
 export * from './sync/index';
+export * from './viewmodels/index';
