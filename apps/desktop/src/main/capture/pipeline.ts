@@ -12,7 +12,7 @@ import {
 import { nativeImage, type NativeImage, type WebContents, type WebFrameMain } from 'electron';
 
 import type { CapturedImageInfo, ScreenshotInfo, ScreenshotMode } from '../../shared/capture';
-import { decodeDataUrl, fitSize, sliceTile } from './geometry';
+import { decodeDataUrl, fitSize, readLimited, sliceTile, visiblePart } from './geometry';
 import type { PageCaptureResult, StoredImage } from './service';
 import { isWebUrl } from './web-url';
 
@@ -158,8 +158,9 @@ async function fetchImage(contents: WebContents, src: string): Promise<Fetched> 
   if (Number(response.headers.get('content-length') ?? 0) > MAX_IMAGE_BYTES) {
     throw new Error('image is too large');
   }
-  const bytes = new Uint8Array(await response.arrayBuffer());
-  if (bytes.length > MAX_IMAGE_BYTES) throw new Error('image is too large');
+  // Read in pieces: a response that does not say its length stops at the limit too.
+  const { bytes, complete } = await readLimited(response, MAX_IMAGE_BYTES);
+  if (!complete) throw new Error('image is too large');
   return { bytes, mediaType: mediaType.trim().toLowerCase(), method: 'fetch' };
 }
 
@@ -194,11 +195,21 @@ async function clipFromPage(
   const targetY = Math.max(0, rect.y - Math.max(0, (metrics.viewportHeight - rect.height) / 2));
   const position = await scrollTo(contents.mainFrame, Math.max(0, rect.x - 16), targetY);
   await sleep(80);
-  const left = Math.max(0, rect.x - position.scrollX);
-  const top = Math.max(0, rect.y - position.scrollY);
-  const width = Math.min(rect.width, metrics.viewportWidth - left);
-  const height = Math.min(rect.height, metrics.viewportHeight - top);
-  if (width < 8 || height < 8) throw new Error('the element is outside the visible page');
+  // Only what is inside the viewport: when the page cannot scroll far enough, the rest of the
+  // element is left out instead of cutting what is next to it.
+  const visible = visiblePart(
+    {
+      x: rect.x - position.scrollX,
+      y: rect.y - position.scrollY,
+      width: rect.width,
+      height: rect.height,
+    },
+    { width: metrics.viewportWidth, height: metrics.viewportHeight },
+  );
+  if (!visible || visible.width < 8 || visible.height < 8) {
+    throw new Error('the element is outside the visible page');
+  }
+  const { x: left, y: top, width, height } = visible;
   const shot = await contents.capturePage({
     x: Math.round(left),
     y: Math.round(top),

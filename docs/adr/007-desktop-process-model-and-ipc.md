@@ -132,7 +132,42 @@ Not verified: Windows and macOS, a packaged app, and hot reload in development.
   tiles and put back where it was; nothing is clicked or typed.
 - The result that crosses the bridge is the validated capture plus a description of each image
   and screenshot. The bytes stay in the main process, in one pending capture, until the user
-  keeps or discards it (the capture panel, issue #17).
+  keeps or discards it.
+- Body sizes are enforced while reading: an image or `robots.txt` response is read in pieces
+  and the download is cancelled at the limit, so a response without a length, or one that never
+  ends, cannot fill the memory of the main process.
+
+### Create screen and drafting (F4, F8, F9, F10)
+
+- The capture panel lists the **parts** of the waiting capture (`listCaptureParts` in core: page
+  text, hidden content, each embedded frame, each image the main process has bytes for, the
+  screenshot, page furniture). The renderer sends back only the ids of the parts the user kept.
+  The main process cuts the capture down with `selectCaptureParts` and drafts from that; what
+  is stored as the capture is the kept parts, not the whole page.
+- `drafts:create` does the whole step in the main process: it reads the API key from the vault,
+  reads the generation profile of the chosen collection from the database and passes it to
+  `draftCards` (F4: the renderer cannot leave the profile out or send another), adds the kept
+  images and screenshot as base64, and on success stores the capture and its drafts. The ranges
+  of the settings are core's. One request runs at a time; `drafts:cancel` aborts it. A failure
+  is returned as a kind and a sentence, and the capture keeps waiting so the user can retry.
+- `capture:paste` makes the same kind of waiting capture from pasted text (F8). There is no
+  site, so there is no consent question.
+- `capture:preview` gives the panel a small picture of one image part or of the screenshot as a
+  `data:` address (allowed by `img-src 'self' data:`). Full-size bytes never cross the bridge.
+- The images and screenshots of a stored capture are written to
+  `<userData>/captures/<captureId>/` with a manifest, so cards can be drafted again from the
+  same capture (F20). They are outside the database on purpose: not in an export, not in the
+  sync file. If writing them fails the drafts are kept and the problem is logged.
+- The Create screen stays mounted while another section is on show, so a capture survives a
+  visit to Settings (for example to add the key). The capture browser is a native view drawn
+  over the page, so the screen tells the main process where its stage is (`capture:show`) and
+  takes the view away (`capture:hide`) whenever the stage is not on show. Nothing of the app
+  page may overlap the stage: the consent question lives in the panel, not in a dialog.
+- **Test hook.** When the app is not packaged and `JADE_E2E_CLAUDE_REPLAY` names a file, the
+  Claude client is replaced by one that answers from that file and logs the requests next to
+  it (`src/main/replay-claude.ts`). The end-to-end tests use it to cover capture → draft without
+  the network and without a real key. A packaged app never reads the variable; the same rule
+  already applies to `ELECTRON_RENDERER_URL`.
 
 ### Tests
 
@@ -149,6 +184,11 @@ Not verified: Windows and macOS, a packaged app, and hot reload in development.
   separate session or the capture rules makes one of these tests fail. The navigation rule is
   the exception: Chromium refuses the same navigations by itself, so the test shows the outcome
   and the rule is a second barrier, covered as a function by a unit test.
+- The Create screen is tested in the real app with the replayed Claude API: consent before the
+  first capture, the default parts, cutting parts, the request that would be sent (profile in
+  the system instruction, kept text and images only, focus and counts), drafts stored, files
+  written, the capture kept through a visit to Settings, an API failure, pasted text, and the
+  missing-key and no-collection states.
 - One of these tests starts the app with `--log-net-log`, uses the text fields, and fails if
   Chromium's network log names any address outside the app. This is the check for "no request
   the user did not ask for"; watching a proxy or a firewall for a few runs is not.

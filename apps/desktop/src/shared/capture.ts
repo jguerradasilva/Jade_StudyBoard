@@ -1,6 +1,13 @@
 // What the renderer sees of the capture browser and of a capture. Image bytes and screenshots
 // stay in the main process; the renderer gets their description only.
-import type { CapturedPage, ImageMediaType, RobotsInfo } from '@jade/core';
+import type {
+  CapturedPage,
+  CapturePart,
+  ClaudeErrorKind,
+  GenerationProfile,
+  ImageMediaType,
+  RobotsInfo,
+} from '@jade/core';
 
 export interface CaptureBrowserState {
   /** Empty until a page is loaded. */
@@ -50,6 +57,8 @@ export interface CaptureOutcome {
   /** Names this capture while it waits in the main process for the user to keep or drop it. */
   pendingId: string;
   capture: CapturedPage;
+  /** What the user can keep or cut before drafting (F9), in list order. */
+  parts: CapturePart[];
   images: CapturedImageInfo[];
   screenshots: ScreenshotInfo[];
   /** False when a full-page screenshot stopped at the tile limit. */
@@ -70,4 +79,56 @@ export interface ViewBounds {
   y: number;
   width: number;
   height: number;
+}
+
+/** Text the user pasted instead of capturing a page (F8). Waits in the main process the same way. */
+export type PasteResult = ({ ok: true } & CaptureOutcome) | { ok: false; message: string };
+
+/** What the capture panel shows of a collection: its name and the profile every draft follows. */
+export interface CollectionDetails {
+  id: string;
+  name: string;
+  profile: GenerationProfile;
+}
+
+export interface DraftRequest {
+  pendingId: string;
+  collectionId: string;
+  /** Ids of the parts the user kept, as listed in `CaptureOutcome.parts`. */
+  keptParts: string[];
+  settings: { cardCount: number; optionsPerCard: number; focus: string };
+}
+
+/**
+ * Why no drafts were stored. Besides the kinds of the Claude client: `missing-key`: no API key on
+ * this computer; `stale-capture`: the capture is not waiting any more; `busy`: a request is
+ * already running; `no-cards`: the answer had no card that passed the checks.
+ */
+export type DraftFailureKind =
+  ClaudeErrorKind | 'missing-key' | 'stale-capture' | 'busy' | 'no-cards';
+
+export type DraftCreateResult =
+  | {
+      ok: true;
+      /** The stored capture the drafts belong to. */
+      captureId: string;
+      draftCount: number;
+      /** Cards of the answer that failed a check and were left out. */
+      rejectedCount: number;
+      /** Drafts whose quoted excerpt was not found in the captured text. */
+      unverifiedCount: number;
+      /** Another model answered because the chosen one declined. */
+      fallbackUsed: boolean;
+    }
+  | { ok: false; kind: DraftFailureKind; message: string };
+
+/** The ranges and defaults of an import, from core, so the panel does not repeat them. */
+export interface DraftOptions {
+  defaultCardCount: number;
+  cardCount: { min: number; max: number };
+  optionsPerCard: { min: number; max: number };
+  maxFocusLength: number;
+  /** Images and screenshot parts one request carries, at most. */
+  maxImages: number;
+  maxScreenshots: number;
 }

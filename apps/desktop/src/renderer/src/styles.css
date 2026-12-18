@@ -487,3 +487,268 @@ textarea {
 .fact-list .caution .icon {
   color: var(--warning);
 }
+
+/* Create: the capture browser and the capture panel. */
+.create-screen {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.create-screen[hidden] {
+  display: none;
+}
+
+.create-area {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.create-area .banner {
+  margin: 12px 16px 0;
+}
+
+.browser-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.browser-controls {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.icon-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-small);
+}
+
+.icon-button .icon {
+  margin-top: 0;
+}
+
+.icon-button:hover:not(:disabled) {
+  background: var(--background);
+}
+
+.icon-button:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.address-form {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 6px;
+  min-width: 0;
+}
+
+.address-input {
+  min-height: 36px;
+  padding: 6px 12px;
+}
+
+.button[aria-pressed='true'] {
+  color: var(--selected-text);
+  background: var(--selected);
+  border-color: var(--selected);
+}
+
+/* The main process draws the capture browser over this rectangle. */
+.browser-stage {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+}
+
+.stage-message {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 440px;
+  padding: 24px;
+  text-align: center;
+}
+
+.paste-stage {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  padding: 20px 24px 24px;
+}
+
+.paste-input {
+  flex: 1 1 auto;
+  resize: none;
+}
+
+/* The parts scroll; the counts' neighbour, the draft button, stays in reach at the bottom. */
+.capture-panel {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+
+.panel-scroll {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 20px;
+  min-height: 0;
+  padding: 20px;
+  overflow-y: auto;
+}
+
+.panel-footer {
+  flex: none;
+  padding: 14px 20px 16px;
+  border-top: 1px solid var(--border);
+}
+
+.panel-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.detail-panel .panel-section h2 {
+  margin-bottom: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.profile-line {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 13px;
+}
+
+.text-link.inline {
+  display: inline;
+  padding: 0;
+  color: inherit;
+}
+
+.capture-title {
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.part-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.part {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  cursor: pointer;
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+}
+
+.part input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+}
+
+.part-thumbnail {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.part-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.part-label {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.part-detail,
+.part-preview {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.part-preview {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.check-line {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  cursor: pointer;
+}
+
+.consent {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  background: var(--warning-surface);
+  border-radius: var(--radius-small);
+}
+
+.focus-input {
+  min-height: 72px;
+  resize: vertical;
+}
+
+.count-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.count-fields > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.hint.left {
+  text-align: left;
+}

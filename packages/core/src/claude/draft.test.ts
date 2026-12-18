@@ -10,6 +10,7 @@ import {
   DEFAULT_DRAFT_MODEL,
   draftCards,
   MAX_DRAFT_IMAGES,
+  MAX_DRAFT_SCREENSHOTS,
   validateApiKey,
   type DraftInput,
 } from './draft';
@@ -182,6 +183,39 @@ describe('buildDraftRequest', () => {
     );
   });
 
+  it('attaches screenshots after the images, numbered top to bottom, up to the limit (F7)', () => {
+    const shot = (data: string) => ({ mediaType: 'image/jpeg' as const, base64: data });
+    const one = buildDraftRequest(input({ screenshots: [shot('ONE')] })).request;
+    expect(one.messages[0].content.slice(0, 2)).toEqual([
+      { type: 'text', text: 'Screenshot of the page:' },
+      { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: 'ONE' } },
+    ]);
+
+    const image: DraftImage = { id: 2, mediaType: 'image/png', base64: 'AAAA' };
+    const both = buildDraftRequest(
+      input({ capture: lesson, images: [image], screenshots: [shot('ONE'), shot('TWO')] }),
+    ).request;
+    expect(
+      both.messages[0].content
+        .slice(0, 6)
+        .map((block) => (block.type === 'text' ? block.text : block.source.data)),
+    ).toEqual([
+      'Image 2:',
+      'AAAA',
+      'Screenshot of the page (part 1 of 2, top to bottom):',
+      'ONE',
+      'Screenshot of the page (part 2 of 2, top to bottom):',
+      'TWO',
+    ]);
+
+    const many = Array.from({ length: MAX_DRAFT_SCREENSHOTS + 4 }, () => shot('ONE'));
+    const capped = buildDraftRequest(input({ screenshots: many })).request;
+    expect(capped.messages[0].content.filter((block) => block.type === 'image')).toHaveLength(
+      MAX_DRAFT_SCREENSHOTS,
+    );
+    expect(APP_RULES).toContain('Quote excerpts from the captured text, not from a screenshot.');
+  });
+
   it('marks hidden content and leaves page furniture out unless asked', () => {
     const { pageText } = buildDraftRequest(input({ capture: lesson }));
     expect(pageText).toContain(
@@ -227,7 +261,7 @@ describe('draftCards', () => {
       fake.api,
       input({ settings: { cardCount: 4, optionsPerCard: 3 } }),
     );
-    expect(result.promptVersion).toBe('v1');
+    expect(result.promptVersion).toBe('v2');
     expect(result.model).toBe('claude-sonnet-5-5');
     expect(result.fallbackUsed).toBe(false);
     expect(result.cards.map((drafted) => drafted.excerptFound)).toEqual([true, false]);
@@ -273,6 +307,18 @@ describe('draftCards', () => {
     const error = await failure(draftCards(fake.api, input({ capture: pasted('Too short.') })));
     expect(error.kind).toBe('nothing-to-draft');
     expect(fake.requests).toHaveLength(0);
+  });
+
+  it('drafts from a screenshot alone when the page has almost no text', async () => {
+    const { api, requests } = createFakeClaudeApi([answer([])]);
+    await draftCards(
+      api,
+      input({
+        capture: pasted('Too short.'),
+        screenshots: [{ mediaType: 'image/png', base64: 'AA' }],
+      }),
+    );
+    expect(requests).toHaveLength(1);
   });
 
   it('reports a refusal with its category', async () => {

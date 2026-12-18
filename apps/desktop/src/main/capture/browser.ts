@@ -8,7 +8,7 @@ import { session, WebContentsView, type BrowserWindow, type Session } from 'elec
 import type { WebContents } from 'electron';
 
 import type { CaptureBrowserState, ViewBounds } from '../../shared/capture';
-import { clampBounds } from './geometry';
+import { clampBounds, readLimited } from './geometry';
 import { capturePage } from './pipeline';
 import type { CaptureBrowser } from './service';
 import { browserUserAgent, isAllowedCaptureNavigation, isWebUrl } from './web-url';
@@ -226,11 +226,9 @@ export function createCaptureBrowser(options: CaptureBrowserOptions): CaptureBro
         redirect: 'follow',
         signal: AbortSignal.timeout(TEXT_TIMEOUT_MS),
       });
-      const bytes = new Uint8Array(await response.arrayBuffer());
-      return {
-        status: response.status,
-        text: new TextDecoder().decode(bytes.subarray(0, MAX_TEXT_BYTES)),
-      };
+      // The start of the file is enough; the rest is not downloaded.
+      const { bytes } = await readLimited(response, MAX_TEXT_BYTES);
+      return { status: response.status, text: new TextDecoder().decode(bytes) };
     },
   };
 }

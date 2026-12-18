@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { clampBounds, decodeDataUrl, fitSize, sliceTile } from './geometry';
+import {
+  clampBounds,
+  decodeDataUrl,
+  fitSize,
+  readLimited,
+  sliceTile,
+  visiblePart,
+} from './geometry';
 import { browserUserAgent, isAllowedCaptureNavigation, isWebUrl, toWebUrl } from './web-url';
 
 describe('isWebUrl', () => {
@@ -203,5 +210,98 @@ describe('clampBounds', () => {
     expect(clampBounds({ x: 2000, y: 0, width: 100, height: 100 }, window)).toBeNull();
     expect(clampBounds({ x: 0, y: 0, width: 0, height: 100 }, window)).toBeNull();
     expect(clampBounds({ x: 0, y: 0, width: 100, height: -5 }, window)).toBeNull();
+  });
+});
+
+describe('visiblePart', () => {
+  const viewport = { width: 900, height: 600 };
+
+  it('keeps an element that is inside the viewport as it is', () => {
+    expect(visiblePart({ x: 40, y: 50, width: 240, height: 120 }, viewport)).toEqual({
+      x: 40,
+      y: 50,
+      width: 240,
+      height: 120,
+    });
+  });
+
+  it('drops the part above or left of the viewport instead of shifting the cut', () => {
+    expect(visiblePart({ x: -100, y: -20, width: 240, height: 120 }, viewport)).toEqual({
+      x: 0,
+      y: 0,
+      width: 140,
+      height: 100,
+    });
+  });
+
+  it('stops at the right and bottom edges', () => {
+    expect(visiblePart({ x: 800, y: 550, width: 240, height: 120 }, viewport)).toEqual({
+      x: 800,
+      y: 550,
+      width: 100,
+      height: 50,
+    });
+  });
+
+  it('is null when nothing of the element is in the viewport', () => {
+    expect(visiblePart({ x: -300, y: 10, width: 240, height: 120 }, viewport)).toBeNull();
+    expect(visiblePart({ x: 10, y: 700, width: 240, height: 120 }, viewport)).toBeNull();
+  });
+});
+
+describe('readLimited', () => {
+  function streamOf(chunks: number[], endless = false) {
+    let reads = 0;
+    let cancelled = false;
+    const response = {
+      body: {
+        getReader: () => ({
+          read: () => {
+            const size = endless ? (chunks[0] ?? 1) : chunks[reads];
+            reads += 1;
+            return Promise.resolve(
+              size === undefined
+                ? { done: true }
+                : { done: false, value: new Uint8Array(size).fill(reads) },
+            );
+          },
+          cancel: () => {
+            cancelled = true;
+            return Promise.resolve();
+          },
+        }),
+      },
+    };
+    return { response, reads: () => reads, cancelled: () => cancelled };
+  }
+
+  it('returns a body that fits whole', async () => {
+    const stream = streamOf([3, 2]);
+    const result = await readLimited(stream.response, 10);
+    expect(result.complete).toBe(true);
+    expect([...result.bytes]).toEqual([1, 1, 1, 2, 2]);
+    expect(stream.cancelled()).toBe(false);
+  });
+
+  it('stops reading at the limit, even when the body never ends', async () => {
+    const stream = streamOf([4], true);
+    const result = await readLimited(stream.response, 10);
+    expect(result.complete).toBe(false);
+    expect(result.bytes).toHaveLength(10);
+    expect(stream.reads()).toBe(3);
+    expect(stream.cancelled()).toBe(true);
+  });
+
+  it('treats a body of exactly the limit as complete', async () => {
+    const result = await readLimited(streamOf([5, 5]).response, 10);
+    expect(result.complete).toBe(true);
+    expect(result.bytes).toHaveLength(10);
+  });
+
+  it('reads a response without a body as empty', async () => {
+    expect(await readLimited({ body: null }, 10)).toEqual({
+      bytes: new Uint8Array(0),
+      complete: true,
+    });
   });
 });

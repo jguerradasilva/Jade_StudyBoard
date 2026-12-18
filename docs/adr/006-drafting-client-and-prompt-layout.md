@@ -56,13 +56,18 @@ Not verified: a real request, the quality of the cards, and whether the SDK work
   exact request of each case and one answer per case are stored next to it; tests rebuild the
   request and replay the answer offline. Recording real answers is a separate command that needs
   the developer's key.
+- **Version 2 adds screenshots (F7).** A request can carry screenshots of the page after the
+  images, each labelled with its position from top to bottom, at most eight. The rules tell the
+  model to use them for diagrams, tables and layout, and to quote excerpts from the captured
+  text only, because the app checks an excerpt against that text. `v1` stays in the repository
+  with its stored requests.
 
 ## Consequences
 
 - The apps contain no prompt text and no API code: they supply the key, a `fetch` if the platform
   needs one, and the images of the capture.
 - Changing a word of the prompt or the schema changes a stored request, so it shows in review.
-- The stored answers of `v1` are written by hand. They prove the pipeline, not the prompt. Real
+- The stored answers of `v1` and `v2` are written by hand. They prove the pipeline, not the prompt. Real
   answers have to be recorded before the prompt is called good (#2).
 - The fallback is a beta. If it is withdrawn or refused for an account, the request fails with a
   `bad-request` error and the adapter needs a change.

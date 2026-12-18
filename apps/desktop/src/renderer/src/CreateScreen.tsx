@@ -1,0 +1,890 @@
+// Create (screen D1): the capture browser in the centre and, on the right, what will be sent to
+// draft cards: the collection and its profile, the captured parts to keep or cut, a focus and
+// the counts. The browser itself is not part of this page: the main process draws it over the
+// rectangle of the stage (see useBrowserStage), so nothing of this page may overlap the stage.
+import type { CapturePart, GenerationProfile, WorkspaceSummary } from '@jade/core';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type SubmitEvent,
+} from 'react';
+
+import type {
+  CaptureBrowserState,
+  CaptureOutcome,
+  CollectionDetails,
+  DraftCreateResult,
+  DraftOptions,
+} from '../../shared/capture';
+import { call, messageOf } from './api';
+import { BackIcon, ForwardIcon, ReloadIcon, StopIcon, WarningIcon } from './icons';
+
+interface CreateScreenProps {
+  /** False while another section is on show: the screen keeps its state and hides the browser. */
+  active: boolean;
+  summary: WorkspaceSummary;
+  hasKey: boolean;
+  banner: ReactNode;
+  onDrafted: (result: DraftCreateResult & { ok: true }) => void;
+  onOpenSettings: () => void;
+  onOpenCollection: (collectionId: string) => void;
+}
+
+type Mode = 'page' | 'paste';
+
+const NO_PAGE: CaptureBrowserState = {
+  url: '',
+  title: '',
+  loading: false,
+  canGoBack: false,
+  canGoForward: false,
+  loadError: null,
+  capturing: false,
+};
+
+function plural(count: number, one: string, many: string): string {
+  return `${String(count)} ${count === 1 ? one : many}`;
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
+const DIFFICULTY_LABELS: Record<GenerationProfile['difficulty'], string> = {
+  foundational: 'foundational',
+  exam: 'exam style',
+  hard: 'hard',
+};
+
+function languageName(tag: string): string {
+  try {
+    return new Intl.DisplayNames(['en'], { type: 'language' }).of(tag) ?? tag;
+  } catch {
+    return tag;
+  }
+}
+
+/** The active profile in one line (F4), as on the prototype. */
+export function describeProfile(profile: GenerationProfile): string {
+  return [
+    DIFFICULTY_LABELS[profile.difficulty],
+    languageName(profile.questionLanguage),
+    plural(profile.defaultOptionsPerCard, 'option', 'options'),
+  ].join(' · ');
+}
+
+/** What the capture browser is doing, kept up to date by the main process. */
+function useBrowserState(): CaptureBrowserState {
+  const [state, setState] = useState<CaptureBrowserState>(NO_PAGE);
+  useEffect(() => {
+    let current = true;
+    const stop = window.jade.on('capture:stateChanged', (next) => {
+      if (current) setState(next);
+    });
+    void call('capture:state', null)
+      .then((first) => {
+        if (current) setState(first);
+      })
+      .catch(() => undefined);
+    return () => {
+      current = false;
+      stop();
+    };
+  }, []);
+  return state;
+}
+
+/**
+ * Keeps the capture browser over the stage element while `visible`, and takes it away otherwise.
+ * The main process only gets a rectangle; it clamps it to the window.
+ */
+function useBrowserStage(visible: boolean) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const element = ref.current;
+    if (!visible || !element) return;
+    const place = () => {
+      const rect = element.getBoundingClientRect();
+      const bounds = { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
+      void call('capture:show', { bounds }).catch(() => undefined);
+    };
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(element);
+    window.addEventListener('resize', place);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', place);
+      void call('capture:hide', null).catch(() => undefined);
+    };
+  }, [visible]);
+  return ref;
+}
+
+/** Small pictures of the image parts and of the screenshot, asked for one at a time. */
+function usePartPreviews(outcome: CaptureOutcome | null): Record<string, string> {
+  const [previews, setPreviews] = useState<Record<string, string>>({});
+  useEffect(() => {
+    setPreviews({});
+    if (!outcome) return;
+    let current = true;
+    const load = async () => {
+      for (const part of outcome.parts) {
+        if (part.kind !== 'image' && part.kind !== 'screenshot') continue;
+        const { dataUrl } = await call('capture:preview', {
+          pendingId: outcome.pendingId,
+          partId: part.id,
+        });
+        if (!current) return;
+        if (dataUrl !== null) setPreviews((before) => ({ ...before, [part.id]: dataUrl }));
+      }
+    };
+    void load().catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, [outcome]);
+  return previews;
+}
+
+function useDraftOptions(): DraftOptions | null {
+  const [options, setOptions] = useState<DraftOptions | null>(null);
+  useEffect(() => {
+    void call('drafts:options', null)
+      .then(setOptions)
+      .catch(() => undefined);
+  }, []);
+  return options;
+}
+
+interface Consent {
+  domain: string;
+  robotsText: string;
+}
+
+interface Problem {
+  message: string;
+  /** Offer the way to Settings: there is no API key. */
+  needsKey?: boolean;
+}
+
+function BrowserBar({
+  browser,
+  mode,
+  onModeChange,
+}: {
+  browser: CaptureBrowserState;
+  mode: Mode;
+  onModeChange: (mode: Mode) => void;
+}) {
+  const [address, setAddress] = useState('');
+  const [editing, setEditing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // The field follows the page, except while the user is typing in it.
+  useEffect(() => {
+    if (!editing) setAddress(browser.url);
+  }, [browser.url, editing]);
+
+  const go = async (event: SubmitEvent) => {
+    event.preventDefault();
+    try {
+      const result = await call('capture:navigate', { address });
+      setError(result.ok ? null : result.message);
+      if (result.ok) {
+        setEditing(false);
+        onModeChange('page');
+      }
+    } catch (caught) {
+      setError(messageOf(caught));
+    }
+  };
+  const history = (action: 'back' | 'forward' | 'reload' | 'stop') => {
+    void call('capture:history', { action }).catch(() => undefined);
+  };
+
+  return (
+    <div className="browser-bar">
+      <div className="browser-controls" role="toolbar" aria-label="Capture browser">
+        <button
+          type="button"
+          className="icon-button"
+          aria-label="Back"
+          disabled={!browser.canGoBack || mode === 'paste'}
+          onClick={() => {
+            history('back');
+          }}
+        >
+          <BackIcon />
+        </button>
+        <button
+          type="button"
+          className="icon-button"
+          aria-label="Forward"
+          disabled={!browser.canGoForward || mode === 'paste'}
+          onClick={() => {
+            history('forward');
+          }}
+        >
+          <ForwardIcon />
+        </button>
+        <button
+          type="button"
+          className="icon-button"
+          aria-label={browser.loading ? 'Stop loading' : 'Reload'}
+          disabled={browser.url === '' || mode === 'paste'}
+          onClick={() => {
+            history(browser.loading ? 'stop' : 'reload');
+          }}
+        >
+          {browser.loading ? <StopIcon /> : <ReloadIcon />}
+        </button>
+        <form className="address-form" onSubmit={(event) => void go(event)}>
+          <label className="visually-hidden" htmlFor="capture-address">
+            Web address
+          </label>
+          <input
+            id="capture-address"
+            className="text-input address-input"
+            type="text"
+            inputMode="url"
+            autoComplete="off"
+            spellCheck={false}
+            placeholder="Type the address of a lesson, for example example.com/course"
+            value={address}
+            aria-invalid={error !== null}
+            aria-describedby={error ? 'capture-address-error' : undefined}
+            onFocus={(event) => {
+              setEditing(true);
+              event.target.select();
+            }}
+            onBlur={() => {
+              setEditing(false);
+            }}
+            onChange={(event) => {
+              setAddress(event.target.value);
+              setError(null);
+            }}
+          />
+          <button type="submit" className="button">
+            Go
+          </button>
+        </form>
+        <button
+          type="button"
+          className="button"
+          aria-pressed={mode === 'paste'}
+          title="Ctrl+Shift+V"
+          onClick={() => {
+            onModeChange(mode === 'paste' ? 'page' : 'paste');
+          }}
+        >
+          Paste text
+        </button>
+      </div>
+      {error && (
+        <p id="capture-address-error" className="field-error" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function PartList({
+  parts,
+  kept,
+  previews,
+  disabled,
+  onToggle,
+}: {
+  parts: readonly CapturePart[];
+  kept: ReadonlySet<string>;
+  previews: Record<string, string>;
+  disabled: boolean;
+  onToggle: (partId: string) => void;
+}) {
+  return (
+    <ul className="part-list">
+      {parts.map((part) => {
+        const preview = previews[part.id];
+        return (
+          <li key={part.id}>
+            <label className="part">
+              <input
+                type="checkbox"
+                checked={kept.has(part.id)}
+                disabled={disabled}
+                onChange={() => {
+                  onToggle(part.id);
+                }}
+              />
+              {preview && <img className="part-thumbnail" src={preview} alt="" />}
+              <span className="part-text">
+                <span className="part-label">{part.label}</span>
+                <span className="part-detail">{part.detail}</span>
+                {part.preview && <span className="part-preview">{part.preview}</span>}
+              </span>
+            </label>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** What could not be captured or will not be sent, so the user is not surprised by the cards. */
+function captureNotes(
+  outcome: CaptureOutcome,
+  kept: ReadonlySet<string>,
+  options: DraftOptions | null,
+): string[] {
+  const notes: string[] = [];
+  const unread = outcome.images.filter((image) => image.problem !== null).length;
+  if (unread > 0) {
+    notes.push(
+      `${plural(unread, 'image', 'images')} could not be read and ${unread === 1 ? 'is' : 'are'} not listed.`,
+    );
+  }
+  if (!outcome.screenshotsComplete) {
+    notes.push('The page is very long: the screenshot does not reach its end.');
+  }
+  if (options) {
+    const keptImages = outcome.parts.filter(
+      (part) => part.kind === 'image' && kept.has(part.id),
+    ).length;
+    if (keptImages > options.maxImages) {
+      notes.push(`Only the first ${String(options.maxImages)} kept images are sent.`);
+    }
+    if (kept.has('screenshot') && outcome.screenshots.length > options.maxScreenshots) {
+      notes.push(
+        `Only the first ${String(options.maxScreenshots)} parts of the screenshot are sent.`,
+      );
+    }
+  }
+  return notes;
+}
+
+export function CreateScreen({
+  active,
+  summary,
+  hasKey,
+  banner,
+  onDrafted,
+  onOpenSettings,
+  onOpenCollection,
+}: CreateScreenProps) {
+  const ids = useId();
+  const browser = useBrowserState();
+  const options = useDraftOptions();
+  const [mode, setMode] = useState<Mode>('page');
+  const [text, setText] = useState('');
+  const pasteField = useRef<HTMLTextAreaElement>(null);
+
+  const [collectionId, setCollectionId] = useState<string | null>(null);
+  const [details, setDetails] = useState<CollectionDetails | null>(null);
+
+  const [fullPage, setFullPage] = useState(false);
+  const [capturing, setCapturing] = useState(false);
+  const [consent, setConsent] = useState<Consent | null>(null);
+  const [outcome, setOutcome] = useState<CaptureOutcome | null>(null);
+  const [kept, setKept] = useState<ReadonlySet<string>>(new Set());
+  const [captureProblem, setCaptureProblem] = useState<string | null>(null);
+  const previews = usePartPreviews(outcome);
+
+  const [focus, setFocus] = useState('');
+  const [cardCount, setCardCount] = useState<number | null>(null);
+  const [optionsPerCard, setOptionsPerCard] = useState<number | null>(null);
+  const [drafting, setDrafting] = useState(false);
+  const [draftProblem, setDraftProblem] = useState<Problem | null>(null);
+
+  const hasPage = browser.url !== '' || browser.loading;
+  const stage = useBrowserStage(active && mode === 'page' && hasPage && browser.loadError === null);
+
+  // The chosen collection, or the first one while none is chosen or the chosen one is gone.
+  const collections = summary.collections;
+  const selectedId =
+    collections.find((collection) => collection.id === collectionId)?.id ??
+    collections[0]?.id ??
+    null;
+
+  // Read again each time the screen comes back: the profile may have been edited meanwhile.
+  useEffect(() => {
+    if (!active || selectedId === null) return;
+    let current = true;
+    void call('collections:get', { id: selectedId })
+      .then((next) => {
+        if (current) setDetails(next);
+      })
+      .catch(() => {
+        if (current) setDetails(null);
+      });
+    return () => {
+      current = false;
+    };
+  }, [active, selectedId]);
+
+  const profile = details?.id === selectedId ? details.profile : null;
+  // The default number of options comes from the profile of the collection (F10).
+  const defaultOptions = profile?.defaultOptionsPerCard ?? null;
+  useEffect(() => {
+    setOptionsPerCard(defaultOptions);
+  }, [defaultOptions, selectedId]);
+
+  const changeMode = useCallback((next: Mode) => {
+    setMode(next);
+    setDraftProblem(null);
+  }, []);
+
+  useEffect(() => {
+    if (mode === 'paste' && active) pasteField.current?.focus();
+  }, [mode, active]);
+
+  // Ctrl+Shift+V opens the paste box. It works while the focus is in the app, not in the page.
+  useEffect(() => {
+    if (!active) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || !event.shiftKey) return;
+      if (event.key.toLowerCase() !== 'v' || mode === 'paste') return;
+      event.preventDefault();
+      changeMode('paste');
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [active, mode, changeMode]);
+
+  const capture = async () => {
+    setCapturing(true);
+    setCaptureProblem(null);
+    setDraftProblem(null);
+    setConsent(null);
+    try {
+      const result = await call('capture:run', { screenshot: fullPage ? 'full' : 'visible' });
+      if (result.ok) {
+        setOutcome(result);
+        setKept(new Set(result.parts.filter((part) => part.keptByDefault).map((part) => part.id)));
+      } else if (result.reason === 'consent-needed') {
+        setConsent({ domain: result.domain, robotsText: result.robotsText });
+      } else {
+        setCaptureProblem(result.message);
+      }
+    } catch (caught) {
+      setCaptureProblem(messageOf(caught));
+    } finally {
+      setCapturing(false);
+    }
+  };
+
+  const confirmConsent = async (asked: Consent) => {
+    try {
+      const { confirmed } = await call('capture:confirmConsent', { domain: asked.domain });
+      setConsent(null);
+      if (confirmed) await capture();
+      else setCaptureProblem('The page changed meanwhile. Capture it again.');
+    } catch (caught) {
+      setCaptureProblem(messageOf(caught));
+    }
+  };
+
+  const discard = () => {
+    if (outcome)
+      void call('capture:discard', { pendingId: outcome.pendingId }).catch(() => undefined);
+    setOutcome(null);
+    setKept(new Set());
+    setCaptureProblem(null);
+    setDraftProblem(null);
+  };
+
+  const count = clamp(
+    cardCount ?? options?.defaultCardCount ?? 10,
+    options?.cardCount.min ?? 1,
+    options?.cardCount.max ?? 30,
+  );
+  const perCard = optionsPerCard ?? defaultOptions ?? 4;
+
+  const draft = async () => {
+    if (selectedId === null) return;
+    setDrafting(true);
+    setDraftProblem(null);
+    try {
+      let pendingId: string;
+      let keptParts: string[];
+      if (mode === 'paste') {
+        // The pasted text takes the place of a page capture that was waiting.
+        setOutcome(null);
+        setKept(new Set());
+        const pasted = await call('capture:paste', { text });
+        if (!pasted.ok) {
+          setDraftProblem({ message: pasted.message });
+          return;
+        }
+        pendingId = pasted.pendingId;
+        keptParts = pasted.parts.map((part) => part.id);
+      } else {
+        if (!outcome) return;
+        pendingId = outcome.pendingId;
+        keptParts = [...kept];
+      }
+      const result = await call('drafts:create', {
+        pendingId,
+        collectionId: selectedId,
+        keptParts,
+        settings: { cardCount: count, optionsPerCard: perCard, focus },
+      });
+      if (result.ok) {
+        setOutcome(null);
+        setKept(new Set());
+        setFocus('');
+        if (mode === 'paste') setText('');
+        onDrafted(result);
+        return;
+      }
+      if (result.kind === 'stale-capture') setOutcome(null);
+      if (result.kind !== 'cancelled') {
+        setDraftProblem({ message: result.message, needsKey: result.kind === 'missing-key' });
+      }
+    } catch (caught) {
+      setDraftProblem({ message: messageOf(caught) });
+    } finally {
+      setDrafting(false);
+    }
+  };
+
+  const hasContent = mode === 'paste' ? text.trim() !== '' : outcome !== null && kept.size > 0;
+  const canDraft = selectedId !== null && hasKey && hasContent && !drafting && !capturing;
+  const notes = outcome && mode === 'page' ? captureNotes(outcome, kept, options) : [];
+  const busy = capturing || drafting;
+
+  return (
+    <div className="create-screen" hidden={!active}>
+      <main className="create-area">
+        {banner}
+        <h1 className="visually-hidden">Create</h1>
+        <BrowserBar browser={browser} mode={mode} onModeChange={changeMode} />
+        {mode === 'page' ? (
+          <div ref={stage} className="browser-stage">
+            {browser.loadError !== null ? (
+              <p className="stage-message" role="alert">
+                {browser.loadError}
+              </p>
+            ) : (
+              !hasPage && (
+                <div className="stage-message">
+                  <p>Open the lesson you are studying.</p>
+                  <p className="muted">
+                    Type its address above and sign in on the site as you would in any browser. The
+                    sign-in stays in this browser; the app never sees your password.
+                  </p>
+                </div>
+              )
+            )}
+          </div>
+        ) : (
+          <div className="paste-stage">
+            <label className="field-label" htmlFor={`${ids}-paste`}>
+              Text to draft cards from
+            </label>
+            <textarea
+              id={`${ids}-paste`}
+              ref={pasteField}
+              className="text-input paste-input"
+              placeholder="Paste the content of the lesson here. No web address is needed."
+              value={text}
+              disabled={drafting}
+              onChange={(event) => {
+                setText(event.target.value);
+                setDraftProblem(null);
+              }}
+            />
+          </div>
+        )}
+      </main>
+
+      <aside className="detail-panel capture-panel" aria-label="Capture">
+        <div className="panel-scroll">
+          <section className="panel-section">
+            <label className="field-label" htmlFor={`${ids}-collection`}>
+              Collection
+            </label>
+            {collections.length === 0 ? (
+              <p className="muted">
+                Create a collection in the sidebar first: the cards are drafted for a collection.
+              </p>
+            ) : (
+              <>
+                <select
+                  id={`${ids}-collection`}
+                  className="text-input"
+                  value={selectedId ?? ''}
+                  disabled={busy}
+                  onChange={(event) => {
+                    setCollectionId(event.target.value);
+                  }}
+                >
+                  {collections.map((collection) => (
+                    <option key={collection.id} value={collection.id}>
+                      {collection.name}
+                    </option>
+                  ))}
+                </select>
+                {profile && selectedId !== null && (
+                  <p className="profile-line">
+                    <span>
+                      <span className="muted">Profile: </span>
+                      {describeProfile(profile)}
+                    </span>
+                    <button
+                      type="button"
+                      className="text-link"
+                      onClick={() => {
+                        onOpenCollection(selectedId);
+                      }}
+                    >
+                      Edit
+                    </button>
+                  </p>
+                )}
+              </>
+            )}
+          </section>
+
+          {mode === 'page' && (
+            <section className="panel-section" aria-labelledby={`${ids}-captured`}>
+              <h2 id={`${ids}-captured`}>
+                {outcome ? 'Captured from this page' : 'Capture this page'}
+              </h2>
+              {consent ? (
+                <div className="consent" role="group" aria-label="First capture on this site">
+                  <p>
+                    <strong>First capture on {consent.domain}.</strong> Confirm that you have the
+                    right to use this content for your own study. The app remembers your answer for
+                    this site.
+                  </p>
+                  <p className="muted">{consent.robotsText} This is information only.</p>
+                  <div className="form-actions">
+                    <button
+                      type="button"
+                      className="button primary"
+                      disabled={capturing}
+                      onClick={() => void confirmConsent(consent)}
+                    >
+                      I confirm, capture
+                    </button>
+                    <button
+                      type="button"
+                      className="button"
+                      disabled={capturing}
+                      onClick={() => {
+                        setConsent(null);
+                      }}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              ) : outcome ? (
+                <>
+                  <p className="muted capture-title">{outcome.capture.title}</p>
+                  {outcome.parts.length === 0 ? (
+                    <p className="muted">Nothing could be read from this page.</p>
+                  ) : (
+                    <PartList
+                      parts={outcome.parts}
+                      kept={kept}
+                      previews={previews}
+                      disabled={drafting}
+                      onToggle={(partId) => {
+                        setKept((before) => {
+                          const next = new Set(before);
+                          if (!next.delete(partId)) next.add(partId);
+                          return next;
+                        });
+                      }}
+                    />
+                  )}
+                  {notes.map((note) => (
+                    <p key={note} className="hint left">
+                      {note}
+                    </p>
+                  ))}
+                </>
+              ) : (
+                <>
+                  <p className="muted">
+                    Reads the text of the page, including flip cards, tabs and closed panels, and
+                    its images. You choose what to keep before anything is sent.
+                  </p>
+                  <label className="check-line">
+                    <input
+                      type="checkbox"
+                      checked={fullPage}
+                      disabled={capturing}
+                      onChange={(event) => {
+                        setFullPage(event.target.checked);
+                      }}
+                    />
+                    Also take screenshots of the whole page
+                  </label>
+                </>
+              )}
+              {captureProblem && (
+                <p className="notice warning" role="alert">
+                  <WarningIcon />
+                  {captureProblem}
+                </p>
+              )}
+              {!consent && (
+                <div className="form-actions">
+                  <button
+                    type="button"
+                    className={outcome ? 'button' : 'button primary'}
+                    disabled={browser.url === '' || browser.loading || busy}
+                    onClick={() => void capture()}
+                  >
+                    {capturing ? 'Capturing…' : outcome ? 'Capture again' : 'Capture page'}
+                  </button>
+                  {outcome && (
+                    <button type="button" className="button" disabled={busy} onClick={discard}>
+                      Discard
+                    </button>
+                  )}
+                </div>
+              )}
+            </section>
+          )}
+
+          <section className="panel-section">
+            <label className="field-label" htmlFor={`${ids}-focus`}>
+              Focus <span className="muted">(optional)</span>
+            </label>
+            <textarea
+              id={`${ids}-focus`}
+              className="text-input focus-input"
+              placeholder="For example: only the section about caching"
+              maxLength={options?.maxFocusLength ?? 500}
+              value={focus}
+              disabled={drafting}
+              onChange={(event) => {
+                setFocus(event.target.value);
+              }}
+            />
+            <div className="count-fields">
+              <div>
+                <label className="field-label" htmlFor={`${ids}-cards`}>
+                  Cards
+                </label>
+                <input
+                  id={`${ids}-cards`}
+                  className="text-input"
+                  type="number"
+                  min={options?.cardCount.min ?? 1}
+                  max={options?.cardCount.max ?? 30}
+                  step={1}
+                  value={cardCount ?? options?.defaultCardCount ?? 10}
+                  disabled={drafting}
+                  onChange={(event) => {
+                    const value = Math.trunc(event.target.valueAsNumber);
+                    setCardCount(Number.isFinite(value) ? value : null);
+                  }}
+                  onBlur={() => {
+                    setCardCount(count);
+                  }}
+                />
+              </div>
+              <div>
+                <label className="field-label" htmlFor={`${ids}-options`}>
+                  Options per card
+                </label>
+                <select
+                  id={`${ids}-options`}
+                  className="text-input"
+                  value={perCard}
+                  disabled={drafting}
+                  onChange={(event) => {
+                    setOptionsPerCard(Number(event.target.value));
+                  }}
+                >
+                  {Array.from(
+                    {
+                      length:
+                        (options?.optionsPerCard.max ?? 5) - (options?.optionsPerCard.min ?? 2) + 1,
+                    },
+                    (_, index) => (options?.optionsPerCard.min ?? 2) + index,
+                  ).map((value) => (
+                    <option key={value} value={value}>
+                      {value}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <section className="panel-section panel-footer">
+          {!hasKey && (
+            <p className="notice warning">
+              <WarningIcon />
+              <span>
+                Drafting needs your Anthropic API key.{' '}
+                <button type="button" className="text-link inline" onClick={onOpenSettings}>
+                  Open Settings
+                </button>
+              </span>
+            </p>
+          )}
+          {draftProblem && (
+            <p className="notice warning" role="alert">
+              <WarningIcon />
+              <span>
+                {draftProblem.message}{' '}
+                {draftProblem.needsKey && (
+                  <button type="button" className="text-link inline" onClick={onOpenSettings}>
+                    Open Settings
+                  </button>
+                )}
+              </span>
+            </p>
+          )}
+          <div className="form-actions stacked">
+            <button
+              type="button"
+              className="button primary large"
+              disabled={!canDraft}
+              onClick={() => void draft()}
+            >
+              {drafting ? 'Drafting…' : `Draft ${plural(count, 'card', 'cards')}`}
+            </button>
+            {drafting && (
+              <button
+                type="button"
+                className="button"
+                onClick={() => void call('drafts:cancel', null).catch(() => undefined)}
+              >
+                Cancel
+              </button>
+            )}
+          </div>
+          {drafting ? (
+            <p className="hint" role="status">
+              Waiting for the cards. This can take a minute.
+            </p>
+          ) : (
+            <p className="hint">
+              {mode === 'paste'
+                ? 'The pasted text is sent with the profile of the collection.'
+                : 'Only the parts you keep are sent, with the profile of the collection.'}
+            </p>
+          )}
+        </section>
+      </aside>
+    </div>
+  );
+}

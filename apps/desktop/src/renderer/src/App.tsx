@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import type { ApiKeyStatus } from '../../shared/ipc';
 import { call, messageOf } from './api';
 import { ApiKeySetup } from './ApiKeySetup';
+import { CreateScreen } from './CreateScreen';
 import { SettingsScreen } from './SettingsScreen';
 import { Sidebar } from './Sidebar';
 import { useWorkspace } from './useWorkspace';
@@ -50,12 +51,8 @@ function screenOf(view: View, summary: WorkspaceSummary): Screen {
             : 'The review screen is not in this build yet.',
       };
     case 'create':
-      return {
-        title: 'Create',
-        subtitle: 'Capture a page or paste text, then draft cards from it.',
-        empty: 'The capture browser is not in this build yet.',
-        detail: { title: 'Capture', empty: 'Captured blocks will be listed here.' },
-      };
+      // Drawn by CreateScreen, which has a layout of its own.
+      return { title: 'Create', subtitle: '', empty: null };
     case 'drafts':
       return {
         title: 'Drafts',
@@ -178,11 +175,31 @@ export function App() {
           });
         }}
       />
-      <WorkArea screen={screenOf(view, summary)} banner={banner}>
-        {view.name === 'settings' && (
-          <SettingsScreen keyStatus={keyStatus} onKeyChanged={() => void apiKey.refresh()} />
-        )}
-      </WorkArea>
+      {/* Always mounted, so a capture survives a visit to Settings; hidden when not on show. */}
+      <CreateScreen
+        active={view.name === 'create'}
+        summary={summary}
+        hasKey={keyStatus.hasKey}
+        banner={banner}
+        onDrafted={() => {
+          void refresh().then(() => {
+            setView({ name: 'drafts' });
+          });
+        }}
+        onOpenSettings={() => {
+          setView({ name: 'settings' });
+        }}
+        onOpenCollection={(collectionId) => {
+          setView({ name: 'collection', collectionId });
+        }}
+      />
+      {view.name !== 'create' && (
+        <WorkArea screen={screenOf(view, summary)} banner={banner}>
+          {view.name === 'settings' && (
+            <SettingsScreen keyStatus={keyStatus} onKeyChanged={() => void apiKey.refresh()} />
+          )}
+        </WorkArea>
+      )}
     </div>
   );
 }

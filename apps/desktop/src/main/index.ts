@@ -6,10 +6,13 @@ import { app, BrowserWindow, dialog, ipcMain, protocol, session, shell } from 'e
 import type { IpcMainInvokeEvent, Session } from 'electron';
 
 import { createCaptureBrowser, guardCaptureContents, isCaptureContents } from './capture/browser';
+import { createCaptureFiles } from './capture/files';
+import { thumbnailOf } from './capture/thumbnail';
 import { openDatabase, systemClock, type OpenDatabase } from './database';
 import { systemKeyCipher } from './electron-cipher';
 import { createIpcDispatcher, createIpcHandlers, registerIpc } from './ipc';
 import { createKeyVault } from './key-vault';
+import { createReplayClaudeApi } from './replay-claude';
 import {
   APP_HOST,
   APP_SCHEME,
@@ -27,6 +30,10 @@ const RENDERER_DIR = join(import.meta.dirname, '../renderer');
 
 // Set by `pnpm dev` only. A packaged app never loads its interface from a server.
 const devServerUrl = app.isPackaged ? undefined : process.env['ELECTRON_RENDERER_URL'];
+
+// Set by the end-to-end tests only: answers from a file instead of the Claude API. A packaged
+// app never looks at it.
+const claudeReplayFile = app.isPackaged ? undefined : process.env['JADE_E2E_CLAUDE_REPLAY'];
 
 let mainWindow: BrowserWindow | null = null;
 let database: OpenDatabase | null = null;
@@ -137,6 +144,11 @@ function isTrustedSender(event: IpcMainInvokeEvent): boolean {
   );
 }
 
+/** An error can quote what was sent to it. Nothing key-shaped reaches the log. */
+function errorText(error: unknown): string {
+  return redactKeys(error instanceof Error ? (error.stack ?? error.message) : String(error));
+}
+
 function start(): void {
   try {
     database = openDatabase(join(app.getPath('userData'), 'jade.db'));
@@ -159,8 +171,16 @@ function start(): void {
     // Encrypted by the system keychain, in a file of its own: not in the database, so it can
     // never end up in an export or in the sync file.
     keyVault: createKeyVault(join(app.getPath('userData'), 'api-key.bin'), systemKeyCipher),
-    createClaudeApi: (apiKey) => createSdkClaudeApi({ apiKey }),
+    createClaudeApi: claudeReplayFile
+      ? () => createReplayClaudeApi(claudeReplayFile)
+      : (apiKey) => createSdkClaudeApi({ apiKey }),
     openExternal: (url) => shell.openExternal(url),
+    // Next to the database, outside it: image bytes never enter an export or the sync file.
+    captureFiles: createCaptureFiles(join(app.getPath('userData'), 'captures')),
+    thumbnailOf,
+    reportError: (what, error) => {
+      console.error(`Problem while ${what}: ${errorText(error)}`);
+    },
     captureBrowser: createCaptureBrowser({
       window: () => mainWindow,
       clock: systemClock,
@@ -172,9 +192,7 @@ function start(): void {
     }),
   });
   const dispatch = createIpcDispatcher(handlers, (channel, error) => {
-    // An error can quote what was sent to it. Nothing key-shaped reaches the log.
-    const text = error instanceof Error ? (error.stack ?? error.message) : String(error);
-    console.error(`IPC call ${channel} failed: ${redactKeys(text)}`);
+    console.error(`IPC call ${channel} failed: ${errorText(error)}`);
   });
   registerIpc(ipcMain, dispatch, isTrustedSender);
   mainWindow = createWindow();
