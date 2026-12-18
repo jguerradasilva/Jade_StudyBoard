@@ -1,6 +1,6 @@
 # 002. Monorepo and core boundary
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-18
 - Brief reference: D18, D20 (also D9, F26)
 
@@ -82,5 +82,5 @@ Facts checked on 2026-12-18:
   fields). Visual drift is possible and is limited by the shared tokens.
 - Core needs discipline: anything platform-specific must go through an interface.
 - Dropping react-native-web changes a closed decision in the brief (D20, which itself allows this
-  after verification) and adds `viewmodels/` to the core structure. Both need the owner's
-  confirmation before this ADR is accepted.
+  after verification) and adds `viewmodels/` to the core structure. The owner confirmed both on
+  2026-12-18.

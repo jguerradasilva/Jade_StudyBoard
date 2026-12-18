@@ -59,7 +59,8 @@ Facts checked on 2026-12-18:
 
 - When `includesScheduling` is true, the export contains the review logs of the exported cards, so
   the importing device can derive the same FSRS state. The `scheduling` snapshot stays as
-  informative data. This changes the schema in the brief and needs the owner's confirmation.
+  informative data. This changes the schema in the brief; the owner confirmed it on
+  2026-12-18.
 
 ### Open question: one shared file or one file per device
 

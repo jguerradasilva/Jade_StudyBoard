@@ -23,7 +23,7 @@ First ADRs to write: 001 build strategy (D16, D17), 002 monorepo and core bounda
 
 | ADR | Title | Status |
 | --- | --- | --- |
-| [001](001-build-and-distribution-strategy.md) | Build and distribution strategy | proposed |
-| [002](002-monorepo-and-core-boundary.md) | Monorepo and core boundary | proposed |
+| [001](001-build-and-distribution-strategy.md) | Build and distribution strategy | accepted |
+| [002](002-monorepo-and-core-boundary.md) | Monorepo and core boundary | accepted |
 | [003](003-sync-file-and-merge-rules.md) | Sync file and merge rules | proposed |
 | [004](004-capture-approach.md) | Capture approach on Electron and Android WebView | proposed |

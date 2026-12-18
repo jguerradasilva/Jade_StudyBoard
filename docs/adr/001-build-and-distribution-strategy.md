@@ -1,6 +1,6 @@
 # 001. Build and distribution strategy
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-18
 - Brief reference: D16, D17 (also F27 and the "Licences" non-functional requirement)
 
@@ -69,8 +69,8 @@ Facts checked on 2026-12-18:
 - No local Android toolchain is needed; build time and quota depend on EAS.
 - Windows users see a SmartScreen warning until the installer is signed.
 - The licence policy is wider than the wording in the brief. It keeps the intent (no copyleft in
-  the product) and makes the CI check passable. The widening needs the owner's confirmation
-  before this ADR is accepted.
+  the product) and makes the CI check passable. The owner confirmed the widening on
+  2026-12-18.
 - The installer is not literally "MIT, Apache, BSD and ISC only": it ships FFmpeg under the LGPL
   as a separate library, which is how every Electron app is distributed.
 - Every new exception (data-only or MPL-2.0) is a reviewed change to the script.
