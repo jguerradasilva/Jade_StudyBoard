@@ -27,3 +27,4 @@ First ADRs to write: 001 build strategy (D16, D17), 002 monorepo and core bounda
 | [002](002-monorepo-and-core-boundary.md) | Monorepo and core boundary | accepted |
 | [003](003-sync-file-and-merge-rules.md) | Sync file and merge rules | proposed |
 | [004](004-capture-approach.md) | Capture approach on Electron and Android WebView | proposed |
+| [005](005-scheduling-model-and-derived-state.md) | Scheduling model and derived card state | proposed |

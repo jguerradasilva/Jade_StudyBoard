@@ -8,4 +8,5 @@
 
 export * from './db/index';
 export type * from './ports';
+export * from './scheduling/index';
 export * from './schema/index';
