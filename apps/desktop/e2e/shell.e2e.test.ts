@@ -53,8 +53,10 @@ describe('desktop shell', () => {
     expect(await page.getByRole('complementary', { name: 'Capture' }).count()).toBe(0);
     await sections.getByRole('button', { name: 'Create' }).click();
     await page.getByRole('complementary', { name: 'Capture' }).waitFor();
+    // The editor of a draft is there when there are drafts (see drafts.e2e.test.ts).
     await sections.getByRole('button', { name: 'Drafts' }).click();
-    await page.getByRole('complementary', { name: 'Draft' }).waitFor();
+    await page.getByText('No drafts waiting.').waitFor();
+    expect(await page.getByRole('complementary', { name: 'Draft' }).count()).toBe(0);
   });
 
   it('creates a collection through the bridge and keeps it after a restart', async () => {

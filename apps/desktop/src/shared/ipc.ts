@@ -1,7 +1,7 @@
 // The contract between the renderer and the main process. The renderer can make exactly these
 // calls and nothing else: it has no access to the database, to the file system, to the API key or
 // to the Claude API. Each call is checked again in the main process (see src/main/ipc.ts).
-import type { ClaudeErrorKind, WorkspaceSummary } from '@jade/core';
+import type { CaptureSummary, ClaudeErrorKind, WorkspaceSummary } from '@jade/core';
 
 import type {
   CaptureBrowserState,
@@ -15,6 +15,14 @@ import type {
   ScreenshotMode,
   ViewBounds,
 } from './capture';
+import type {
+  DecideInput,
+  DraftEditResult,
+  DraftsState,
+  EditDraftInput,
+  RegenerateResult,
+  SaveDraftsResult,
+} from './drafts';
 
 export interface AppInfo {
   name: string;
@@ -96,6 +104,24 @@ export interface IpcContract {
   'drafts:options': { input: null; output: DraftOptions };
   /** Stops the draft request that is running, if any. */
   'drafts:cancel': { input: null; output: null };
+  /** The captures that have drafts waiting, newest first. */
+  'drafts:list': { input: null; output: CaptureSummary[] };
+  'drafts:open': { input: { captureId: string }; output: DraftsState };
+  'drafts:decide': { input: DecideInput; output: DraftsState };
+  /** Replaces the content of a draft. An undecided draft that is edited becomes kept. */
+  'drafts:edit': { input: EditDraftInput; output: DraftEditResult };
+  /**
+   * Saves every draft that was not discarded to the collection, in one action (F11), and closes
+   * the capture.
+   */
+  'drafts:save': { input: { captureId: string }; output: SaveDraftsResult };
+  /** Drops the capture and all its drafts. */
+  'drafts:discardAll': { input: { captureId: string }; output: null };
+  /** Drafts again from the same capture and replaces all its drafts (F20, with F19's adjustment). */
+  'drafts:regenerate': {
+    input: { captureId: string; adjustment: string };
+    output: RegenerateResult;
+  };
 }
 
 export type IpcChannel = keyof IpcContract;
@@ -126,6 +152,13 @@ const CHANNELS: Record<IpcChannel, true> = {
   'drafts:options': true,
   'drafts:create': true,
   'drafts:cancel': true,
+  'drafts:list': true,
+  'drafts:open': true,
+  'drafts:decide': true,
+  'drafts:edit': true,
+  'drafts:save': true,
+  'drafts:discardAll': true,
+  'drafts:regenerate': true,
 };
 
 export const IPC_CHANNELS = Object.keys(CHANNELS) as IpcChannel[];

@@ -22,6 +22,8 @@ import type {
   DraftOptions,
 } from '../../shared/capture';
 import { call, messageOf } from './api';
+import { captureNotes } from './captureNotes';
+import { plural } from './text';
 import { BackIcon, ForwardIcon, ReloadIcon, StopIcon, WarningIcon } from './icons';
 
 interface CreateScreenProps {
@@ -46,10 +48,6 @@ const NO_PAGE: CaptureBrowserState = {
   loadError: null,
   capturing: false,
 };
-
-function plural(count: number, one: string, many: string): string {
-  return `${String(count)} ${count === 1 ? one : many}`;
-}
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
@@ -183,13 +181,22 @@ function BrowserBar({
   onModeChange: (mode: Mode) => void;
 }) {
   const [address, setAddress] = useState('');
-  const [editing, setEditing] = useState(false);
+  const [focused, setFocused] = useState(false);
+  // True from the first keystroke until the address is submitted or given up: leaving the field
+  // (for example to click "Go") must not put the page's address back over what was typed.
+  const [typed, setTyped] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const field = useRef<HTMLInputElement>(null);
 
-  // The field follows the page, except while the user is typing in it.
+  // The field follows the page, except while the user is in it or has typed something.
   useEffect(() => {
-    if (!editing) setAddress(browser.url);
-  }, [browser.url, editing]);
+    if (!focused && !typed) setAddress(browser.url);
+  }, [browser.url, focused, typed]);
+
+  // The page went somewhere else while the field was not in use: what was typed is out of date.
+  useEffect(() => {
+    if (document.activeElement !== field.current) setTyped(false);
+  }, [browser.url]);
 
   const go = async (event: SubmitEvent) => {
     event.preventDefault();
@@ -197,7 +204,8 @@ function BrowserBar({
       const result = await call('capture:navigate', { address });
       setError(result.ok ? null : result.message);
       if (result.ok) {
-        setEditing(false);
+        setTyped(false);
+        field.current?.blur();
         onModeChange('page');
       }
     } catch (caught) {
@@ -249,6 +257,7 @@ function BrowserBar({
             Web address
           </label>
           <input
+            ref={field}
             id="capture-address"
             className="text-input address-input"
             type="text"
@@ -260,14 +269,22 @@ function BrowserBar({
             aria-invalid={error !== null}
             aria-describedby={error ? 'capture-address-error' : undefined}
             onFocus={(event) => {
-              setEditing(true);
+              setFocused(true);
               event.target.select();
             }}
             onBlur={() => {
-              setEditing(false);
+              setFocused(false);
+            }}
+            onKeyDown={(event) => {
+              // Escape gives up what was typed and shows the page's address again.
+              if (event.key !== 'Escape') return;
+              setTyped(false);
+              setError(null);
+              event.currentTarget.blur();
             }}
             onChange={(event) => {
               setAddress(event.target.value);
+              setTyped(true);
               setError(null);
             }}
           />
@@ -336,38 +353,6 @@ function PartList({
       })}
     </ul>
   );
-}
-
-/** What could not be captured or will not be sent, so the user is not surprised by the cards. */
-function captureNotes(
-  outcome: CaptureOutcome,
-  kept: ReadonlySet<string>,
-  options: DraftOptions | null,
-): string[] {
-  const notes: string[] = [];
-  const unread = outcome.images.filter((image) => image.problem !== null).length;
-  if (unread > 0) {
-    notes.push(
-      `${plural(unread, 'image', 'images')} could not be read and ${unread === 1 ? 'is' : 'are'} not listed.`,
-    );
-  }
-  if (!outcome.screenshotsComplete) {
-    notes.push('The page is very long: the screenshot does not reach its end.');
-  }
-  if (options) {
-    const keptImages = outcome.parts.filter(
-      (part) => part.kind === 'image' && kept.has(part.id),
-    ).length;
-    if (keptImages > options.maxImages) {
-      notes.push(`Only the first ${String(options.maxImages)} kept images are sent.`);
-    }
-    if (kept.has('screenshot') && outcome.screenshots.length > options.maxScreenshots) {
-      notes.push(
-        `Only the first ${String(options.maxScreenshots)} parts of the screenshot are sent.`,
-      );
-    }
-  }
-  return notes;
 }
 
 export function CreateScreen({

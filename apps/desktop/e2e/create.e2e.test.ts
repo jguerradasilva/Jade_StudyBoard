@@ -2,16 +2,23 @@
 // browser, confirm the site, choose what to keep and draft cards. The Claude API is a stand-in
 // that answers from a file (JADE_E2E_CLAUDE_REPLAY), so nothing here leaves the machine and the
 // key typed below is never sent anywhere.
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { startFixtureServers, type FixtureServers } from '@jade/core/testing/fixture-server';
-import type { Page } from 'playwright-core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { createUserDataDir, launchApp, postponeKeySetup, type LaunchedApp } from './launch';
-
-const FAKE_KEY = 'sk-ant-api03-e2e-not-a-real-key-000000000000';
+import {
+  FAKE_KEY,
+  captureConfirmed,
+  card,
+  createCollection,
+  openCreate,
+  openPage,
+  panel,
+  startWithReplay,
+} from './drafting';
+import { createUserDataDir, type LaunchedApp } from './launch';
 
 let userData: ReturnType<typeof createUserDataDir>;
 let replay: ReturnType<typeof createUserDataDir>;
@@ -32,88 +39,6 @@ afterEach(async () => {
   replay.dispose();
 });
 
-function card(question: string) {
-  return {
-    question,
-    options: [
-      { id: 'a', text: 'Five minutes, renewed by each read' },
-      { id: 'b', text: 'One hour, fixed' },
-      { id: 'c', text: 'Until the next request' },
-      { id: 'd', text: 'Twenty-four hours' },
-    ],
-    correctOptionIds: ['a'],
-    explanation: 'An entry lasts five minutes by default and each read starts that time again.',
-    source: { section: 'Flip cards', excerpt: 'A cache entry lives for five minutes' },
-    tags: ['prompt caching'],
-  };
-}
-
-interface ReplayLog {
-  keyChecks: number;
-  requests: { system: unknown; messages: { content: { type: string; text?: string }[] }[] }[];
-}
-
-/** Starts the app with the stand-in for the Claude API, which will give `answers` in order. */
-async function start(answers: unknown[][], options: { withKey: boolean }) {
-  const file = join(replay.path, 'answers.json');
-  writeFileSync(
-    file,
-    JSON.stringify({
-      answers: answers.map((cards) => ({
-        model: 'claude-sonnet-5-5',
-        stopReason: 'end_turn',
-        refusalCategory: null,
-        text: JSON.stringify({ cards }),
-        fallbackUsed: false,
-        usage: {
-          inputTokens: 1,
-          outputTokens: 1,
-          cacheCreationInputTokens: 0,
-          cacheReadInputTokens: 0,
-        },
-      })),
-    }),
-  );
-  launched = await launchApp(userData.path, [], { JADE_E2E_CLAUDE_REPLAY: file });
-  const { page } = launched;
-  const log = (): ReplayLog =>
-    existsSync(`${file}.log.json`)
-      ? (JSON.parse(readFileSync(`${file}.log.json`, 'utf8')) as ReplayLog)
-      : { keyChecks: 0, requests: [] };
-  if (options.withKey) {
-    await page.getByLabel('API key').fill(FAKE_KEY);
-    await page.getByRole('button', { name: 'Verify & continue' }).click();
-    await page.getByRole('navigation', { name: 'Sections' }).waitFor();
-    // The stand-in checked the key: the real API was not asked.
-    expect(log().keyChecks).toBe(1);
-  } else {
-    await postponeKeySetup(page);
-  }
-  return { ...launched, log };
-}
-
-async function createCollection(page: Page, name: string): Promise<void> {
-  await page.getByRole('button', { name: 'New collection' }).click();
-  await page.getByLabel('Collection name').fill(name);
-  await page.getByRole('button', { name: 'Create collection' }).click();
-  await page.getByRole('heading', { level: 1, name }).waitFor();
-}
-
-async function openCreate(page: Page): Promise<void> {
-  await page
-    .getByRole('navigation', { name: 'Sections' })
-    .getByRole('button', { name: 'Create' })
-    .click();
-  await page.getByRole('toolbar', { name: 'Capture browser' }).waitFor();
-}
-
-async function openPage(page: Page, url: string): Promise<void> {
-  await page.getByLabel('Web address').fill(url);
-  await page.getByLabel('Web address').press('Enter');
-  // The capture button is usable once the page has loaded.
-  await page.getByRole('button', { name: 'Capture page' }).and(page.locator(':enabled')).waitFor();
-}
-
 /** Where the capture browser is in the window, from the main process. Empty: not on show. */
 function browserBounds(app: LaunchedApp['app']) {
   return app.evaluate(({ BrowserWindow }) =>
@@ -123,13 +48,12 @@ function browserBounds(app: LaunchedApp['app']) {
   );
 }
 
-async function captureConfirmed(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Capture page' }).click();
-  await page.getByRole('button', { name: 'I confirm, capture' }).click();
-  await page.getByRole('heading', { name: 'Captured from this page' }).waitFor();
+/** Starts the app with the stand-in for the Claude API, which will give `answers` in order. */
+async function start(answers: unknown[][], options: { withKey: boolean }) {
+  const started = await startWithReplay(userData.path, replay.path, answers, options);
+  launched = started;
+  return started;
 }
-
-const panel = (page: Page) => page.getByRole('complementary', { name: 'Capture' });
 
 describe('Create screen', () => {
   it('captures a page after the site is confirmed and drafts from the kept parts', async () => {
@@ -208,8 +132,7 @@ describe('Create screen', () => {
     await panel(page).getByRole('button', { name: 'Draft 3 cards' }).click();
 
     // The drafts are stored and the app moves on to Drafts.
-    await page.getByRole('heading', { level: 1, name: 'Drafts' }).waitFor();
-    await page.getByText('1 draft waiting').waitFor();
+    await page.getByRole('heading', { level: 1, name: '1 draft · Prompt caching' }).waitFor();
     expect(await browserBounds(app)).toEqual([]);
 
     const { requests } = log();
@@ -296,8 +219,7 @@ describe('Create screen', () => {
     );
     await draft.click();
 
-    await page.getByRole('heading', { level: 1, name: 'Drafts' }).waitFor();
-    await page.getByText('1 draft waiting').waitFor();
+    await page.getByRole('heading', { level: 1, name: '1 draft · Notes' }).waitFor();
     expect(await browserBounds(app)).toEqual([]);
     const { requests } = log();
     expect(requests).toHaveLength(1);
