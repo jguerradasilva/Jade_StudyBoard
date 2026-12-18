@@ -4,7 +4,9 @@ packages:
 # spikes/ is deliberately outside the workspace: throwaway code with its own package.json.
 
 # Packages allowed to run install scripts. better-sqlite3 downloads or compiles its native binary;
-# esbuild (used by drizzle-kit and Vite) installs its platform binary.
+# esbuild (used by drizzle-kit and Vite) installs its platform binary; electron downloads the
+# Electron binary for the desktop app.
 onlyBuiltDependencies:
   - better-sqlite3
+  - electron
   - esbuild

@@ -102,15 +102,17 @@ export function evaluateRobots(
 ): { status: 'allowed' | 'disallowed' | 'no-rule'; rule: string | null } {
   const parsed = new URL(url);
   const path = normalizeRobotsPath(`${parsed.pathname}${parsed.search}`);
-  let best: Rule | null = null;
+  // Specificity is the length of the rule in its normalised spelling; the rule is shown as written.
+  let best: (Rule & { length: number }) | null = null;
   for (const rule of parseRobotsTxt(robotsTxt)) {
-    if (!matches(normalizeRobotsPath(rule.pattern), path)) continue;
+    const pattern = normalizeRobotsPath(rule.pattern);
+    if (!matches(pattern, path)) continue;
     if (
       !best ||
-      rule.pattern.length > best.pattern.length ||
-      (rule.pattern.length === best.pattern.length && rule.allow && !best.allow)
+      pattern.length > best.length ||
+      (pattern.length === best.length && rule.allow && !best.allow)
     ) {
-      best = rule;
+      best = { ...rule, length: pattern.length };
     }
   }
   if (!best) return { status: 'no-rule', rule: null };

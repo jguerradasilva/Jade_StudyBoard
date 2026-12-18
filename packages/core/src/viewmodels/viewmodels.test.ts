@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { captureFromText } from '../capture/capture';
 import { createCards, deleteCard, listCards, updateCard } from '../db/repositories/cards';
-import { createCollection } from '../db/repositories/collections';
+import { createCollection, deleteCollection } from '../db/repositories/collections';
 import {
   addDrafts,
   getCapture,
@@ -14,6 +14,7 @@ import { listReviewLogs } from '../db/repositories/review-logs';
 import * as tables from '../db/schema';
 import type { RandomSource } from '../ports';
 import { endOfLocalDay } from '../scheduling/day';
+import { rateCard } from '../scheduling/reviews';
 import type { CardContent, DraftCard } from '../schema/card';
 import { createTestDatabase } from '../testing/db';
 import { deviceId } from '../testing/fixtures';
@@ -22,6 +23,7 @@ import { describeInterval } from './interval';
 import { createReviewSession, type ReviewPhase, type ReviewState } from './review-session';
 import { shuffled } from './shuffle';
 import { createStore } from './store';
+import { getWorkspaceSummary } from './workspace';
 
 /** Random bytes from a fixed seed, so a test sees the same shuffles every time. */
 function seededRandom(seed: number): RandomSource {
@@ -445,5 +447,46 @@ describe('draft triage', () => {
     expect(getCapture(context, capture.id)).toBeNull();
     expect(listCards(context, collection.id)).toEqual([]);
     expect(listCapturesWithDrafts(context)).toEqual([]);
+  });
+});
+
+describe('workspace summary', () => {
+  it('is empty for a new database', () => {
+    const { context, clock } = createTestDatabase();
+    expect(getWorkspaceSummary(context, { dayEnd: endOfLocalDay(clock.now(), 0) })).toEqual({
+      collections: [],
+      reviewCount: 0,
+      draftCount: 0,
+    });
+  });
+
+  it('counts cards, cards of the day and drafts, and leaves deleted records out', () => {
+    const { context, collection } = triageSetup();
+    const clock = context.clock;
+    const dayEnd = () => endOfLocalDay(clock.now(), 0);
+    const empty = createCollection(context, { name: 'Anatomy' });
+    const gone = createCollection(context, { name: 'Old course' });
+    createCards(context, gone.id, [content('Gone?')]);
+    deleteCollection(context, gone.id);
+    const cards = createCards(context, collection.id, ['One?', 'Two?', 'Three?'].map(content));
+    const [first, second, third] = cards;
+    if (!first || !second || !third) throw new Error('three cards expected');
+    deleteCard(context, third.id);
+    // Easy sends the card days ahead: it leaves today. Again keeps it in today's steps.
+    rateCard(context, { cardId: first.id, rating: 'Easy', deviceId });
+
+    expect(getWorkspaceSummary(context, { dayEnd: dayEnd() })).toEqual({
+      collections: [
+        { id: empty.id, name: 'Anatomy', cardCount: 0, dueCount: 0, newCount: 0 },
+        { id: collection.id, name: 'Claude Associate', cardCount: 2, dueCount: 0, newCount: 1 },
+      ],
+      reviewCount: 1,
+      draftCount: 3,
+    });
+
+    rateCard(context, { cardId: second.id, rating: 'Again', deviceId });
+    const summary = getWorkspaceSummary(context, { dayEnd: dayEnd() });
+    expect(summary.collections[1]).toMatchObject({ cardCount: 2, dueCount: 1, newCount: 0 });
+    expect(summary.reviewCount).toBe(1);
   });
 });

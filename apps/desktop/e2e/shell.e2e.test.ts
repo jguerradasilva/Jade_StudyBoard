@@ -1,0 +1,162 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { createUserDataDir, launchApp, type LaunchedApp } from './launch';
+
+let userData: ReturnType<typeof createUserDataDir>;
+let launched: LaunchedApp | null = null;
+
+beforeEach(() => {
+  userData = createUserDataDir();
+});
+
+afterEach(async () => {
+  await launched?.app.close();
+  launched = null;
+  userData.dispose();
+});
+
+async function start(): Promise<LaunchedApp> {
+  launched = await launchApp(userData.path);
+  return launched;
+}
+
+describe('desktop shell', () => {
+  it('opens the workspace on its own scheme, with an empty database', async () => {
+    const { page } = await start();
+
+    expect(page.url()).toBe('jade://app/index.html');
+    expect(await page.title()).toBe('Jade Flashcards');
+    const sections = page.getByRole('navigation', { name: 'Sections' }).getByRole('button');
+    expect(await sections.allTextContents()).toEqual(['Review', 'Create', 'Drafts', 'Settings']);
+    await page.getByRole('heading', { level: 1, name: 'Review' }).waitFor();
+    await page.getByText('Nothing to review today.').waitFor();
+    await page.getByText('Sync is not set up').waitFor();
+    expect(existsSync(join(userData.path, 'jade.db'))).toBe(true);
+
+    // The colours come from the shared design tokens.
+    const brand = await page
+      .locator('.brand-mark')
+      .evaluate((element) => getComputedStyle(element).backgroundColor);
+    expect(brand).toBe('rgb(15, 123, 108)');
+  });
+
+  it('shows the detail panel on the screens that have one', async () => {
+    const { page } = await start();
+    const sections = page.getByRole('navigation', { name: 'Sections' });
+
+    await page.getByRole('heading', { level: 1, name: 'Review' }).waitFor();
+    expect(await page.getByRole('complementary', { name: 'Capture' }).count()).toBe(0);
+    await sections.getByRole('button', { name: 'Create' }).click();
+    await page.getByRole('complementary', { name: 'Capture' }).waitFor();
+    await sections.getByRole('button', { name: 'Drafts' }).click();
+    await page.getByRole('complementary', { name: 'Draft' }).waitFor();
+  });
+
+  it('creates a collection through the bridge and keeps it after a restart', async () => {
+    const first = await start();
+    await first.page.getByRole('button', { name: '+ New collection' }).click();
+    await first.page.getByRole('button', { name: 'Create collection' }).click();
+    await first.page.getByRole('alert').waitFor();
+    expect(await first.page.getByRole('alert').textContent()).not.toBe('');
+
+    await first.page.getByLabel('Collection name').fill('Claude Associate');
+    await first.page.getByRole('button', { name: 'Create collection' }).click();
+    await first.page.getByRole('heading', { level: 1, name: 'Claude Associate' }).waitFor();
+    await first.page.getByText('0 cards · 0 due today').waitFor();
+    await first.page.getByRole('complementary', { name: 'Generation profile' }).waitFor();
+    await first.app.close();
+
+    const second = await start();
+    const collections = second.page.getByRole('navigation', { name: 'Collections' });
+    await collections.getByRole('button', { name: 'Claude Associate' }).waitFor();
+  });
+});
+
+describe('security baseline', () => {
+  it('runs the window sandboxed, isolated and without Node', async () => {
+    const { app, page } = await start();
+
+    // `getLastWebPreferences` is not part of Electron's documented API: if it goes away this
+    // returns null and the test fails, which is the signal to find another way to read them.
+    const preferences = await app.evaluate(({ BrowserWindow }) => {
+      const contents = BrowserWindow.getAllWindows()[0]?.webContents as
+        { getLastWebPreferences?: () => Record<string, unknown> } | undefined;
+      return contents?.getLastWebPreferences?.() ?? null;
+    });
+    expect(preferences).toMatchObject({
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      webSecurity: true,
+      webviewTag: false,
+    });
+
+    const page_ = await page.evaluate(() => {
+      const scope = globalThis as Record<string, unknown>;
+      return {
+        require: typeof scope['require'],
+        process: typeof scope['process'],
+        buffer: typeof scope['Buffer'],
+        bridge: Object.keys(scope['jade'] as object),
+      };
+    });
+    expect(page_).toEqual({
+      require: 'undefined',
+      process: 'undefined',
+      buffer: 'undefined',
+      bridge: ['invoke'],
+    });
+  });
+
+  it('refuses calls that are not in the contract', async () => {
+    const { page } = await start();
+    const results = await page.evaluate(async () => {
+      const invoke = (globalThis as unknown as Window).jade.invoke as (
+        channel: string,
+        input: unknown,
+      ) => Promise<unknown>;
+      return {
+        unknown: await invoke('fs:readFile', '/etc/passwd'),
+        extraField: await invoke('collections:create', { name: 'A', id: 'col_1' }),
+        wrongType: await invoke('workspace:summary', { dayEnd: 'never' }),
+      };
+    });
+    expect(results.unknown).toMatchObject({ ok: false, code: 'forbidden' });
+    expect(results.extraField).toMatchObject({ ok: false, code: 'invalid-input' });
+    expect(results.wrongType).toMatchObject({ ok: false, code: 'invalid-input' });
+  });
+
+  it('keeps the window inside the app: no network, no navigation, no new windows', async () => {
+    const { app, page } = await start();
+
+    const fetched = await page.evaluate(async () => {
+      try {
+        await fetch('https://example.com/');
+        return 'fetched';
+      } catch {
+        return 'blocked';
+      }
+    });
+    expect(fetched).toBe('blocked');
+
+    const opened = await page.evaluate(() => window.open('https://example.com/') === null);
+    expect(opened).toBe(true);
+
+    await page.evaluate(() => {
+      window.location.href = 'https://example.com/';
+    });
+    await page.waitForTimeout(500);
+    expect(page.url()).toBe('jade://app/index.html');
+    expect(app.windows()).toHaveLength(1);
+
+    // A path that tries to leave the renderer directory gets nothing.
+    const status = await app.evaluate(async ({ net }) => {
+      const response = await net.fetch('jade://app/..%2F..%2Fpackage.json');
+      return response.status;
+    });
+    expect(status).toBe(404);
+  });
+});

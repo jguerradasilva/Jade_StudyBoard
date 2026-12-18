@@ -10,6 +10,7 @@ export * from './capture/index';
 export * from './claude/index';
 export * from './consent/index';
 export * from './db/index';
+export * from './design/index';
 export type * from './ports';
 export * from './scheduling/index';
 export * from './schema/index';

@@ -1,0 +1,11 @@
+{
+  // Everything in the app. Used by editors and ESLint. `pnpm typecheck` uses the two projects
+  // below, which keep browser types out of the main process and Node types out of the renderer.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "types": ["node", "vite/client"]
+  },
+  "include": ["src", "e2e", "*.config.ts"]
+}
