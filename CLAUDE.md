@@ -64,8 +64,9 @@ Regras:
 - O perfil de geração da coleção vai em toda chamada ao Claude como instrução de sistema.
 - Modelo de dados pronto para sincronizar: ids ULID, `updatedAt` em tudo, `deletedAt` em vez de
   apagar, `review_logs` só cresce e tem `deviceId`; o estado do FSRS é recalculado das revisões.
-- Dependências só com licença MIT, Apache-2.0, BSD ou ISC. Nada de código GPL/AGPL e
-  nenhum código copiado do Anki ou do AnkiDroid.
+- Dependências só com licença MIT, Apache-2.0, BSD ou ISC, mais os equivalentes permissivos
+  e as exceções nomeadas em `docs/adr/001-build-and-distribution-strategy.md`. Nada de código
+  GPL/AGPL/LGPL e nenhum código copiado do Anki ou do AnkiDroid.
 - Não usar "Anki", "Claude" ou "Anthropic" no nome, ícone ou package id do app.
 - Build: Android com EAS Build (perfis `development` e `preview`); desktop com electron-builder.
   Nunca commitar chaves ou tokens.
@@ -75,7 +76,8 @@ Regras:
 - Conventional Commits; uma feature por branch; a descrição do PR cita os IDs de requisito
   (F1…F28) e as plataformas afetadas.
 - Estrutura:
-  - `packages/core/src/` — `db/`, `schema/`, `scheduling/`, `claude/` (com `prompts/`), `capture/`, `sync/`
+  - `packages/core/src/` — `db/`, `schema/`, `scheduling/`, `claude/` (com `prompts/`), `capture/`, `sync/`,
+    `viewmodels/` (estado sem interface compartilhado pelos dois apps, ADR 002)
   - `apps/desktop/` — Electron: `main/`, `preload/`, `renderer/`
   - `apps/mobile/` — Expo Router: `app/`, `src/features/`
   - `docs/` — `brief.md`, `prototype/`, `adr/`
