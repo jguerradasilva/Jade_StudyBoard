@@ -35,12 +35,20 @@ Facts checked on 2026-12-18:
 
 ### Merge rules
 
-- Collections, profiles, cards and sources: last writer wins per record, by `updatedAt`. The whole
-  record wins, including `deletedAt`. Ties are broken by the higher `deviceId`, so the result is
-  deterministic.
-- Review logs: union by id. A log is never updated or deleted.
-- `card_state`: recomputed after the merge for every card that gained logs, by replaying its logs
-  ordered by (`reviewedAt`, `id`) through `ts-fsrs` with fuzz disabled and the synced parameters.
+- Collections, profiles, cards, sources and the device list: last writer wins per record, by
+  `updatedAt`. The whole record wins, including `deletedAt`.
+- Ties (two versions of a record with the same `updatedAt`) are broken by comparing the records
+  as text with sorted keys: the version that sorts higher wins. The choice is arbitrary but the
+  same on every device. An earlier draft of this ADR broke ties by the higher `deviceId`; records
+  do not store which device wrote them, and this rule gives the same guarantee without a new
+  column.
+- FSRS parameters: last writer wins. Defaults that a device stores on first use are dated at the
+  start of time, so they never replace parameters a user chose on another device.
+- Review logs: union by id. A log is never updated or deleted. If a file holds a log whose id
+  exists locally with other content, the local log stays and the sync reports the count.
+- `card_state`: recomputed after the merge for every card that gained logs, and for every card
+  when the parameters changed, by replaying its logs ordered by (`reviewedAt`, `id`) through
+  `ts-fsrs` with fuzz disabled and the synced parameters.
 - The merge is commutative, associative and idempotent. Property tests in core enforce this.
 - Timestamps are ISO 8601 in UTC with millisecond precision. Device clocks are trusted. On each
   write, `updatedAt` is at least one millisecond after the record's previous value.
@@ -49,7 +57,16 @@ Facts checked on 2026-12-18:
 ### Safety
 
 - A file that fails validation, or has a newer `syncSchemaVersion` than the app understands, is
-  never merged and never overwritten. The user is told which device needs an update.
+  never merged and never overwritten. For a newer file, the user is told to update the app on
+  this device.
+- Every reference in a file (card to collection, card to source, review log to card) must point
+  at a record in the same file.
+- Core does no file access. `syncWithFile` takes the text of the file and returns the text to
+  write, or nothing when the file already holds everything. The database changes in one
+  transaction.
+- A file is not written when any text in it looks like an API key; the sync stops and names the
+  field.
+- Each device's entry in the device list records the last time that device wrote the file.
 - The desktop writes to a temporary file and renames it over the target.
 - Merge runs when the app opens, when it closes (best effort) and from "Sync now".
 - `deviceId` is created on first run and stored outside the database, so restoring an Android
