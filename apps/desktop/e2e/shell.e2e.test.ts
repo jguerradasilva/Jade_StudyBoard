@@ -34,7 +34,7 @@ describe('desktop shell', () => {
     const sections = page.getByRole('navigation', { name: 'Sections' }).getByRole('button');
     expect(await sections.allTextContents()).toEqual(['Review', 'Create', 'Drafts', 'Settings']);
     await page.getByRole('heading', { level: 1, name: 'Review' }).waitFor();
-    await page.getByText('Nothing to review today.').waitFor();
+    await page.getByText('There are no cards yet.').waitFor();
     await page.getByText('Sync is not set up').waitFor();
     expect(existsSync(join(userData.path, 'jade.db'))).toBe(true);
 

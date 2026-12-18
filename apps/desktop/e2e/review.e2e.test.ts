@@ -1,0 +1,166 @@
+// The Review screen in the real app: cards saved from drafts are due, an answer is marked in
+// words and colours, a rating schedules the card, and the schedule is still there after a
+// restart. The cards come from the stand-in for the Claude API of ./drafting.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import type { Page } from 'playwright-core';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { card, createCollection, enterApp, openCreate, panel, startWithReplay } from './drafting';
+import { createUserDataDir, launchApp, type LaunchedApp } from './launch';
+
+let userData: ReturnType<typeof createUserDataDir>;
+let replay: ReturnType<typeof createUserDataDir>;
+let launched: LaunchedApp | null = null;
+
+beforeEach(() => {
+  userData = createUserDataDir();
+  replay = createUserDataDir();
+});
+
+afterEach(async () => {
+  await launched?.app.close();
+  launched = null;
+  userData.dispose();
+  replay.dispose();
+});
+
+const PASTED = [
+  'A cache entry lives for five minutes and each read renews it.',
+  'Tools are rendered first, then the system prompt, then the messages.',
+  'Any change to the bytes before the breakpoint invalidates the cached prefix that follows it.',
+].join('\n\n');
+
+const OPTIONS = [
+  'Five minutes, renewed by each read',
+  'One hour, fixed',
+  'Twenty-four hours',
+  'Until the next request',
+];
+const CORRECT = 'Five minutes, renewed by each read';
+
+const sections = (page: Page) => page.getByRole('navigation', { name: 'Sections' });
+const reviewCard = (page: Page) => page.getByRole('region', { name: 'Card' });
+const options = (page: Page) => reviewCard(page).locator('.review-option');
+const optionTexts = (page: Page) => options(page).locator('.option-text').allTextContents();
+const ratings = (page: Page) => page.getByRole('group', { name: 'How well did you know it?' });
+
+/** Two cards in the collection "Notes", saved from drafts. */
+async function withTwoCards(): Promise<Page> {
+  launched = await startWithReplay(
+    userData.path,
+    replay.path,
+    [[card('How long does a cache entry live?'), card('How long is the default lifetime?')]],
+    { withKey: true },
+  );
+  const { page } = launched;
+  await createCollection(page, 'Notes');
+  await openCreate(page);
+  await page.getByRole('button', { name: 'Paste text' }).click();
+  await page.getByLabel('Text to draft cards from').fill(PASTED);
+  await panel(page)
+    .getByRole('button', { name: /^Draft / })
+    .click();
+  await page.getByRole('button', { name: 'Save 2 to collection' }).click();
+  await page.getByRole('status').getByText('2 cards saved to Notes.').waitFor();
+  return page;
+}
+
+describe('Review screen', () => {
+  it('marks the answer, shows the explanation and schedules the card with the rating', async () => {
+    const page = await withTwoCards();
+    // F15: the cards of the day, in the sidebar and per collection.
+    await sections(page).getByText('2 cards to review today').waitFor({ state: 'attached' });
+    await sections(page).getByRole('button', { name: 'Review' }).click();
+    await page.getByText('2 due today · 0 reviewed').waitFor();
+    expect(
+      await page.getByLabel('Collection to review').locator('option').allTextContents(),
+    ).toEqual(['All collections · 2 today', 'Notes · 2 today']);
+
+    // F13: the question with its options; nothing says which one is right yet.
+    const first = await reviewCard(page).getByRole('heading', { level: 2 }).textContent();
+    const shown = await optionTexts(page);
+    expect([...shown].sort()).toEqual(OPTIONS);
+    expect(await reviewCard(page).getByText('Correct').count()).toBe(0);
+    expect(await ratings(page).count()).toBe(0);
+    expect(await reviewCard(page).getByText('An entry lasts five minutes').count()).toBe(0);
+
+    // A number key answers. A wrong choice is marked in words, next to the correct option.
+    const wrong = shown.indexOf('One hour, fixed');
+    await page.keyboard.press(String(wrong + 1));
+    await options(page).nth(wrong).getByText('Your answer').waitFor();
+    expect(await options(page).nth(wrong).getAttribute('class')).toContain('wrong');
+    const right = options(page).nth(shown.indexOf(CORRECT));
+    await right.getByText('Correct').waitFor();
+    expect(await right.getAttribute('class')).toContain('correct');
+    expect(await reviewCard(page).getByText('Correct', { exact: true }).count()).toBe(1);
+    expect(await optionTexts(page)).toEqual(shown);
+    await reviewCard(page)
+      .getByText('An entry lasts five minutes by default and each read starts that time again.')
+      .waitFor();
+    await reviewCard(page).getByText('Source · Flip cards').waitFor();
+    await reviewCard(page)
+      .getByRole('status')
+      .getByText(`Not correct. The correct answer: ${CORRECT}.`)
+      .waitFor();
+
+    // F14: the four ratings say when the card would come back. 4 is "Easy".
+    expect(await ratings(page).getByRole('button').allTextContents()).toEqual([
+      expect.stringMatching(/^Again · \d+m$/),
+      expect.stringMatching(/^Hard · \d+m$/),
+      expect.stringMatching(/^Good · \d+m$/),
+      expect.stringMatching(/^Easy · \d+d$/),
+    ]);
+    await page.keyboard.press('4');
+    await page.getByText('1 due today · 1 reviewed').waitFor();
+    const second = await reviewCard(page).getByRole('heading', { level: 2 }).textContent();
+    expect(second).not.toBe(first);
+    expect([...(await optionTexts(page))].sort()).toEqual(OPTIONS);
+    await sections(page).getByText('1 cards to review today').waitFor({ state: 'attached' });
+
+    // F28: Space shows the answer without a choice; then a rating by click.
+    await page.keyboard.press('Space');
+    await reviewCard(page).getByText('Correct', { exact: true }).waitFor();
+    expect(await reviewCard(page).getByText('Your answer').count()).toBe(0);
+    await ratings(page)
+      .getByRole('button', { name: /^Easy · / })
+      .click();
+    await page.getByText('Done for today. Nothing else is due.').waitFor();
+    expect(await sections(page).getByText('cards to review today').count()).toBe(0);
+
+    // The reviews carry the id of this device, kept in a file outside the database.
+    const device = JSON.parse(readFileSync(join(userData.path, 'device.json'), 'utf8')) as {
+      deviceId: string;
+    };
+    expect(device.deviceId).toMatch(/^dev_[0-9A-HJKMNP-TV-Z]{26}$/);
+
+    // The schedule is in the database: nothing is due after a restart, and the id is the same.
+    await launched?.app.close();
+    launched = await launchApp(userData.path);
+    await enterApp(launched.page);
+    await launched.page.getByText('Nothing to review today.').waitFor();
+    expect(JSON.parse(readFileSync(join(userData.path, 'device.json'), 'utf8'))).toEqual(device);
+  });
+
+  it('keeps a card rated "Again" in the queue of the day and reviews one collection alone', async () => {
+    const page = await withTwoCards();
+    await createCollection(page, 'Empty');
+    await sections(page).getByRole('button', { name: 'Review' }).click();
+    await page.getByText('2 due today · 0 reviewed').waitFor();
+
+    await options(page).first().click();
+    await ratings(page)
+      .getByRole('button', { name: /^Again · / })
+      .click();
+    // Rated, and still due today: it comes back after the other card.
+    await page.getByText('2 due today · 1 reviewed').waitFor();
+
+    await page.getByLabel('Collection to review').selectOption({ label: 'Empty · 0 today' });
+    await page.getByText('This collection has no cards yet.').waitFor();
+    await page.getByLabel('Collection to review').selectOption({ label: 'Notes · 2 today' });
+    await page.getByText('2 due today · 0 reviewed').waitFor();
+    // With one collection on show, its name is not repeated on the card.
+    expect(await reviewCard(page).locator('.chip').allTextContents()).toEqual(['prompt caching']);
+  });
+});

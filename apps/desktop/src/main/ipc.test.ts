@@ -1,16 +1,19 @@
 import {
   captureFromText,
   ClaudeError,
+  createCards,
   createCollection,
   getCapture,
   getDomainConsent,
   getWorkspaceSummary,
   listCapturesWithDrafts,
   listDrafts,
+  listReviewLogs,
   RecordNotFoundError,
   updateGenerationProfile,
   type ClaudeApi,
   type MessageResponse,
+  type ReviewState,
 } from '@jade/core';
 import { createFakeClaudeApi, makeResponse } from '@jade/core/testing/fake-claude';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -21,12 +24,13 @@ import type { DraftEditResult, DraftsState, RegenerateResult } from '../shared/d
 import { EXTERNAL_LINKS, IPC_CHANNELS } from '../shared/ipc';
 import type { CaptureFileSet } from './capture/files';
 import type { CaptureBrowser, PageCaptureResult } from './capture/service';
-import { openDatabase, type OpenDatabase } from './database';
+import { openDatabase, systemRandom, type OpenDatabase } from './database';
 import { createIpcDispatcher, createIpcHandlers, registerIpc, type IpcRegistrar } from './ipc';
 import type { KeyStorage, KeyVault } from './key-vault';
 
 const APP_INFO = { name: 'Jade Flashcards', version: '0.0.0', platform: 'linux' };
 const KEY = 'sk-ant-api03-test-key-0123456789';
+const DEVICE_ID = 'dev_01JF0000000000000000000001';
 
 let database: OpenDatabase | null = null;
 
@@ -210,6 +214,8 @@ function setup(
     reportError: (what) => {
       files.problems.push(what);
     },
+    deviceId: DEVICE_ID,
+    random: systemRandom,
   });
   return {
     handlers,
@@ -1391,5 +1397,157 @@ describe('registerIpc', () => {
     expect(calls).toEqual([]);
     expect(await listener('app window', { key: KEY })).toEqual({ ok: true, value: 'done' });
     expect(calls).toEqual([['apiKey:save', { key: KEY }]]);
+  });
+});
+
+describe('review calls', () => {
+  function content(question: string, url: string | null = 'https://course.example/lesson-2') {
+    return {
+      question,
+      options: [
+        { id: 'a', text: 'Tools' },
+        { id: 'b', text: 'System prompt' },
+        { id: 'c', text: 'Messages' },
+        { id: 'd', text: 'Images' },
+      ],
+      correctOptionIds: ['a'],
+      explanation: 'Tools are rendered first, then the system prompt, then the messages.',
+      source: { url, section: 'Caching', excerpt: 'Tools first.' },
+      tags: ['caching'],
+    };
+  }
+
+  /** Two collections with cards that are due, and a way to make calls that must succeed. */
+  function reviewing(url: string | null = 'https://course.example/lesson-2') {
+    const test = setup();
+    const dispatch = createIpcDispatcher(test.handlers);
+    const first = createCollection(test.context, { name: 'Caching' });
+    const second = createCollection(test.context, { name: 'Tools' });
+    const cards = createCards(test.context, first.id, [content('First?', url), content('Second?')]);
+    createCards(test.context, second.id, [content('Third?')]);
+    const call = async (channel: string, input: unknown): Promise<ReviewState> => {
+      const answered = await dispatch(channel, input);
+      if (!answered.ok) throw new Error(answered.message);
+      return answered.value as ReviewState;
+    };
+    return { ...test, dispatch, call, first, second, cards };
+  }
+
+  it('shows a due card without its answer, and the answer only after one is given', async () => {
+    const { call } = reviewing();
+    const question = await call('review:start', { collectionId: null });
+    expect(question).toMatchObject({ phase: 'question', remaining: 3, reviewed: 0 });
+    expect(question.card?.options.map((option) => option.id).sort()).toEqual(['a', 'b', 'c', 'd']);
+    // Nothing in what crosses the bridge says which option is right.
+    expect(question.card?.options.every((option) => option.mark === 'none')).toBe(true);
+    expect(question).toMatchObject({ explanation: null, source: null, ratings: [] });
+    expect(JSON.stringify(question)).not.toContain('correctOptionIds');
+
+    const answered = await call('review:answer', { optionId: 'c' });
+    expect(answered).toMatchObject({ phase: 'answered', selectedOptionId: 'c', wasCorrect: false });
+    expect(
+      Object.fromEntries(answered.card?.options.map((option) => [option.id, option.mark]) ?? []),
+    ).toEqual({ a: 'correct', b: 'none', c: 'wrong', d: 'none' });
+    expect(answered.explanation).toContain('Tools are rendered first');
+    expect(answered.ratings.map((choice) => choice.rating)).toEqual([
+      'Again',
+      'Hard',
+      'Good',
+      'Easy',
+    ]);
+    // The order on screen does not change with the answer.
+    expect(answered.card?.options.map((option) => option.id)).toEqual(
+      question.card?.options.map((option) => option.id),
+    );
+  });
+
+  it('records a rating with the id of this device and moves on to the next card', async () => {
+    const { call, context } = reviewing();
+    const question = await call('review:start', { collectionId: null });
+    const cardId = question.card?.id ?? '';
+    // A rating before the answer is not a review.
+    expect(await call('review:rate', { rating: 'Good' })).toMatchObject({ phase: 'question' });
+    expect(listReviewLogs(context, cardId)).toEqual([]);
+
+    await call('review:reveal', null);
+    // "Easy" sends a new card days ahead, so it leaves today's queue.
+    const next = await call('review:rate', { rating: 'Easy' });
+    expect(next).toMatchObject({ phase: 'question', reviewed: 1, remaining: 2 });
+    expect(next.card?.id).not.toBe(cardId);
+    expect(listReviewLogs(context, cardId)).toMatchObject([
+      { cardId, rating: 'Easy', deviceId: DEVICE_ID },
+    ]);
+  });
+
+  it('reviews one collection when asked, and says when nothing is due', async () => {
+    const { call, second } = reviewing();
+    const only = await call('review:start', { collectionId: second.id });
+    expect(only).toMatchObject({ phase: 'question', remaining: 1 });
+    expect(only.card).toMatchObject({ question: 'Third?', collectionId: second.id });
+    await call('review:reveal', null);
+    expect(await call('review:rate', { rating: 'Easy' })).toMatchObject({
+      phase: 'done',
+      card: null,
+      reviewed: 1,
+    });
+    expect(await call('review:start', { collectionId: 'col_missing' })).toMatchObject({
+      phase: 'done',
+    });
+  });
+
+  it('opens the stored source of the card on show, once it was answered, and nothing else', async () => {
+    const { call, dispatch, opened, first } = reviewing('https://course.example/lesson-1#caching');
+    const open = async () => {
+      const answered = await dispatch('review:openSource', null);
+      if (!answered.ok) throw new Error(answered.message);
+      return answered.value;
+    };
+    // No review yet, then a question that was not answered: nothing to open.
+    expect(await open()).toEqual({ opened: false });
+    const question = await call('review:start', { collectionId: first.id });
+    expect(await open()).toEqual({ opened: false });
+    expect(opened).toEqual([]);
+
+    await call('review:reveal', null);
+    expect(await open()).toEqual({ opened: true });
+    expect(opened).toEqual([
+      question.card?.question === 'First?'
+        ? 'https://course.example/lesson-1#caching'
+        : 'https://course.example/lesson-2',
+    ]);
+    // The call takes no address: the interface cannot name another page.
+    expect(await dispatch('review:openSource', { url: 'https://evil.example/' })).toMatchObject({
+      ok: false,
+      code: 'invalid-input',
+    });
+    expect(opened).toHaveLength(1);
+  });
+
+  it('does not open anything for a card that came from pasted text', async () => {
+    const test = setup();
+    const dispatch = createIpcDispatcher(test.handlers);
+    const collection = createCollection(test.context, { name: 'Notes' });
+    createCards(test.context, collection.id, [content('Pasted?', null)]);
+    await dispatch('review:start', { collectionId: null });
+    await dispatch('review:reveal', null);
+    expect(await dispatch('review:openSource', null)).toEqual({
+      ok: true,
+      value: { opened: false },
+    });
+    expect(test.opened).toEqual([]);
+  });
+
+  it('refuses malformed review input', async () => {
+    const { dispatch } = reviewing();
+    for (const [channel, input] of [
+      ['review:start', {}],
+      ['review:start', { collectionId: 5 }],
+      ['review:answer', { optionId: 'x'.repeat(9) }],
+      ['review:rate', { rating: 'Perfect' }],
+      ['review:rate', { rating: 'Good', cardId: 'card_1' }],
+      ['review:reveal', {}],
+    ] as const) {
+      expect(await dispatch(channel, input)).toMatchObject({ ok: false, code: 'invalid-input' });
+    }
   });
 });

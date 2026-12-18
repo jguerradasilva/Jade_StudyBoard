@@ -60,3 +60,7 @@ export function ReloadIcon() {
 export function StopIcon() {
   return <StrokeIcon path="M4.5 4.5l7 7M11.5 4.5l-7 7" />;
 }
+
+export function CrossIcon() {
+  return <StrokeIcon path="M4 4l8 8M12 4l-8 8" />;
+}

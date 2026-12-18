@@ -1,6 +1,7 @@
 /** What the work area shows. */
 export type View =
-  | { name: 'review' }
+  /** `collectionId`: review that collection only. Without it, everything due today. */
+  | { name: 'review'; collectionId?: string }
   | { name: 'create' }
   | { name: 'drafts' }
   | { name: 'settings' }

@@ -55,9 +55,9 @@ export type ReviewPhase =
 export interface ReviewState {
   phase: ReviewPhase;
   card: ReviewCard | null;
-  /** The option the user chose. Null until they answer. */
+  /** The option the user chose. Null until they answer, and when they asked for the answer. */
   selectedOptionId: string | null;
-  /** Whether the chosen option is correct. Null until they answer. */
+  /** Whether the chosen option is correct. Null until they answer, and when nothing was chosen. */
   wasCorrect: boolean | null;
   /** Shown after the answer only. */
   explanation: string | null;
@@ -87,6 +87,11 @@ export interface ReviewSessionOptions {
 export interface ReviewSession extends ReadableStore<ReviewState> {
   /** Answers the card shown. Ignored unless a question is waiting, or for an unknown option. */
   selectOption(optionId: string): void;
+  /**
+   * Shows the answer without a choice (F28, Space on the desktop): the correct option is marked
+   * and the card waits for a rating. Ignored unless a question is waiting.
+   */
+  reveal(): void;
   /** Rates the card shown (F14). Ignored before the answer. */
   rate(rating: Rating): void;
   /** Looks at the queue again, for example after a sync or after a card was edited. */
@@ -141,47 +146,56 @@ export function createReviewSession(options: ReviewSessionOptions): ReviewSessio
 
   const store = createStore<ReviewState>(show());
 
+  /** Marks the card shown and moves on to the rating. `optionId` is null when nothing was chosen. */
+  function answer(optionId: string | null): void {
+    const state = store.getState();
+    const card = current;
+    if (state.phase !== 'question' || !state.card || !card) return;
+    const correct = new Set(card.correctOptionIds);
+    const now = context.clock.now();
+    let ratings: RatingChoice[];
+    try {
+      ratings = previewRatings(context, card.id).map((preview) => ({
+        rating: preview.rating,
+        due: preview.due,
+        interval: describeInterval(now, preview.due),
+      }));
+    } catch (error) {
+      // The card was deleted while it was on screen: move on.
+      if (!(error instanceof RecordNotFoundError)) throw error;
+      store.set(show());
+      return;
+    }
+    store.set({
+      ...state,
+      phase: 'answered',
+      selectedOptionId: optionId,
+      wasCorrect: optionId === null ? null : correct.has(optionId),
+      explanation: card.explanation,
+      source: card.source,
+      ratings,
+      card: {
+        ...state.card,
+        // The order stays as it was shown; only the marks change.
+        options: state.card.options.map((option) => ({
+          ...option,
+          mark: correct.has(option.id) ? 'correct' : option.id === optionId ? 'wrong' : 'none',
+        })),
+      },
+    });
+  }
+
   return {
     getState: store.getState,
     subscribe: store.subscribe,
 
     selectOption(optionId) {
       const state = store.getState();
-      const card = current;
-      if (state.phase !== 'question' || !state.card || !card) return;
-      if (!state.card.options.some((option) => option.id === optionId)) return;
-      const correct = new Set(card.correctOptionIds);
-      const now = context.clock.now();
-      let ratings: RatingChoice[];
-      try {
-        ratings = previewRatings(context, card.id).map((preview) => ({
-          rating: preview.rating,
-          due: preview.due,
-          interval: describeInterval(now, preview.due),
-        }));
-      } catch (error) {
-        // The card was deleted while it was on screen: move on.
-        if (!(error instanceof RecordNotFoundError)) throw error;
-        store.set(show());
-        return;
-      }
-      store.set({
-        ...state,
-        phase: 'answered',
-        selectedOptionId: optionId,
-        wasCorrect: correct.has(optionId),
-        explanation: card.explanation,
-        source: card.source,
-        ratings,
-        card: {
-          ...state.card,
-          // The order stays as it was shown; only the marks change.
-          options: state.card.options.map((option) => ({
-            ...option,
-            mark: correct.has(option.id) ? 'correct' : option.id === optionId ? 'wrong' : 'none',
-          })),
-        },
-      });
+      if (state.card?.options.some((option) => option.id === optionId)) answer(optionId);
+    },
+
+    reveal() {
+      answer(null);
     },
 
     rate(rating) {
