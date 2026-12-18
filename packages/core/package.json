@@ -12,10 +12,12 @@
     "typecheck": "tsc -p tsconfig.src.json && tsc -p tsconfig.json",
     "test": "vitest run",
     "test:browser": "vitest run --config vitest.browser.config.ts",
+    "record:reference": "vitest run --config vitest.live.config.ts",
     "db:generate": "drizzle-kit generate && node scripts/embed-migrations.mjs",
     "capture:embed": "node scripts/embed-extract-script.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.22.0",
     "drizzle-orm": "^0.45.4",
     "ts-fsrs": "^6.0.1",
     "zod": "^4.6.7"

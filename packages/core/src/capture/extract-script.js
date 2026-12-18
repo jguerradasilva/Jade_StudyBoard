@@ -132,6 +132,13 @@
     return chainHiddenReason(element);
   }
 
+  /** Like `chainHiddenReason`, plus `visibility`, which is inherited and can be undone lower down. */
+  function graphicHiddenReason(element) {
+    const visibility = styleOf(element).visibility;
+    if (visibility === 'hidden' || visibility === 'collapse') return 'visibility-hidden';
+    return chainHiddenReason(element);
+  }
+
   /** Nearest ancestor that is not laid out inline: the unit we call a block. */
   function blockContainerOf(textNode) {
     let element = textNode.parentElement || (textNode.parentNode && textNode.parentNode.host);
@@ -269,7 +276,7 @@
     // An image outside the block being read ends that block, so its position is right.
     if (current && !current.container.contains(element)) flush();
     const rect = pageRect(element);
-    const hiddenReason = chainHiddenReason(element);
+    const hiddenReason = graphicHiddenReason(element);
     if (
       kind !== 'img' &&
       (rect.width < settings.minGraphicSize || rect.height < settings.minGraphicSize)
@@ -333,7 +340,7 @@
       src: absoluteUrl(element.getAttribute('src')),
       title: (element.getAttribute('title') || '').slice(0, 500) || null,
       rect: pageRect(element),
-      hidden: chainHiddenReason(element) !== null,
+      hidden: graphicHiddenReason(element) !== null,
       sameOrigin,
     });
   }
