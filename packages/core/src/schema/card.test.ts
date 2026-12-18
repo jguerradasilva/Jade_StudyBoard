@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { cardContentSchema, cardSchema, draftCardSchema, exportCardSchema } from './card';
-import { makeCard } from './fixtures.test-util';
+import { makeCard } from '../testing/fixtures';
 
 function issuesOf(result: {
   success: boolean;

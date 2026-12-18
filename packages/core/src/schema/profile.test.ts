@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { makeCollection } from './fixtures.test-util';
+import { makeCollection } from '../testing/fixtures';
 import {
   DEFAULT_GENERATION_PROFILE,
   draftSettingsSchema,

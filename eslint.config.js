@@ -42,7 +42,7 @@ export default defineConfig(
   },
   {
     files: ['packages/core/src/**/*.ts'],
-    ignores: ['**/*.test.ts'],
+    ignores: ['**/*.test.ts', 'packages/core/src/testing/**'],
     rules: {
       'no-restricted-imports': [
         'error',
