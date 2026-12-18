@@ -21,4 +21,19 @@ apps/mobile       Expo / React Native app for Android (Focus layout)
 docs/             brief, prototype, ADRs
 ```
 
+## Development
+
+Requires Node 22 and pnpm 10.
+
+```bash
+pnpm install
+pnpm typecheck        # TypeScript strict, including the core platform boundary
+pnpm lint             # ESLint and Prettier
+pnpm test             # Vitest in core, plus the tests of the repository scripts
+pnpm check:licenses   # dependency licence policy (docs/adr/001-build-and-distribution-strategy.md)
+```
+
+`packages/core` may not import Node, Electron, React, React Native or Expo modules; the TypeScript
+config and an ESLint rule enforce this. `spikes/` is throwaway code outside the workspace.
+
 Not affiliated with or endorsed by Anthropic. Works with the Claude API using the user's own key.

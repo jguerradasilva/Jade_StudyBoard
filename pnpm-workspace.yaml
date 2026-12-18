@@ -1,0 +1,4 @@
+packages:
+  - 'packages/*'
+  - 'apps/*'
+# spikes/ is deliberately outside the workspace: throwaway code with its own package.json.

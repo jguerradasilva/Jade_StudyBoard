@@ -1,0 +1,7 @@
+{
+  "name": "@jade/mobile",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Expo / React Native app for Android (Focus layout). Placeholder until the mobile shell issue.",
+  "license": "UNLICENSED"
+}

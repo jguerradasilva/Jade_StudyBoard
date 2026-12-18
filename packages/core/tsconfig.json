@@ -1,0 +1,9 @@
+{
+  // Everything in the package, including tests and tool config. Used by editors and ESLint.
+  // The platform boundary is enforced by tsconfig.src.json.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": ["src/**/*.ts", "vitest.config.ts"]
+}
