@@ -6,7 +6,12 @@ import type { ClaudeErrorKind, WorkspaceSummary } from '@jade/core';
 import type {
   CaptureBrowserState,
   CaptureRunResult,
+  CollectionDetails,
+  DraftCreateResult,
+  DraftOptions,
+  DraftRequest,
   NavigateResult,
+  PasteResult,
   ScreenshotMode,
   ViewBounds,
 } from './capture';
@@ -49,6 +54,7 @@ export interface IpcContract {
   'app:info': { input: null; output: AppInfo };
   'workspace:summary': { input: null; output: WorkspaceSummary };
   'collections:create': { input: { name: string }; output: CreatedCollection };
+  'collections:get': { input: { id: string }; output: CollectionDetails };
   'apiKey:status': { input: null; output: ApiKeyStatus };
   /** Checks the key with the API and stores it only when the API accepts it. */
   'apiKey:save': { input: { key: string }; output: ApiKeyCheck };
@@ -74,6 +80,22 @@ export interface IpcContract {
   /** The user confirms the site they were asked about. False when the page changed meanwhile. */
   'capture:confirmConsent': { input: { domain: string }; output: { confirmed: boolean } };
   'capture:discard': { input: { pendingId: string }; output: null };
+  /** Makes a capture from text the user pasted (F8). Their own text: no site to confirm. */
+  'capture:paste': { input: { text: string }; output: PasteResult };
+  /** A small picture of an image part or of the screenshot of the waiting capture. */
+  'capture:preview': {
+    input: { pendingId: string; partId: string };
+    output: { dataUrl: string | null };
+  };
+  /**
+   * Drafts cards from the kept parts of the waiting capture with the collection's generation
+   * profile (F4, F9, F10). The API key is read and used in the main process. On success the
+   * capture and its drafts are stored and the capture stops waiting.
+   */
+  'drafts:create': { input: DraftRequest; output: DraftCreateResult };
+  'drafts:options': { input: null; output: DraftOptions };
+  /** Stops the draft request that is running, if any. */
+  'drafts:cancel': { input: null; output: null };
 }
 
 export type IpcChannel = keyof IpcContract;
@@ -85,6 +107,7 @@ const CHANNELS: Record<IpcChannel, true> = {
   'app:info': true,
   'workspace:summary': true,
   'collections:create': true,
+  'collections:get': true,
   'apiKey:status': true,
   'apiKey:save': true,
   'apiKey:test': true,
@@ -98,6 +121,11 @@ const CHANNELS: Record<IpcChannel, true> = {
   'capture:run': true,
   'capture:confirmConsent': true,
   'capture:discard': true,
+  'capture:paste': true,
+  'capture:preview': true,
+  'drafts:options': true,
+  'drafts:create': true,
+  'drafts:cancel': true,
 };
 
 export const IPC_CHANNELS = Object.keys(CHANNELS) as IpcChannel[];

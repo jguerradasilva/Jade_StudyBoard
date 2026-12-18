@@ -26,12 +26,17 @@ export function createUserDataDir(): { path: string; dispose: () => void } {
 export async function launchApp(
   userDataDir: string,
   extraArgs: string[] = [],
+  extraEnv: Record<string, string> = {},
 ): Promise<LaunchedApp> {
   const args = [APP_DIR, `--user-data-dir=${userDataDir}`, ...extraArgs];
   // Test machines only: containers and CI runners do not allow Chromium's process sandbox, and
   // have no GPU. The renderer still runs as a sandboxed renderer (no Node, no preload access).
   if (process.platform === 'linux') args.push('--no-sandbox', '--disable-gpu');
-  const app = await _electron.launch({ args });
+  const env: Record<string, string> = { ...extraEnv };
+  for (const [name, value] of Object.entries(process.env)) {
+    if (value !== undefined && !(name in env)) env[name] = value;
+  }
+  const app = await _electron.launch({ args, env });
   const page = await app.firstWindow();
   await page.waitForLoadState('domcontentloaded');
   return { app, page };

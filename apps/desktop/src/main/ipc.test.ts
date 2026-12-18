@@ -1,16 +1,23 @@
 import {
   captureFromText,
   ClaudeError,
+  createCollection,
+  getCapture,
   getDomainConsent,
+  listCapturesWithDrafts,
+  listDrafts,
   RecordNotFoundError,
+  updateGenerationProfile,
   type ClaudeApi,
+  type MessageResponse,
 } from '@jade/core';
-import { createFakeClaudeApi } from '@jade/core/testing/fake-claude';
+import { createFakeClaudeApi, makeResponse } from '@jade/core/testing/fake-claude';
 import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
-import type { ViewBounds } from '../shared/capture';
+import type { CaptureOutcome, DraftCreateResult, ViewBounds } from '../shared/capture';
 import { EXTERNAL_LINKS, IPC_CHANNELS } from '../shared/ipc';
+import type { CaptureFileSet } from './capture/files';
 import type { CaptureBrowser, PageCaptureResult } from './capture/service';
 import { openDatabase, type OpenDatabase } from './database';
 import { createIpcDispatcher, createIpcHandlers, registerIpc, type IpcRegistrar } from './ipc';
@@ -42,10 +49,16 @@ function memoryVault(storage: KeyStorage = 'vault') {
 
 const IMAGE_BYTES = new Uint8Array([137, 80, 78, 71, 1, 2, 3, 4]);
 
+const LESSON_TEXT = [
+  'The mitochondrion is the powerhouse of the cell.',
+  'It produces most of the ATP a cell uses, through oxidative phosphorylation on its inner membrane.',
+  'Mitochondria have their own circular DNA and divide on their own, independently of the nucleus.',
+].join('\n\n');
+
 /** A capture of `url`, as the pipeline gives it: one image, with its bytes, and one screenshot. */
 function pageCapture(url: string): PageCaptureResult {
   const text = captureFromText({
-    text: 'The mitochondrion is the powerhouse of the cell.',
+    text: LESSON_TEXT,
     capturedAt: '2026-12-18T10:00:00.000Z',
     kind: 'share',
     title: 'Lesson 1',
@@ -54,7 +67,24 @@ function pageCapture(url: string): PageCaptureResult {
   if (!text.ok) throw new Error(text.error);
   return {
     ok: true,
-    capture: { ...text.capture, kind: 'page' },
+    capture: {
+      ...text.capture,
+      kind: 'page',
+      images: [
+        {
+          id: 1,
+          frame: 0,
+          kind: 'img',
+          alt: 'Diagram of a mitochondrion',
+          sourceUrl: 'https://www.example.com/course/diagram.png',
+          hidden: false,
+          role: 'main',
+          heading: null,
+          afterBlock: 1,
+          lazy: false,
+        },
+      ],
+    },
     images: [
       {
         id: 1,
@@ -130,29 +160,54 @@ function fakeCaptureBrowser() {
 }
 
 /** The handlers over an empty database, with a Claude API that gives `answers` to key checks. */
-function setup(answers: Error[] = [], storage: KeyStorage = 'vault') {
+function setup(
+  answers: (MessageResponse | Error)[] = [],
+  storage: KeyStorage = 'vault',
+  api?: ClaudeApi,
+) {
   database = openDatabase(':memory:');
   const capture = fakeCaptureBrowser();
   const { vault, state } = memoryVault(storage);
   const fake = createFakeClaudeApi(answers);
   const keysUsed: string[] = [];
   const opened: string[] = [];
+  const files = {
+    saved: new Map<string, CaptureFileSet>(),
+    failWith: null as Error | null,
+    problems: [] as string[],
+  };
   const handlers = createIpcHandlers({
     context: database.context,
     appInfo: APP_INFO,
     keyVault: vault,
     createClaudeApi: (apiKey): ClaudeApi => {
       keysUsed.push(apiKey);
-      return fake.api;
+      return api ?? fake.api;
     },
     openExternal: (url) => {
       opened.push(url);
       return Promise.resolve();
     },
     captureBrowser: capture.browser,
+    captureFiles: {
+      save: (captureId, set) => {
+        if (files.failWith) return Promise.reject(files.failWith);
+        files.saved.set(captureId, set);
+        return Promise.resolve();
+      },
+      remove: (captureId) => {
+        files.saved.delete(captureId);
+        return Promise.resolve();
+      },
+    },
+    thumbnailOf: (image) => `data:${image.mediaType};thumbnail,${String(image.bytes.length)}`,
+    reportError: (what) => {
+      files.problems.push(what);
+    },
   });
   return {
     handlers,
+    files,
     vault: state,
     fake,
     keysUsed,
@@ -574,10 +629,18 @@ describe('capture calls', () => {
       'durationMs',
       'images',
       'ok',
+      'parts',
       'pendingId',
       'screenshots',
       'screenshotsComplete',
     ]);
+    // The parts the user can keep or cut: only what the main process really holds.
+    expect((value['parts'] as { id: string }[]).map((part) => part.id)).toEqual([
+      'text',
+      'image:1',
+      'screenshot',
+    ]);
+    expect(JSON.stringify(value)).not.toContain(Buffer.from(IMAGE_BYTES).toString('base64'));
     expect(typeof value['pendingId']).toBe('string');
     // The other pages of a confirmed site need no new question.
     capture.url = 'https://example.com/course/lesson-2';
@@ -605,6 +668,410 @@ describe('capture calls', () => {
         reason: 'failed',
         message: 'The page changed while it was being captured. Try again.',
       },
+    });
+  });
+});
+
+describe('draft calls', () => {
+  const LESSON = 'https://www.example.com/course/lesson-1';
+  const IN_PAGE = 'The mitochondrion is the powerhouse of the cell.';
+
+  function card(excerpt: string, overrides: Record<string, unknown> = {}) {
+    return {
+      question: 'What is the mitochondrion called?',
+      options: [
+        { id: 'a', text: 'The powerhouse of the cell' },
+        { id: 'b', text: 'The control centre of the cell' },
+        { id: 'c', text: 'The recycling plant of the cell' },
+      ],
+      correctOptionIds: ['a'],
+      explanation: 'It produces most of the ATP the cell uses.',
+      source: { section: '', excerpt },
+      tags: ['cell biology'],
+      ...overrides,
+    };
+  }
+  const answer = (cards: unknown[]) => makeResponse({ text: JSON.stringify({ cards }) });
+
+  type Setup = ReturnType<typeof setup>;
+
+  /** A collection with a profile of its own, a stored key and a capture of the lesson waiting. */
+  async function ready(test: Setup, screenshot: 'none' | 'visible' | 'full' = 'full') {
+    const dispatch = createIpcDispatcher(test.handlers);
+    const collection = createCollection(test.context, { name: 'Biology' });
+    updateGenerationProfile(test.context, collection.id, {
+      ...collection.generationProfile,
+      styleInstructions: 'Scenario questions in the style of the entrance exam.',
+      defaultOptionsPerCard: 3,
+    });
+    test.vault.key = KEY;
+    test.capture.url = LESSON;
+    await dispatch('capture:run', { screenshot });
+    await dispatch('capture:confirmConsent', { domain: 'example.com' });
+    const run = await dispatch('capture:run', { screenshot });
+    if (!run.ok) throw new Error('expected a capture');
+    const outcome = run.value as CaptureOutcome;
+    const create = async (overrides: Record<string, unknown> = {}) => {
+      const result = await dispatch('drafts:create', {
+        pendingId: outcome.pendingId,
+        collectionId: collection.id,
+        keptParts: outcome.parts.map((part) => part.id),
+        settings: { cardCount: 5, optionsPerCard: 3, focus: '' },
+        ...overrides,
+      });
+      if (!result.ok) throw new Error(`${result.code}: ${result.message}`);
+      return result.value as DraftCreateResult;
+    };
+    return { dispatch, collection, outcome, create };
+  }
+
+  const imagesIn = (request: { messages: { content: { type: string }[] }[] }) =>
+    request.messages[0]?.content.filter((block) => block.type === 'image').length;
+
+  it('gives the ranges and defaults of an import from core', async () => {
+    const dispatch = createIpcDispatcher(setup().handlers);
+    expect(await dispatch('drafts:options', null)).toEqual({
+      ok: true,
+      value: {
+        defaultCardCount: 10,
+        cardCount: { min: 1, max: 30 },
+        optionsPerCard: { min: 2, max: 5 },
+        maxFocusLength: 500,
+        maxImages: 20,
+        maxScreenshots: 8,
+      },
+    });
+  });
+
+  it('gives the name and the generation profile of a collection', async () => {
+    const test = setup();
+    const { dispatch, collection } = await ready(test);
+    expect(await dispatch('collections:get', { id: collection.id })).toMatchObject({
+      ok: true,
+      value: {
+        id: collection.id,
+        name: 'Biology',
+        profile: {
+          styleInstructions: 'Scenario questions in the style of the entrance exam.',
+          defaultOptionsPerCard: 3,
+        },
+      },
+    });
+    expect(await dispatch('collections:get', { id: 'col_missing' })).toMatchObject({
+      ok: false,
+      code: 'not-found',
+    });
+  });
+
+  it('drafts with the profile of the collection and stores the capture, drafts and files', async () => {
+    const test = setup([
+      answer([card(IN_PAGE), card('This sentence is not in the page.'), { question: 'Broken' }]),
+    ]);
+    const { collection, create } = await ready(test);
+
+    const result = await create({ settings: { cardCount: 5, optionsPerCard: 3, focus: ' ATP ' } });
+
+    expect(result).toMatchObject({
+      ok: true,
+      draftCount: 2,
+      rejectedCount: 1,
+      unverifiedCount: 1,
+      fallbackUsed: false,
+    });
+    if (!result.ok) throw new Error('expected drafts');
+    // The key went to the client and nowhere else.
+    expect(test.keysUsed).toEqual([KEY]);
+    expect(JSON.stringify(result)).not.toContain(KEY);
+
+    const request = test.fake.requests[0];
+    if (!request) throw new Error('expected a request');
+    // F4: the generation profile is in the system instruction of the request.
+    expect(JSON.stringify(request.system)).toContain(
+      'Scenario questions in the style of the entrance exam.',
+    );
+    // One image and one screenshot were kept.
+    expect(imagesIn(request)).toBe(2);
+    const sent = JSON.stringify(request.messages);
+    expect(sent).toContain(Buffer.from(IMAGE_BYTES).toString('base64'));
+    expect(sent).toContain('ATP');
+    expect(JSON.stringify(request)).not.toContain(KEY);
+
+    expect(listCapturesWithDrafts(test.context)).toMatchObject([
+      { id: result.captureId, collectionId: collection.id, title: 'Lesson 1', draftCount: 2 },
+    ]);
+    expect(listDrafts(test.context, result.captureId).map((draft) => draft.decision)).toEqual([
+      'undecided',
+      'undecided',
+    ]);
+    const files = test.files.saved.get(result.captureId);
+    expect(files?.images.map((entry) => entry.id)).toEqual([1]);
+    expect(files?.screenshots).toHaveLength(1);
+  });
+
+  it('stops holding the capture once its drafts are stored', async () => {
+    const test = setup([answer([card(IN_PAGE)])]);
+    const { create, dispatch, outcome } = await ready(test);
+    expect(await create()).toMatchObject({ ok: true });
+
+    expect(await create()).toMatchObject({ ok: false, kind: 'stale-capture' });
+    expect(
+      await dispatch('capture:preview', { pendingId: outcome.pendingId, partId: 'image:1' }),
+    ).toEqual({ ok: true, value: { dataUrl: null } });
+    expect(test.fake.requests).toHaveLength(1);
+  });
+
+  it('drafts only from the capture that is waiting now, not from one it replaced', async () => {
+    const test = setup([answer([card(IN_PAGE)])]);
+    const { create, dispatch, collection } = await ready(test);
+    // A second capture takes the place of the first.
+    const again = await dispatch('capture:run', { screenshot: 'none' });
+    if (!again.ok) throw new Error('expected a capture');
+    const second = again.value as CaptureOutcome;
+
+    expect(await create()).toMatchObject({ ok: false, kind: 'stale-capture' });
+    expect(test.fake.requests).toEqual([]);
+
+    expect(
+      await dispatch('drafts:create', {
+        pendingId: second.pendingId,
+        collectionId: collection.id,
+        keptParts: ['text'],
+        settings: { cardCount: 5, optionsPerCard: 3, focus: '' },
+      }),
+    ).toMatchObject({ ok: true, value: { ok: true, draftCount: 1 } });
+  });
+
+  it('sends and stores only the parts the user kept', async () => {
+    const test = setup([answer([card(IN_PAGE)])]);
+    const { create } = await ready(test);
+
+    const result = await create({ keptParts: ['text', 'image:7', 'no-such-part'] });
+
+    if (!result.ok) throw new Error(result.message);
+    const request = test.fake.requests[0];
+    if (!request) throw new Error('expected a request');
+    expect(imagesIn(request)).toBe(0);
+    expect(getCapture(test.context, result.captureId)?.payload.images).toEqual([]);
+    expect(test.files.saved.get(result.captureId)).toEqual({ images: [], screenshots: [] });
+  });
+
+  it('does not offer a screenshot that was not taken', async () => {
+    const test = setup([answer([card(IN_PAGE)])]);
+    const { outcome, create } = await ready(test, 'none');
+    expect(outcome.parts.map((part) => part.id)).toEqual(['text', 'image:1']);
+
+    await create({ keptParts: ['text', 'image:1', 'screenshot'] });
+
+    const request = test.fake.requests[0];
+    if (!request) throw new Error('expected a request');
+    expect(imagesIn(request)).toBe(1);
+  });
+
+  it('asks for an API key before anything is sent, and keeps the capture meanwhile', async () => {
+    const test = setup([answer([card(IN_PAGE)])]);
+    const { create } = await ready(test);
+    test.vault.key = null;
+
+    expect(await create()).toEqual({
+      ok: false,
+      kind: 'missing-key',
+      message: 'Add your Anthropic API key in Settings first.',
+    });
+    expect(test.fake.requests).toEqual([]);
+    expect(listCapturesWithDrafts(test.context)).toEqual([]);
+
+    test.vault.key = KEY;
+    expect(await create()).toMatchObject({ ok: true, draftCount: 1 });
+  });
+
+  it('reports a failure of the API in words and stores nothing, so the user can try again', async () => {
+    const test = setup([new ClaudeError('rate-limit'), answer([card(IN_PAGE)])]);
+    const { create } = await ready(test);
+
+    expect(await create()).toEqual({
+      ok: false,
+      kind: 'rate-limit',
+      message: 'The API rate limit was reached. Wait a moment and try again.',
+    });
+    expect(listCapturesWithDrafts(test.context)).toEqual([]);
+    expect(test.files.saved.size).toBe(0);
+
+    expect(await create()).toMatchObject({ ok: true, draftCount: 1 });
+  });
+
+  it('stores nothing when no card of the answer passes the checks', async () => {
+    const test = setup([answer([{ question: 'Broken' }])]);
+    const { create } = await ready(test);
+
+    expect(await create()).toMatchObject({ ok: false, kind: 'no-cards' });
+    expect(listCapturesWithDrafts(test.context)).toEqual([]);
+    expect(test.files.saved.size).toBe(0);
+  });
+
+  it('refuses settings outside the ranges of core, before calling the API', async () => {
+    const test = setup([answer([card(IN_PAGE)])]);
+    const { dispatch, outcome, collection } = await ready(test);
+    const call = (settings: Record<string, unknown>) =>
+      dispatch('drafts:create', {
+        pendingId: outcome.pendingId,
+        collectionId: collection.id,
+        keptParts: ['text'],
+        settings,
+      });
+
+    for (const settings of [
+      { cardCount: 31, optionsPerCard: 3, focus: '' },
+      { cardCount: 0, optionsPerCard: 3, focus: '' },
+      { cardCount: 5, optionsPerCard: 6, focus: '' },
+      { cardCount: 5, optionsPerCard: 1, focus: '' },
+      { cardCount: 2.5, optionsPerCard: 3, focus: '' },
+      { cardCount: 5, optionsPerCard: 3 },
+      { cardCount: 5, optionsPerCard: 3, focus: 'x'.repeat(501) },
+      { cardCount: 5, optionsPerCard: 3, focus: '', model: 'claude-opus-5-5' },
+    ]) {
+      expect(await call(settings), JSON.stringify(settings)).toMatchObject({
+        ok: false,
+        code: 'invalid-input',
+      });
+    }
+    expect(test.fake.requests).toEqual([]);
+  });
+
+  it('reports a collection that does not exist any more', async () => {
+    const test = setup([answer([card(IN_PAGE)])]);
+    const { create, dispatch, outcome } = await ready(test);
+    expect(
+      await dispatch('drafts:create', {
+        pendingId: outcome.pendingId,
+        collectionId: 'col_missing',
+        keptParts: ['text'],
+        settings: { cardCount: 5, optionsPerCard: 3, focus: '' },
+      }),
+    ).toMatchObject({ ok: false, code: 'not-found' });
+    expect(test.fake.requests).toEqual([]);
+    // The capture is still waiting.
+    expect(await create()).toMatchObject({ ok: true });
+  });
+
+  it('keeps the drafts when the image files cannot be written, and reports the problem', async () => {
+    const test = setup([answer([card(IN_PAGE)])]);
+    const { create } = await ready(test);
+    test.files.failWith = new Error('disk full');
+
+    expect(await create()).toMatchObject({ ok: true, draftCount: 1 });
+    expect(test.files.problems).toEqual(['saving the images of a capture']);
+    expect(listCapturesWithDrafts(test.context)).toHaveLength(1);
+  });
+
+  it('runs one request at a time and cancels it when asked', async () => {
+    let started = 0;
+    const api: ClaudeApi = {
+      createMessage: (_request, options) => {
+        started += 1;
+        return new Promise((_resolve, reject) => {
+          const timer = setInterval(() => {
+            if (!options?.signal?.aborted) return;
+            clearInterval(timer);
+            reject(new ClaudeError('cancelled'));
+          }, 1);
+        });
+      },
+      checkKey: () => Promise.resolve(),
+    };
+    const test = setup([], 'vault', api);
+    const { create, dispatch } = await ready(test);
+
+    const first = create();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(await create()).toMatchObject({ ok: false, kind: 'busy' });
+    expect(await dispatch('drafts:cancel', null)).toEqual({ ok: true, value: null });
+
+    expect(await first).toEqual({
+      ok: false,
+      kind: 'cancelled',
+      message: 'The request was cancelled.',
+    });
+    expect(started).toBe(1);
+    expect(listCapturesWithDrafts(test.context)).toEqual([]);
+    // Free again after the cancel, and cancelling with nothing running does nothing.
+    expect(await dispatch('drafts:cancel', null)).toEqual({ ok: true, value: null });
+    const second = create();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await dispatch('drafts:cancel', null);
+    expect(await second).toMatchObject({ kind: 'cancelled' });
+    expect(started).toBe(2);
+  });
+
+  it('makes a capture from pasted text without a site, a browser or a question', async () => {
+    const test = setup([answer([card(IN_PAGE)])]);
+    const dispatch = createIpcDispatcher(test.handlers);
+    const collection = createCollection(test.context, { name: 'Biology' });
+    test.vault.key = KEY;
+
+    const pasted = await dispatch('capture:paste', { text: `  ${LESSON_TEXT}  ` });
+
+    if (!pasted.ok) throw new Error('expected a result');
+    const outcome = pasted.value as { ok: true } & CaptureOutcome;
+    expect(outcome).toMatchObject({
+      ok: true,
+      capture: { kind: 'paste', url: null, title: 'Pasted text' },
+      images: [],
+      screenshots: [],
+    });
+    expect(outcome.parts.map((part) => [part.id, part.label, part.detail])).toEqual([
+      ['text', 'Text', '39 words'],
+    ]);
+    expect(test.capture.captures).toEqual([]);
+    expect(test.capture.textRequests).toEqual([]);
+
+    const drafted = await dispatch('drafts:create', {
+      pendingId: outcome.pendingId,
+      collectionId: collection.id,
+      keptParts: ['text'],
+      settings: { cardCount: 3, optionsPerCard: 3, focus: '' },
+    });
+    expect(drafted).toMatchObject({ ok: true, value: { ok: true, draftCount: 1 } });
+    expect(listCapturesWithDrafts(test.context)).toMatchObject([
+      { title: 'Pasted text', url: null, draftCount: 1 },
+    ]);
+  });
+
+  it('says why pasted text cannot be used', async () => {
+    const { handlers } = setup();
+    const dispatch = createIpcDispatcher(handlers);
+    expect(await dispatch('capture:paste', { text: '   \n\n ' })).toEqual({
+      ok: true,
+      value: { ok: false, message: 'There is no text to read.' },
+    });
+    expect(await dispatch('capture:paste', { text: 5 })).toMatchObject({
+      ok: false,
+      code: 'invalid-input',
+    });
+  });
+
+  it('shows a small picture of an image or of the screenshot of the waiting capture only', async () => {
+    const test = setup();
+    const { dispatch, outcome } = await ready(test);
+    const preview = (pendingId: string, partId: string) =>
+      dispatch('capture:preview', { pendingId, partId });
+
+    expect(await preview(outcome.pendingId, 'image:1')).toEqual({
+      ok: true,
+      value: { dataUrl: `data:image/png;thumbnail,${String(IMAGE_BYTES.length)}` },
+    });
+    expect(await preview(outcome.pendingId, 'screenshot')).toEqual({
+      ok: true,
+      value: { dataUrl: `data:image/jpeg;thumbnail,${String(IMAGE_BYTES.length)}` },
+    });
+    for (const partId of ['image:2', 'text', 'image:1/../x', 'image:-1', '']) {
+      expect(await preview(outcome.pendingId, partId), partId).toEqual({
+        ok: true,
+        value: { dataUrl: null },
+      });
+    }
+    expect(await preview('another-capture', 'image:1')).toEqual({
+      ok: true,
+      value: { dataUrl: null },
     });
   });
 });

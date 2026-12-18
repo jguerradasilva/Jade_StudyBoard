@@ -16,6 +16,7 @@ import {
   OUTPUT_JSON_SCHEMA,
   PROMPT_VERSION,
   type DraftImage,
+  type DraftScreenshot,
 } from './prompts/index';
 
 /** The models the user can choose in Settings. The first is the default (brief: stack). */
@@ -26,6 +27,8 @@ export const DEFAULT_DRAFT_EFFORT: Effort = 'medium';
 
 /** Images sent with one request, at most. */
 export const MAX_DRAFT_IMAGES = 20;
+/** Screenshot parts sent with one request, at most. A longer page is cut at this many. */
+export const MAX_DRAFT_SCREENSHOTS = 8;
 
 /** A capture with less text than this and no image has nothing to draft from. */
 const MIN_PAGE_CHARS = 200;
@@ -37,6 +40,8 @@ export interface DraftInput {
   settings: DraftSettings;
   /** Images of the capture to send, already fetched and sized by the app. */
   images?: readonly DraftImage[];
+  /** Screenshots of the page (F7), in page order, already sized by the app. */
+  screenshots?: readonly DraftScreenshot[];
   model?: DraftModel;
   effort?: Effort;
   /** Also send navigation, footer and other page furniture. Off by default. */
@@ -84,6 +89,7 @@ export function buildDraftRequest(input: DraftInput): {
   const { content, pageText } = buildUserContent({
     capture: input.capture,
     images: (input.images ?? []).slice(0, MAX_DRAFT_IMAGES),
+    screenshots: (input.screenshots ?? []).slice(0, MAX_DRAFT_SCREENSHOTS),
     settings,
     includeChrome: input.includeChrome,
   });

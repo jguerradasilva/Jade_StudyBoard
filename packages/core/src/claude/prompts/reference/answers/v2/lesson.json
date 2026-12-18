@@ -1,0 +1,118 @@
+{
+  "origin": "synthetic",
+  "note": "Written by hand to exercise the pipeline offline. Replace with a recorded answer: see ../../README.md.",
+  "response": {
+    "model": "claude-sonnet-5-5",
+    "stopReason": "end_turn",
+    "refusalCategory": null,
+    "fallbackUsed": false,
+    "usage": {
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cacheCreationInputTokens": 0,
+      "cacheReadInputTokens": 0
+    },
+    "cards": [
+      {
+        "question": "A support team sends the same long system prompt with every request and wants repeat requests to be cheaper. A colleague asks how long a stored prefix stays usable if nobody reads it. What should they answer?",
+        "options": [
+          {
+            "id": "a",
+            "text": "It lives for five minutes, and every read refreshes that time"
+          },
+          {
+            "id": "b",
+            "text": "It lives for one hour, and reads do not change that time"
+          },
+          {
+            "id": "c",
+            "text": "It lives until the system prompt is edited by the team"
+          },
+          {
+            "id": "d",
+            "text": "It lives for one day, and every write refreshes that time"
+          }
+        ],
+        "correctOptionIds": [
+          "a"
+        ],
+        "explanation": "A cache entry lasts five minutes by default and each read starts that time again.",
+        "source": {
+          "section": "Flip cards",
+          "excerpt": "A cache entry lives for five minutes and is refreshed on every read."
+        },
+        "tags": [
+          "prompt caching",
+          "cache lifetime"
+        ]
+      },
+      {
+        "question": "A developer adds one sentence at the top of a system prompt that was being served from the cache. The next request is billed at the full price. Why?",
+        "options": [
+          {
+            "id": "a",
+            "text": "The cache only stores the messages, never the system prompt"
+          },
+          {
+            "id": "b",
+            "text": "Any change to the bytes before the breakpoint invalidates the cache"
+          },
+          {
+            "id": "c",
+            "text": "A request can hold only one cache breakpoint at a time"
+          },
+          {
+            "id": "d",
+            "text": "Cache reads are billed at the same price as normal input"
+          }
+        ],
+        "correctOptionIds": [
+          "b"
+        ],
+        "explanation": "The cache matches a prefix exactly, so changing anything before the breakpoint means the stored prefix no longer applies.",
+        "source": {
+          "section": "Flip cards",
+          "excerpt": "Any change to the bytes before the breakpoint invalidates the cache."
+        },
+        "tags": [
+          "prompt caching",
+          "invalidation"
+        ]
+      },
+      {
+        "question": "After enabling caching, an engineer wants proof that a request was served from the cache rather than processed again. Where should they look?",
+        "options": [
+          {
+            "id": "a",
+            "text": "The response headers list the age of the stored prefix"
+          },
+          {
+            "id": "b",
+            "text": "The stop reason of the response changes to a cached value"
+          },
+          {
+            "id": "c",
+            "text": "The usage object reports cache read input tokens above zero"
+          },
+          {
+            "id": "d",
+            "text": "The model name in the response gains a cached suffix"
+          }
+        ],
+        "correctOptionIds": [
+          "c"
+        ],
+        "explanation": "A cache hit shows up in the usage of the response as cache read input tokens greater than zero.",
+        "source": {
+          "section": "Flip cards",
+          "excerpt": "The usage object reports cache read input tokens above zero."
+        },
+        "tags": [
+          "prompt caching",
+          "usage"
+        ]
+      }
+    ]
+  },
+  "promptVersion": "v2"
+}

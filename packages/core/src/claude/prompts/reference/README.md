@@ -20,7 +20,9 @@ Each answer file says where it came from in `origin`:
 - `synthetic`: written by hand. It proves the pipeline, not the prompt.
 - `recorded`: a real answer from the API, with the model and the date.
 
-All answers of version `v1` are synthetic until someone records real ones.
+All answers of versions `v1` and `v2` are synthetic until someone records real ones. The `v2`
+answers are the `v1` ones under the new version: the change (screenshots) does not touch the
+cases here.
 
 ## Recording real answers
 
@@ -39,7 +41,7 @@ the files only if the cards look right to you.
 
 ## Changing the prompt
 
-1. Copy `prompts/v1.ts` to the next version, change `PROMPT_VERSION` and point `prompts/index.ts`
+1. Copy the current `prompts/vN.ts` to the next version, change `PROMPT_VERSION` and point `prompts/index.ts`
    at it.
 2. Run `pnpm --filter @jade/core test -- -u` to write the new request files, and read the diff.
 3. Record new answers and review them.

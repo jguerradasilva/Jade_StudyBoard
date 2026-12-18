@@ -79,3 +79,64 @@ export function clampBounds(wanted: Rect, window: Size): Rect | null {
   if (width < 1 || height < 1) return null;
   return { x, y, width, height };
 }
+
+/**
+ * The part of an element that is inside the viewport, in viewport coordinates. Null when nothing
+ * of it is. An element that starts above or left of the viewport loses that part: the cut never
+ * reaches what is next to it.
+ */
+export function visiblePart(element: Rect, viewport: Size): Rect | null {
+  const left = Math.max(0, element.x);
+  const top = Math.max(0, element.y);
+  const right = Math.min(viewport.width, element.x + element.width);
+  const bottom = Math.min(viewport.height, element.y + element.height);
+  if (right <= left || bottom <= top) return null;
+  return { x: left, y: top, width: right - left, height: bottom - top };
+}
+
+/** What `readLimited` needs of a response body. */
+export interface ByteSource {
+  body: { getReader: () => ByteReader } | null;
+}
+
+interface ByteReader {
+  read: () => Promise<{ done: boolean; value?: Uint8Array }>;
+  cancel: () => Promise<void>;
+}
+
+/**
+ * Reads a response body piece by piece, up to `maxBytes`, and stops the download there: a
+ * response of unknown or endless length never fills the memory. `complete` is false when the
+ * body was longer than the limit; `bytes` then holds its first `maxBytes`.
+ */
+export async function readLimited(
+  response: ByteSource,
+  maxBytes: number,
+): Promise<{ bytes: Uint8Array; complete: boolean }> {
+  if (!response.body) return { bytes: new Uint8Array(0), complete: true };
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let length = 0;
+  let complete = true;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (!value) continue;
+    if (length + value.length > maxBytes) {
+      chunks.push(value.subarray(0, maxBytes - length));
+      length = maxBytes;
+      complete = false;
+      await reader.cancel().catch(() => undefined);
+      break;
+    }
+    chunks.push(value);
+    length += value.length;
+  }
+  const bytes = new Uint8Array(length);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return { bytes, complete };
+}
