@@ -1,0 +1,469 @@
+{
+  "version": 1,
+  "kind": "page",
+  "url": "https://course.example/lesson.html",
+  "title": "Fixture lesson: prompt caching",
+  "lang": "en",
+  "capturedAt": "2026-12-18T10:00:00.000Z",
+  "frames": [
+    {
+      "index": 0,
+      "isMain": true,
+      "url": "https://course.example/lesson.html",
+      "blocks": [
+        {
+          "kind": "text",
+          "tag": "nav",
+          "role": "navigation",
+          "hidden": false,
+          "hiddenReason": null,
+          "heading": null,
+          "level": null,
+          "text": "Course home · Module two of the fixture course"
+        },
+        {
+          "kind": "heading",
+          "tag": "h1",
+          "role": "main",
+          "hidden": false,
+          "hiddenReason": null,
+          "heading": null,
+          "level": 1,
+          "text": "Prompt caching basics"
+        },
+        {
+          "kind": "text",
+          "tag": "p",
+          "role": "main",
+          "hidden": false,
+          "hiddenReason": null,
+          "heading": "Prompt caching basics",
+          "level": null,
+          "text": "Prompt caching stores a prefix of the request so that later requests can reuse it at a lower price."
+        },
+        {
+          "kind": "text",
+          "tag": "p",
+          "role": "main",
+          "hidden": false,
+          "hiddenReason": null,
+          "heading": "Prompt caching basics",
+          "level": null,
+          "text": "This paragraph is written by a script after the page loads."
+        },
+        {
+          "kind": "heading",
+          "tag": "h2",
+          "role": "main",
+          "hidden": false,
+          "hiddenReason": null,
+          "heading": null,
+          "level": 2,
+          "text": "Flip cards"
+        },
+        {
+          "kind": "text",
+          "tag": "div",
+          "role": "main",
+          "hidden": false,
+          "hiddenReason": null,
+          "heading": "Flip cards",
+          "level": null,
+          "text": "What is the lifetime of a cache entry by default?"
+        },
+        {
+          "kind": "text",
+          "tag": "div",
+          "role": "main",
+          "hidden": true,
+          "hiddenReason": "backface",
+          "heading": "Flip cards",
+          "level": null,
+          "text": "A cache entry lives for five minutes and is refreshed on every read."
+        },
+        {
+          "kind": "text",
+          "tag": "div",
+          "role": "main",
+          "hidden": true,
+          "hiddenReason": "backface",
+          "heading": "Flip cards",
+          "level": null,
+          "text": "Which part of the request is cached first?"
+        },
+        {
+          "kind": "text",
+          "tag": "div",
+          "role": "main",
+          "hidden": false,
+          "hiddenReason": null,
+          "heading": "Flip cards",
+          "level": null,
+          "text": "Tools are rendered first, then the system prompt, then the messages."
+        },
+        {
+          "kind": "text",
+          "tag": "p",
+          "role": "main",
+          "hidden": false,
+          "hiddenReason": null,
+          "heading": "Flip cards",
+          "level": null,
+          "text": "What invalidates a cached prefix?"
+        },
+        {
+          "kind": "text",
+          "tag": "p",
+          "role": "main",
+          "hidden": true,
+          "hiddenReason": "display-none",
+          "heading": "Flip cards",
+          "level": null,
+          "text": "Any change to the bytes before the breakpoint invalidates the cache."
+        },
+        {
+          "kind": "text",
+          "tag": "p",
+          "role": "main",
+          "hidden": false,
+          "hiddenReason": null,
+          "heading": "Flip cards",
+          "level": null,
+          "text": "How do you confirm a cache hit?"
+        },
+        {
+          "kind": "text",
+          "tag": "p",
+          "role": "main",
+          "hidden": true,
+          "hiddenReason": "opacity-zero",
+          "heading": "Flip cards",
+          "level": null,
+          "text": "The usage object reports cache read input tokens above zero."
+        },
+        {
+          "kind": "heading",
+          "tag": "h2",
+          "role": "main",
+          "hidden": false,
+          "hiddenReason": null,
+          "heading": null,
+          "level": 2,
+          "text": "Accordions and tabs"
+        },
+        {
+          "kind": "text",
+          "tag": "summary",
+          "role": "main",
+          "hidden": false,
+          "hiddenReason": null,
+          "heading": "Accordions and tabs",
+          "level": null,
+          "text": "Minimum length"
+        },
+        {
+          "kind": "text",
+          "tag": "p",
+          "role": "main",
+          "hidden": true,
+          "hiddenReason": "details-closed",
+          "heading": "Accordions and tabs",
+          "level": null,
+          "text": "A prefix shorter than the minimum length is silently not cached."
+        },
+        {
+          "kind": "text",
+          "tag": "p",
+          "role": "main",
+          "hidden": true,
+          "hiddenReason": "collapsed",
+          "heading": "Accordions and tabs",
+          "level": null,
+          "text": "Collapsed panels keep their text in the document."
+        },
+        {
+          "kind": "text",
+          "tag": "div",
+          "role": "main",
+          "hidden": false,
+          "hiddenReason": null,
+          "heading": "Accordions and tabs",
+          "level": null,
+          "text": "Pricing Limits"
+        },
+        {
+          "kind": "text",
+          "tag": "p",
+          "role": "main",
+          "hidden": false,
+          "hiddenReason": null,
+          "heading": "Accordions and tabs",
+          "level": null,
+          "text": "Cache writes cost more than normal input tokens."
+        },
+        {
+          "kind": "text",
+          "tag": "p",
+          "role": "main",
+          "hidden": true,
+          "hiddenReason": "display-none",
+          "heading": "Accordions and tabs",
+          "level": null,
+          "text": "A request can hold up to four cache breakpoints."
+        },
+        {
+          "kind": "text",
+          "tag": "p",
+          "role": "main",
+          "hidden": true,
+          "hiddenReason": "visibility-hidden",
+          "heading": "Accordions and tabs",
+          "level": null,
+          "text": "Invisible paragraphs still count as hidden content."
+        },
+        {
+          "kind": "text",
+          "tag": "span",
+          "role": "main",
+          "hidden": true,
+          "hiddenReason": "collapsed",
+          "heading": "Accordions and tabs",
+          "level": null,
+          "text": "Screen reader text is flagged as hidden too."
+        },
+        {
+          "kind": "heading",
+          "tag": "h2",
+          "role": "main",
+          "hidden": false,
+          "hiddenReason": null,
+          "heading": null,
+          "level": 2,
+          "text": "Components"
+        },
+        {
+          "kind": "text",
+          "tag": "p",
+          "role": "main",
+          "hidden": false,
+          "hiddenReason": null,
+          "heading": "Components",
+          "level": null,
+          "text": "Text inside an open shadow root is captured."
+        },
+        {
+          "kind": "text",
+          "tag": "section",
+          "role": "main",
+          "hidden": false,
+          "hiddenReason": null,
+          "heading": "Components",
+          "level": null,
+          "text": "Slotted text is read where the slot renders it."
+        },
+        {
+          "kind": "row",
+          "tag": "tr",
+          "role": "main",
+          "hidden": false,
+          "hiddenReason": null,
+          "heading": "Components",
+          "level": null,
+          "text": "Operation | Relative price"
+        },
+        {
+          "kind": "row",
+          "tag": "tr",
+          "role": "main",
+          "hidden": false,
+          "hiddenReason": null,
+          "heading": "Components",
+          "level": null,
+          "text": "Cache read | One tenth of the input price"
+        },
+        {
+          "kind": "text",
+          "tag": "p",
+          "role": "main",
+          "hidden": false,
+          "hiddenReason": null,
+          "heading": "Components",
+          "level": null,
+          "text": "Hover targets may carry text in attributes."
+        },
+        {
+          "kind": "heading",
+          "tag": "h2",
+          "role": "main",
+          "hidden": false,
+          "hiddenReason": null,
+          "heading": null,
+          "level": 2,
+          "text": "Images"
+        },
+        {
+          "kind": "text",
+          "tag": "div",
+          "role": "main",
+          "hidden": false,
+          "hiddenReason": null,
+          "heading": "Images",
+          "level": null,
+          "text": "Spacer so the page is several viewports tall."
+        },
+        {
+          "kind": "heading",
+          "tag": "h2",
+          "role": "main",
+          "hidden": false,
+          "hiddenReason": null,
+          "heading": null,
+          "level": 2,
+          "text": "Embedded lesson"
+        },
+        {
+          "kind": "text",
+          "tag": "footer",
+          "role": "footer",
+          "hidden": false,
+          "hiddenReason": null,
+          "heading": "Embedded lesson",
+          "level": null,
+          "text": "Fixture footer with a copyright line."
+        }
+      ],
+      "attributeTexts": [
+        {
+          "tag": "p",
+          "attribute": "data-tooltip",
+          "value": "A tooltip that only appears on hover can hold a full sentence of study content."
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "isMain": false,
+      "url": "https://embed.example/frame.html",
+      "blocks": [
+        {
+          "kind": "heading",
+          "tag": "h2",
+          "role": "other",
+          "hidden": false,
+          "hiddenReason": null,
+          "heading": null,
+          "level": 2,
+          "text": "Lesson inside a frame"
+        },
+        {
+          "kind": "text",
+          "tag": "p",
+          "role": "other",
+          "hidden": false,
+          "hiddenReason": null,
+          "heading": "Lesson inside a frame",
+          "level": null,
+          "text": "Content served from another origin lives in its own frame."
+        },
+        {
+          "kind": "text",
+          "tag": "p",
+          "role": "other",
+          "hidden": true,
+          "hiddenReason": "display-none",
+          "heading": "Lesson inside a frame",
+          "level": null,
+          "text": "Hidden answers inside a frame are captured as well."
+        }
+      ],
+      "attributeTexts": []
+    }
+  ],
+  "images": [
+    {
+      "id": 1,
+      "frame": 0,
+      "kind": "img",
+      "alt": "Figure inside a closed accordion",
+      "sourceUrl": "https://course.example/hidden-figure.png",
+      "hidden": true,
+      "role": "main",
+      "heading": "Accordions and tabs",
+      "afterBlock": 16,
+      "lazy": false
+    },
+    {
+      "id": 2,
+      "frame": 0,
+      "kind": "img",
+      "alt": "Wide diagram of the request prefix",
+      "sourceUrl": "https://course.example/wide.png",
+      "hidden": false,
+      "role": "main",
+      "heading": "Images",
+      "afterBlock": 29,
+      "lazy": false
+    },
+    {
+      "id": 3,
+      "frame": 0,
+      "kind": "img",
+      "alt": "Figure that needs the session cookie",
+      "sourceUrl": "https://course.example/private.png",
+      "hidden": false,
+      "role": "main",
+      "heading": "Images",
+      "afterBlock": 29,
+      "lazy": false
+    },
+    {
+      "id": 4,
+      "frame": 0,
+      "kind": "img",
+      "alt": "Lazy image that never loaded",
+      "sourceUrl": "https://course.example/lazy.png",
+      "hidden": false,
+      "role": "main",
+      "heading": "Images",
+      "afterBlock": 29,
+      "lazy": true
+    },
+    {
+      "id": 5,
+      "frame": 0,
+      "kind": "img",
+      "alt": "Lazy image behind a placeholder",
+      "sourceUrl": "https://course.example/lazy-real.png",
+      "hidden": false,
+      "role": "main",
+      "heading": "Images",
+      "afterBlock": 29,
+      "lazy": true
+    },
+    {
+      "id": 6,
+      "frame": 0,
+      "kind": "svg",
+      "alt": null,
+      "sourceUrl": null,
+      "hidden": false,
+      "role": "main",
+      "heading": "Images",
+      "afterBlock": 29,
+      "lazy": false
+    },
+    {
+      "id": 7,
+      "frame": 0,
+      "kind": "canvas",
+      "alt": null,
+      "sourceUrl": null,
+      "hidden": false,
+      "role": "main",
+      "heading": "Images",
+      "afterBlock": 29,
+      "lazy": false
+    }
+  ],
+  "problems": []
+}

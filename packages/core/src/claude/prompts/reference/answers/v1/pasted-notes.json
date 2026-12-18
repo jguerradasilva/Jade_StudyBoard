@@ -1,0 +1,48 @@
+{
+  "origin": "synthetic",
+  "note": "Written by hand to exercise the pipeline offline. Replace with a recorded answer: see ../../README.md.",
+  "response": {
+    "model": "claude-sonnet-5-5",
+    "stopReason": "end_turn",
+    "refusalCategory": null,
+    "fallbackUsed": false,
+    "usage": {
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cacheCreationInputTokens": 0,
+      "cacheReadInputTokens": 0
+    },
+    "cards": [
+      {
+        "question": "O que um registro de revisão guarda?",
+        "options": [
+          { "id": "a", "text": "A nota que você deu e o horário da revisão" },
+          { "id": "b", "text": "O texto da pergunta e as alternativas do card" },
+          { "id": "c", "text": "A retenção desejada e o intervalo máximo" }
+        ],
+        "correctOptionIds": ["a"],
+        "explanation": "Cada registro guarda a nota dada e o horário. O texto do card fica no próprio card, e a retenção desejada é um parâmetro do agendamento, não de uma revisão.",
+        "source": {
+          "section": "",
+          "excerpt": "A review log records the rating you gave and the time."
+        },
+        "tags": ["review logs"]
+      },
+      {
+        "question": "O que acontece com um card avaliado como Again?",
+        "options": [
+          { "id": "a", "text": "Ele recebe o maior intervalo possível" },
+          { "id": "b", "text": "Ele volta para um passo curto de reaprendizado" },
+          { "id": "c", "text": "Ele sai da fila até o dia seguinte" }
+        ],
+        "correctOptionIds": ["b"],
+        "explanation": "Again manda o card de volta para um passo curto de reaprendizado. O maior intervalo vem da nota Easy, e nada no texto fala em tirar o card da fila.",
+        "source": {
+          "section": "",
+          "excerpt": "Rating a card Again sends it back to a short relearning step."
+        },
+        "tags": ["ratings"]
+      }
+    ]
+  }
+}

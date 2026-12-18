@@ -219,21 +219,24 @@ export function captureFromText(input: {
   if (input.text.length > CAPTURE_LIMITS.maxCharsPerFrame) {
     return { ok: false, error: 'the text is too long' };
   }
-  const blocks: Block[] = input.text
+  const paragraphs = input.text
     .split(/\n\s*\n/)
     .map((part) => part.replace(/\s+/g, ' ').trim())
-    .filter((part) => part.length > 0)
-    .slice(0, CAPTURE_LIMITS.maxBlocks)
-    .map((text) => ({
-      kind: 'text',
-      tag: 'p',
-      role: 'main',
-      hidden: false,
-      hiddenReason: null,
-      heading: null,
-      level: null,
-      text,
-    }));
+    .filter((part) => part.length > 0);
+  // Refused instead of cut short: a draft from part of the text would look complete.
+  if (paragraphs.length > CAPTURE_LIMITS.maxBlocks) {
+    return { ok: false, error: 'the text has too many paragraphs' };
+  }
+  const blocks: Block[] = paragraphs.map((text) => ({
+    kind: 'text',
+    tag: 'p',
+    role: 'main',
+    hidden: false,
+    hiddenReason: null,
+    heading: null,
+    level: null,
+    text,
+  }));
   if (blocks.length === 0) return { ok: false, error: 'there is no text to read' };
   const kind = input.kind ?? 'paste';
   const url = input.url ?? null;

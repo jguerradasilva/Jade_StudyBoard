@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "kind": "paste",
+  "url": null,
+  "title": "Pasted text",
+  "lang": null,
+  "capturedAt": "2026-12-18T10:00:00.000Z",
+  "frames": [
+    {
+      "index": 0,
+      "isMain": true,
+      "url": "",
+      "blocks": [
+        {
+          "kind": "text",
+          "tag": "p",
+          "role": "main",
+          "hidden": false,
+          "hiddenReason": null,
+          "heading": null,
+          "level": null,
+          "text": "Spaced repetition schedules each review just before the moment you would forget the card."
+        },
+        {
+          "kind": "text",
+          "tag": "p",
+          "role": "main",
+          "hidden": false,
+          "hiddenReason": null,
+          "heading": null,
+          "level": null,
+          "text": "A review log records the rating you gave and the time. The schedule of a card is computed from all its review logs, so the same logs always give the same schedule."
+        },
+        {
+          "kind": "text",
+          "tag": "p",
+          "role": "main",
+          "hidden": false,
+          "hiddenReason": null,
+          "heading": null,
+          "level": null,
+          "text": "Rating a card Again sends it back to a short relearning step. Rating it Easy gives the longest next interval."
+        },
+        {
+          "kind": "text",
+          "tag": "p",
+          "role": "main",
+          "hidden": false,
+          "hiddenReason": null,
+          "heading": null,
+          "level": null,
+          "text": "Desired retention is the chance of recalling a card that the schedule aims for. A higher desired retention means shorter intervals and more reviews per day."
+        }
+      ],
+      "attributeTexts": []
+    }
+  ],
+  "images": [],
+  "problems": []
+}

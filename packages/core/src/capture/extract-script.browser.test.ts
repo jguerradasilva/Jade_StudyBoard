@@ -187,6 +187,40 @@ describe('the extraction script on the lesson fixture', () => {
   });
 });
 
+describe('graphics hidden with visibility', () => {
+  it('flags an image, an SVG and a frame hidden by their own or an inherited visibility', async () => {
+    const circle = '<circle cx="60" cy="60" r="50"></circle>';
+    const page = await browser.newPage();
+    await page.setContent(`<main>
+      <h1>Graphics</h1>
+      <p>Text so that the page has a block to read.</p>
+      <div style="visibility: hidden">
+        <svg id="inherited" width="120" height="120">${circle}</svg>
+        <svg id="shown-again" width="120" height="120" style="visibility: visible">${circle}</svg>
+        <iframe title="hidden frame" srcdoc="<p>Framed</p>" width="200" height="100"></iframe>
+      </div>
+      <svg id="own" width="120" height="120" style="visibility: hidden">${circle}</svg>
+      <svg id="visible" width="120" height="120">${circle}</svg>
+      <iframe title="visible frame" srcdoc="<p>Framed</p>" width="200" height="100"></iframe>
+    </main>`);
+    const raw = await page.mainFrame().evaluate<unknown>(buildExtractExpression());
+    await page.close();
+
+    const parsed = parseFrameExtraction(raw);
+    if (!parsed.ok) throw new Error(parsed.error);
+    expect(parsed.value.images.map((image) => [image.kind, image.hidden])).toEqual([
+      ['svg', true],
+      ['svg', false],
+      ['svg', true],
+      ['svg', false],
+    ]);
+    expect(parsed.value.frames.map((frame) => [frame.title, frame.hidden])).toEqual([
+      ['hidden frame', true],
+      ['visible frame', false],
+    ]);
+  });
+});
+
 describe('the extraction script only reads', () => {
   it('does not click, dispatch events, change the page, scroll, navigate or use the network', async () => {
     const page = await openLesson();

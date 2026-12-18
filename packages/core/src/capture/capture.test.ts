@@ -298,6 +298,16 @@ describe('captureFromText', () => {
       captureFromText({ text: 'x'.repeat(CAPTURE_LIMITS.maxCharsPerFrame + 1), capturedAt }),
     ).toMatchObject({ ok: false });
   });
+
+  it('refuses text with more paragraphs than a capture can hold, instead of dropping some', () => {
+    const paragraphs = (count: number) => Array.from({ length: count }, () => 'p').join('\n\n');
+    const atLimit = captureFromText({ text: paragraphs(CAPTURE_LIMITS.maxBlocks), capturedAt });
+    if (!atLimit.ok) throw new Error(atLimit.error);
+    expect(atLimit.capture.frames[0]?.blocks).toHaveLength(CAPTURE_LIMITS.maxBlocks);
+    expect(captureFromText({ text: paragraphs(CAPTURE_LIMITS.maxBlocks + 1), capturedAt })).toEqual(
+      { ok: false, error: 'the text has too many paragraphs' },
+    );
+  });
 });
 
 describe('prompt text', () => {
