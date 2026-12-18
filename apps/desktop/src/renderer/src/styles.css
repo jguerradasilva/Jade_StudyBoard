@@ -752,3 +752,187 @@ textarea {
 .hint.left {
   text-align: left;
 }
+
+/* Drafts: the table of drafted cards and the editor of the selected one. */
+.drafts-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.drafts-heading {
+  min-width: 0;
+}
+
+.drafts-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.capture-picker {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.capture-picker .text-input {
+  max-width: 420px;
+}
+
+.inline-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.draft-table {
+  width: 100%;
+  overflow: hidden;
+  border-spacing: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-medium);
+}
+
+.draft-table th {
+  padding: 10px 12px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  text-align: left;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border-bottom: 1px solid var(--border);
+}
+
+.draft-table td {
+  padding: 10px 12px;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border);
+}
+
+.draft-table tbody tr {
+  cursor: pointer;
+}
+
+.draft-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.draft-table tbody tr:hover {
+  background: var(--background);
+}
+
+.draft-table tbody tr[aria-current='true'] {
+  background: var(--selected);
+}
+
+.draft-table tr.dropped .row-button {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.draft-table .keep-column {
+  width: 56px;
+  text-align: center;
+}
+
+.draft-table .keep-column input {
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+}
+
+.draft-table .number-column {
+  width: 80px;
+  text-align: right;
+}
+
+.row-button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  background: none;
+  border: 0;
+}
+
+.source-flag {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--warning);
+}
+
+.detail-panel .editor-title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.editor-text {
+  resize: vertical;
+}
+
+.editor-text.excerpt {
+  font-style: italic;
+}
+
+.option-fields {
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+.option-fields legend {
+  padding: 0;
+  margin-bottom: 8px;
+}
+
+.option-field {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.option-field input[type='radio'],
+.option-field input[type='checkbox'] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+
+.option-field .text-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.editor-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.button[aria-pressed='true'] {
+  color: var(--primary);
+  border-color: var(--primary);
+}
+
+.warning-text {
+  color: var(--warning);
+}
+
+.issue-list {
+  padding-left: 18px;
+  list-style: disc;
+}

@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -91,6 +91,35 @@ describe('capture files', () => {
     expect(await readdir(directory)).toEqual(['cap_B']);
   });
 
+  it('reads the files back as they were saved', async () => {
+    const files = createCaptureFiles(directory);
+    const saved = {
+      images: [
+        { id: 3, image: png },
+        { id: 7, image: gif },
+      ],
+      screenshots: [jpeg],
+    };
+    await files.save('cap_A', saved);
+
+    expect(await files.load('cap_A')).toEqual(saved);
+    expect(await files.load('cap_without_files')).toEqual({ images: [], screenshots: [] });
+  });
+
+  it('does not follow a manifest that names a file outside the folder', async () => {
+    const files = createCaptureFiles(directory);
+    await files.save('cap_A', { images: [{ id: 1, image: png }], screenshots: [] });
+    const manifest = join(directory, 'cap_A', 'manifest.json');
+    const tampered = JSON.parse(await readFile(manifest, 'utf8')) as {
+      images: { file: string }[];
+    };
+    for (const file of ['../../secret.png', '/etc/passwd', 'image-1.png/../../x.png']) {
+      tampered.images[0] = { ...tampered.images[0], file };
+      await writeFile(manifest, JSON.stringify(tampered));
+      await expect(files.load('cap_A'), file).rejects.toThrow();
+    }
+  });
+
   it('refuses an id that could leave its folder', async () => {
     const files = createCaptureFiles(join(directory, 'captures'));
     for (const id of ['../outside', 'a/b', '..', '', 'cap A', 'x'.repeat(65)]) {
@@ -98,6 +127,7 @@ describe('capture files', () => {
         files.save(id, { images: [{ id: 1, image: png }], screenshots: [] }),
       ).rejects.toThrow('not a capture id');
       await expect(files.remove(id)).rejects.toThrow('not a capture id');
+      await expect(files.load(id)).rejects.toThrow('not a capture id');
     }
     expect(await readdir(directory)).toEqual([]);
   });

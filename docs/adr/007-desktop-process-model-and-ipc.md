@@ -169,6 +169,37 @@ Not verified: Windows and macOS, a packaged app, and hot reload in development.
   the network and without a real key. A packaged app never reads the variable; the same rule
   already applies to `ELECTRON_RENDERER_URL`.
 
+### Drafts screen (F11, F12, F20)
+
+- The screen is a thin layer over core's draft triage view model (ADR 002). The view model runs
+  in the main process, next to the database, and is built again for each call: `drafts:open`,
+  `drafts:decide`, `drafts:edit`, `drafts:save`, `drafts:discardAll`. The state it returns is
+  the state the screen draws. The rules of a card are core's; an edit that breaks one comes back
+  as a list of issues in words, and the main process only bounds the sizes of what it accepts.
+- **A draft is kept unless the user unticks it.** The desktop table shows one tick per draft
+  (prototype D2), so `drafts:save` keeps every draft that is still undecided and then saves, in
+  one action. Core keeps its three decisions (keep, discard, undecided), which the mobile layout
+  may show differently.
+- **Regenerate all** (`drafts:regenerate`) drafts again from the stored capture: the same kept
+  parts, the images and screenshots read back from `<userData>/captures/<captureId>/`, the
+  collection's current profile, as many cards with as many options as the drafts being replaced,
+  and an optional sentence about what should change (F19). The focus typed on the Create screen
+  is not stored, so it is not sent again; storing the settings of an import would be a change to
+  the data model and is left for a later decision. The manifest of the capture files is checked
+  before any file is read (names that follow the pattern the app writes, nothing outside the
+  directory).
+- The request logic shared by `drafts:create` and `drafts:regenerate` lives in
+  `src/main/drafting.ts`: one request at a time, the key read from the vault for that request
+  only, `drafts:cancel` stops it.
+- Drafts are rows of the database, so they are there after a restart; they are not part of an
+  export or of the sync file (ADR 003). Saving or discarding removes the capture, its drafts and
+  its files.
+- Keyboard: J and K move between drafts, Space keeps or drops the selected one, E moves to the
+  editor. They are ignored while the keyboard is writing in a field; Escape leaves a field.
+- Not in this screen yet: regenerating a single draft (the prototype shows the button), adding
+  or removing options, and editing tags. The card editor of the collection screen (F16) is the
+  place for the last two.
+
 ### Tests
 
 - The rules that can be stated without Electron (`security.ts`, `ipc.ts`, `database.ts`) are unit
@@ -189,6 +220,13 @@ Not verified: Windows and macOS, a packaged app, and hot reload in development.
   the system instruction, kept text and images only, focus and counts), drafts stored, files
   written, the capture kept through a visit to Settings, an API failure, pasted text, and the
   missing-key and no-collection states.
+- The Drafts screen is tested the same way: decisions with the keyboard, an edit that is refused
+  and one that is stored, one save that turns the ticked drafts into cards, drafting again from
+  the same capture (the second request carries the same text and images and the adjustment),
+  drafts still there after a restart, and discarding, which removes the capture files.
+- A click in these tests is instantaneous, which hides what a page does between the button going
+  down and coming up. Where that matters (the "Go" button takes the focus from the address
+  field) the test holds the button for a moment, as a person does.
 - One of these tests starts the app with `--log-net-log`, uses the text fields, and fails if
   Chromium's network log names any address outside the app. This is the check for "no request
   the user did not ask for"; watching a proxy or a firewall for a few runs is not.

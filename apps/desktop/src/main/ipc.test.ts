@@ -4,6 +4,7 @@ import {
   createCollection,
   getCapture,
   getDomainConsent,
+  getWorkspaceSummary,
   listCapturesWithDrafts,
   listDrafts,
   RecordNotFoundError,
@@ -16,6 +17,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import type { CaptureOutcome, DraftCreateResult, ViewBounds } from '../shared/capture';
+import type { DraftEditResult, DraftsState, RegenerateResult } from '../shared/drafts';
 import { EXTERNAL_LINKS, IPC_CHANNELS } from '../shared/ipc';
 import type { CaptureFileSet } from './capture/files';
 import type { CaptureBrowser, PageCaptureResult } from './capture/service';
@@ -195,6 +197,10 @@ function setup(
         files.saved.set(captureId, set);
         return Promise.resolve();
       },
+      load: (captureId) =>
+        files.failWith
+          ? Promise.reject(files.failWith)
+          : Promise.resolve(files.saved.get(captureId) ?? { images: [], screenshots: [] }),
       remove: (captureId) => {
         files.saved.delete(captureId);
         return Promise.resolve();
@@ -1073,6 +1079,280 @@ describe('draft calls', () => {
       ok: true,
       value: { dataUrl: null },
     });
+  });
+});
+
+describe('draft triage calls', () => {
+  const LESSON = 'https://www.example.com/course/lesson-1';
+  const IN_PAGE = 'The mitochondrion is the powerhouse of the cell.';
+
+  function card(question: string, excerpt = IN_PAGE) {
+    return {
+      question,
+      options: [
+        { id: 'a', text: 'The powerhouse of the cell' },
+        { id: 'b', text: 'The control centre of the cell' },
+        { id: 'c', text: 'The recycling plant of the cell' },
+      ],
+      correctOptionIds: ['a'],
+      explanation: 'It produces most of the ATP the cell uses.',
+      source: { section: 'Organelles', excerpt },
+      tags: ['cell biology'],
+    };
+  }
+  const answer = (cards: unknown[]) => makeResponse({ text: JSON.stringify({ cards }) });
+
+  /** Three drafts of one capture, waiting in a collection with a profile of its own. */
+  async function drafted(extraAnswers: (MessageResponse | Error)[] = []) {
+    const test = setup([
+      answer([card('First?'), card('Second?', 'Not a sentence of the page.'), card('Third?')]),
+      ...extraAnswers,
+    ]);
+    const dispatch = createIpcDispatcher(test.handlers);
+    const collection = createCollection(test.context, { name: 'Biology' });
+    updateGenerationProfile(test.context, collection.id, {
+      ...collection.generationProfile,
+      styleInstructions: 'Scenario questions in the style of the entrance exam.',
+    });
+    test.vault.key = KEY;
+    test.capture.url = LESSON;
+    await dispatch('capture:run', { screenshot: 'full' });
+    await dispatch('capture:confirmConsent', { domain: 'example.com' });
+    const run = await dispatch('capture:run', { screenshot: 'full' });
+    if (!run.ok) throw new Error('expected a capture');
+    const outcome = run.value as CaptureOutcome;
+    const created = await dispatch('drafts:create', {
+      pendingId: outcome.pendingId,
+      collectionId: collection.id,
+      keptParts: ['text', 'image:1'],
+      settings: { cardCount: 5, optionsPerCard: 3, focus: '' },
+    });
+    if (!created.ok) throw new Error(created.message);
+    const result = created.value as DraftCreateResult;
+    if (!result.ok) throw new Error(result.message);
+    const captureId = result.captureId;
+    const call = async <Value>(channel: string, input: unknown): Promise<Value> => {
+      const answered = await dispatch(channel, input);
+      if (!answered.ok) throw new Error(`${answered.code}: ${answered.message}`);
+      return answered.value as Value;
+    };
+    const open = () => call<DraftsState>('drafts:open', { captureId });
+    const cardCount = () =>
+      getWorkspaceSummary(test.context, { dayEnd: new Date('2027-01-01T00:00:00Z') }).collections[0]
+        ?.cardCount;
+    return { test, dispatch, collection, captureId, call, open, cardCount };
+  }
+
+  it('lists the captures with drafts and opens the drafts of one', async () => {
+    const { dispatch, collection, captureId, open } = await drafted();
+
+    expect(await dispatch('drafts:list', null)).toMatchObject({
+      ok: true,
+      value: [{ id: captureId, collectionId: collection.id, title: 'Lesson 1', draftCount: 3 }],
+    });
+    const state = await open();
+    expect(state).toMatchObject({
+      status: 'open',
+      captureId,
+      collectionId: collection.id,
+      title: 'Lesson 1',
+      url: LESSON,
+      keptCount: 0,
+      undecidedCount: 3,
+      discardedCount: 0,
+    });
+    expect(state.drafts.map((draft) => [draft.card.question, draft.excerptFound])).toEqual([
+      ['First?', true],
+      ['Second?', false],
+      ['Third?', true],
+    ]);
+    expect(Object.keys(state)).not.toContain('savedCards');
+    expect(await dispatch('drafts:open', { captureId: 'cap_missing' })).toMatchObject({
+      ok: true,
+      value: { status: 'missing', drafts: [] },
+    });
+  });
+
+  it('records the decision on a draft, and ignores a draft of another capture', async () => {
+    const { call, captureId, open } = await drafted();
+    const [first, second] = (await open()).drafts;
+    if (!first || !second) throw new Error('expected drafts');
+
+    let state = await call<DraftsState>('drafts:decide', {
+      captureId,
+      draftId: first.id,
+      decision: 'discard',
+    });
+    expect(state).toMatchObject({ discardedCount: 1, undecidedCount: 2 });
+    state = await call<DraftsState>('drafts:decide', {
+      captureId,
+      draftId: second.id,
+      decision: 'keep',
+    });
+    expect(state.drafts.map((draft) => draft.decision)).toEqual(['discard', 'keep', 'undecided']);
+    state = await call<DraftsState>('drafts:decide', {
+      captureId,
+      draftId: first.id,
+      decision: 'undecided',
+    });
+    expect(state.drafts[0]?.decision).toBe('undecided');
+
+    state = await call<DraftsState>('drafts:decide', {
+      captureId,
+      draftId: 'drf_of_another_capture',
+      decision: 'discard',
+    });
+    expect(state.discardedCount).toBe(0);
+  });
+
+  it('edits a draft under the rules of core and says which rule an edit breaks', async () => {
+    const { call, dispatch, captureId, open } = await drafted();
+    const [first] = (await open()).drafts;
+    if (!first) throw new Error('expected a draft');
+    const edit = (card: unknown) =>
+      call<DraftEditResult>('drafts:edit', { captureId, draftId: first.id, card });
+
+    const changed = await edit({
+      ...first.card,
+      question: 'Which organelle makes most of the ATP?',
+      correctOptionIds: ['b'],
+    });
+    if (!changed.ok) throw new Error(changed.issues.join('; '));
+    // An edited draft is one the user wants.
+    expect(changed.state.drafts[0]).toMatchObject({
+      decision: 'keep',
+      card: { question: 'Which organelle makes most of the ATP?', correctOptionIds: ['b'] },
+    });
+
+    const broken = await edit({ ...first.card, question: '   ', correctOptionIds: ['z'] });
+    expect(broken.ok).toBe(false);
+    if (broken.ok) throw new Error('expected issues');
+    expect(broken.issues.length).toBeGreaterThanOrEqual(2);
+    expect((await open()).drafts[0]?.card.question).toBe('Which organelle makes most of the ATP?');
+
+    for (const card of [{ ...first.card, extra: true }, { question: 'Only a question' }, 'text']) {
+      expect(await dispatch('drafts:edit', { captureId, draftId: first.id, card })).toMatchObject({
+        ok: false,
+        code: 'invalid-input',
+      });
+    }
+  });
+
+  it('saves every draft that was not discarded, in one action, and closes the capture', async () => {
+    const { test, call, dispatch, captureId, collection, open, cardCount } = await drafted();
+    const [first] = (await open()).drafts;
+    if (!first) throw new Error('expected a draft');
+    await call('drafts:decide', { captureId, draftId: first.id, decision: 'discard' });
+    expect(test.files.saved.has(captureId)).toBe(true);
+
+    expect(await call('drafts:save', { captureId })).toEqual({
+      savedCount: 2,
+      collectionId: collection.id,
+    });
+
+    expect(cardCount()).toBe(2);
+    expect(await dispatch('drafts:list', null)).toEqual({ ok: true, value: [] });
+    expect(getCapture(test.context, captureId)).toBeNull();
+    expect(test.files.saved.has(captureId)).toBe(false);
+    // A second save has nothing to do.
+    expect(await call('drafts:save', { captureId })).toEqual({ savedCount: 0, collectionId: null });
+    expect(cardCount()).toBe(2);
+  });
+
+  it('saves nothing when every draft was discarded, and keeps them for a change of mind', async () => {
+    const { call, captureId, collection, open, cardCount } = await drafted();
+    for (const draft of (await open()).drafts) {
+      await call('drafts:decide', { captureId, draftId: draft.id, decision: 'discard' });
+    }
+    expect(await call('drafts:save', { captureId })).toEqual({
+      savedCount: 0,
+      collectionId: collection.id,
+    });
+    expect(cardCount()).toBe(0);
+    expect((await open()).drafts).toHaveLength(3);
+  });
+
+  it('drops a capture with all its drafts and files, and no card is made', async () => {
+    const { test, call, dispatch, captureId, cardCount } = await drafted();
+
+    expect(await call('drafts:discardAll', { captureId })).toBeNull();
+
+    expect(await dispatch('drafts:list', null)).toEqual({ ok: true, value: [] });
+    expect(getCapture(test.context, captureId)).toBeNull();
+    expect(test.files.saved.has(captureId)).toBe(false);
+    expect(cardCount()).toBe(0);
+  });
+
+  it('drafts again from the same capture and replaces all the drafts (F20)', async () => {
+    const { test, call, captureId, open } = await drafted([
+      answer([card('New first?'), card('New second?')]),
+    ]);
+    const [first] = (await open()).drafts;
+    if (!first) throw new Error('expected a draft');
+    await call('drafts:decide', { captureId, draftId: first.id, decision: 'discard' });
+
+    const result = await call<RegenerateResult>('drafts:regenerate', {
+      captureId,
+      adjustment: '  harder this time ',
+    });
+
+    if (!result.ok) throw new Error(result.message);
+    expect(result.state.drafts.map((draft) => [draft.card.question, draft.decision])).toEqual([
+      ['New first?', 'undecided'],
+      ['New second?', 'undecided'],
+    ]);
+    const request = test.fake.requests[1];
+    if (!request) throw new Error('expected a second request');
+    // The same profile, the same kept parts with the stored image, as many cards as before.
+    expect(JSON.stringify(request.system)).toContain(
+      'Scenario questions in the style of the entrance exam.',
+    );
+    const sent = JSON.stringify(request.messages);
+    expect(sent).toContain(Buffer.from(IMAGE_BYTES).toString('base64'));
+    expect(request.messages[0].content.filter((block) => block.type === 'image')).toHaveLength(1);
+    expect(sent).toContain('- Cards: 3\\n- Options per card: 3');
+    expect(sent).toContain('harder this time');
+    expect(test.keysUsed).toEqual([KEY, KEY]);
+    expect(JSON.stringify(result)).not.toContain(KEY);
+  });
+
+  it('keeps the drafts that were there when drafting again fails', async () => {
+    const { test, call, dispatch, open } = await drafted([new ClaudeError('rate-limit')]);
+    const { captureId } = await open();
+
+    expect(await call('drafts:regenerate', { captureId, adjustment: '' })).toEqual({
+      ok: false,
+      kind: 'rate-limit',
+      message: 'The API rate limit was reached. Wait a moment and try again.',
+    });
+    expect((await open()).drafts.map((draft) => draft.card.question)).toEqual([
+      'First?',
+      'Second?',
+      'Third?',
+    ]);
+
+    test.vault.key = null;
+    expect(await call('drafts:regenerate', { captureId, adjustment: '' })).toMatchObject({
+      ok: false,
+      kind: 'missing-key',
+    });
+    expect(
+      await dispatch('drafts:regenerate', { captureId: 'cap_missing', adjustment: '' }),
+    ).toMatchObject({ ok: false, code: 'not-found' });
+    expect(test.fake.requests).toHaveLength(2);
+  });
+
+  it('drafts again without the images when their files cannot be read', async () => {
+    const { test, call, captureId } = await drafted([answer([card('New first?')])]);
+    test.files.failWith = new Error('unreadable');
+
+    expect(await call('drafts:regenerate', { captureId, adjustment: '' })).toMatchObject({
+      ok: true,
+    });
+    expect(test.files.problems).toEqual(['reading the images of a capture']);
+    expect(
+      test.fake.requests[1]?.messages[0]?.content.some((block) => block.type === 'image'),
+    ).toBe(false);
   });
 });
 

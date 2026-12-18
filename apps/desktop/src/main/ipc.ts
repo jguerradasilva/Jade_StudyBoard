@@ -8,20 +8,24 @@ import {
   CAPTURE_LIMITS,
   captureFromText,
   checkRobots,
-  ClaudeError,
   confirmDomainConsent,
+  createDraftTriage,
   createCollection,
   DEFAULT_CARDS_PER_IMPORT,
   deleteCapture,
   describeRobots,
   domainOf,
-  draftCards,
+  DRAFT_DECISIONS,
   endOfLocalDay,
+  getCapture,
   getCollection,
   getSetting,
   getWorkspaceSummary,
+  isChrome,
   LIMITS,
   listCaptureParts,
+  listCapturesWithDrafts,
+  listDrafts,
   MAX_DRAFT_IMAGES,
   MAX_DRAFT_SCREENSHOTS,
   needsDomainConsent,
@@ -50,10 +54,12 @@ import {
   type IpcOutput,
   type IpcResult,
 } from '../shared/ipc';
-import type { CaptureOutcome, DraftCreateResult, DraftFailureKind } from '../shared/capture';
+import type { CaptureOutcome } from '../shared/capture';
+import type { DraftsState } from '../shared/drafts';
 import type { CaptureFiles } from './capture/files';
 import type { CaptureBrowser, PageCapture, StoredImage } from './capture/service';
 import { toWebUrl } from './capture/web-url';
+import { createDrafter } from './drafting';
 import type { KeyVault } from './key-vault';
 
 interface Handler<C extends IpcChannel> {
@@ -123,12 +129,6 @@ function outcomeOf(pending: PendingCapture): CaptureOutcome {
   };
 }
 
-const toBase64 = (bytes: Uint8Array): string => Buffer.from(bytes).toString('base64');
-
-function draftFailure(kind: DraftFailureKind, message: string): DraftCreateResult {
-  return { ok: false, kind, message };
-}
-
 const noInput = z.null();
 
 /** Local to this device: not part of the sync file. */
@@ -143,6 +143,7 @@ const LINK_NAMES = Object.keys(EXTERNAL_LINKS) as [ExternalLink, ...ExternalLink
 const MAX_ID_LENGTH = 64;
 /** More parts than a capture can have: a few text parts, frames and images. */
 const MAX_KEPT_PARTS = 1000;
+const captureId = z.string().max(MAX_ID_LENGTH);
 
 /** Longer than any address a browser accepts in practice. */
 const MAX_ADDRESS_LENGTH = 4096;
@@ -157,8 +158,33 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
   // The last capture, with its image bytes, until the user keeps or discards it. One at a time:
   // a new capture replaces the one before.
   let pending: PendingCapture | null = null;
-  // The draft request that is running, so it can be cancelled. One at a time.
-  let drafting: AbortController | null = null;
+  const drafter = createDrafter({ context, keyVault, createClaudeApi });
+
+  /** The drafts of a capture as the Drafts screen shows them. */
+  const draftsOf = (captureId: string): DraftsState => {
+    // Without `savedCards`: the screen asks the collection for its cards when it needs them.
+    const all = createDraftTriage({ context, captureId }).getState();
+    return {
+      status: all.status,
+      captureId: all.captureId,
+      collectionId: all.collectionId,
+      title: all.title,
+      url: all.url,
+      drafts: all.drafts,
+      keptCount: all.keptCount,
+      undecidedCount: all.undecidedCount,
+      discardedCount: all.discardedCount,
+      canSave: all.canSave,
+    };
+  };
+  /** The files of a capture that is finished are not needed any more. */
+  const removeFiles = async (captureId: string) => {
+    try {
+      await captureFiles.remove(captureId);
+    } catch (error) {
+      reportError('removing the images of a capture', error);
+    }
+  };
   // What robots.txt said when the user was last asked about a site, to store with the answer.
   let asked: { domain: string; robots: RobotsInfo } | null = null;
 
@@ -407,21 +433,14 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
         }),
       }),
       run: async ({ pendingId, collectionId, keptParts, settings }) => {
-        if (drafting) return draftFailure('busy', 'A draft request is already running.');
         const waiting = pending;
         if (waiting?.id !== pendingId) {
-          return draftFailure(
-            'stale-capture',
-            'This capture is not available any more. Capture the page again.',
-          );
+          return {
+            ok: false,
+            kind: 'stale-capture',
+            message: 'This capture is not available any more. Capture the page again.',
+          };
         }
-        const collection = getCollection(context, collectionId);
-        if (!collection) throw new RecordNotFoundError('collections', collectionId);
-        const key = await keyVault.read();
-        if (key === null) {
-          return draftFailure('missing-key', 'Add your Anthropic API key in Settings first.');
-        }
-
         const held = waiting.capture;
         const selection = selectCaptureParts(held.capture, keptParts, extrasOf(waiting));
         const images = selection.imageIds.flatMap((id) => {
@@ -431,77 +450,171 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
         const screenshots = selection.includeScreenshot ? held.screenshotData : [];
         const focus = settings.focus.trim();
 
-        const controller = new AbortController();
-        drafting = controller;
+        const run = await drafter.run({
+          collectionId,
+          capture: selection.capture,
+          images,
+          screenshots,
+          includeChrome: selection.includeChrome,
+          settings: {
+            cardCount: settings.cardCount,
+            optionsPerCard: settings.optionsPerCard,
+            ...(focus === '' ? {} : { focus }),
+          },
+        });
+        if (!run.ok) return run;
+        const { result } = run;
+        // Only what the user kept is stored: the capture is what the cards were drafted from.
+        const stored = saveCapture(context, { collectionId, capture: selection.capture });
         try {
-          const result = await draftCards(createClaudeApi(key), {
-            capture: selection.capture,
-            // The generation profile of the collection goes in every request (F4).
-            profile: collection.generationProfile,
-            settings: {
-              cardCount: settings.cardCount,
-              optionsPerCard: settings.optionsPerCard,
-              ...(focus === '' ? {} : { focus }),
-            },
-            images: images.slice(0, MAX_DRAFT_IMAGES).map(({ id, image }) => ({
-              id,
-              mediaType: image.mediaType,
-              base64: toBase64(image.bytes),
-            })),
-            screenshots: screenshots.slice(0, MAX_DRAFT_SCREENSHOTS).map((image) => ({
-              mediaType: image.mediaType,
-              base64: toBase64(image.bytes),
-            })),
-            includeChrome: selection.includeChrome,
-            signal: controller.signal,
-          });
-          if (result.cards.length === 0) {
-            return draftFailure(
-              'no-cards',
-              'The answer had no usable cards. Try again, or keep more of the page.',
-            );
-          }
-          // Only what the user kept is stored: the capture is what the cards were drafted from.
-          const stored = saveCapture(context, { collectionId, capture: selection.capture });
-          try {
-            addDrafts(
-              context,
-              stored.id,
-              result.cards.map((drafted) => drafted.card),
-            );
-          } catch (error) {
-            deleteCapture(context, stored.id);
-            throw error;
-          }
-          try {
-            await captureFiles.save(stored.id, { images, screenshots });
-          } catch (error) {
-            // The drafts are stored and paid for; without the files only drafting again from
-            // this capture loses its images.
-            reportError('saving the images of a capture', error);
-          }
-          if (pending?.id === pendingId) pending = null;
-          return {
-            ok: true,
-            captureId: stored.id,
-            draftCount: result.cards.length,
-            rejectedCount: result.rejected.length,
-            unverifiedCount: result.cards.filter((drafted) => !drafted.excerptFound).length,
-            fallbackUsed: result.fallbackUsed,
-          };
+          addDrafts(
+            context,
+            stored.id,
+            result.cards.map((drafted) => drafted.card),
+          );
         } catch (error) {
-          if (error instanceof ClaudeError) return draftFailure(error.kind, error.message);
+          deleteCapture(context, stored.id);
           throw error;
-        } finally {
-          drafting = null;
         }
+        try {
+          await captureFiles.save(stored.id, { images, screenshots });
+        } catch (error) {
+          // The drafts are stored and paid for; without the files only drafting again from
+          // this capture loses its images.
+          reportError('saving the images of a capture', error);
+        }
+        if (pending?.id === pendingId) pending = null;
+        return {
+          ok: true,
+          captureId: stored.id,
+          draftCount: result.cards.length,
+          rejectedCount: result.rejected.length,
+          unverifiedCount: result.cards.filter((drafted) => !drafted.excerptFound).length,
+          fallbackUsed: result.fallbackUsed,
+        };
       },
     },
     'drafts:cancel': {
       input: noInput,
       run: () => {
-        drafting?.abort();
+        drafter.cancel();
         return null;
+      },
+    },
+    'drafts:list': {
+      input: noInput,
+      run: () => listCapturesWithDrafts(context),
+    },
+    'drafts:open': {
+      input: z.strictObject({ captureId }),
+      run: (input) => draftsOf(input.captureId),
+    },
+    'drafts:decide': {
+      input: z.strictObject({
+        captureId,
+        draftId: z.string().max(MAX_ID_LENGTH),
+        decision: z.enum(DRAFT_DECISIONS),
+      }),
+      run: (input) => {
+        const triage = createDraftTriage({ context, captureId: input.captureId });
+        if (input.decision === 'keep') triage.keep(input.draftId);
+        else if (input.decision === 'discard') triage.discard(input.draftId);
+        else triage.reset(input.draftId);
+        return draftsOf(input.captureId);
+      },
+    },
+    'drafts:edit': {
+      // The rules of a card are core's and are reported as issues; this only bounds the sizes.
+      input: z.strictObject({
+        captureId,
+        draftId: z.string().max(MAX_ID_LENGTH),
+        card: z.strictObject({
+          question: z.string().max(LIMITS.maxQuestionLength * 2),
+          options: z
+            .array(
+              z.strictObject({
+                id: z.string().max(8),
+                text: z.string().max(LIMITS.maxOptionLength * 2),
+              }),
+            )
+            .max(LIMITS.maxOptions * 2),
+          correctOptionIds: z.array(z.string().max(8)).max(LIMITS.maxOptions * 2),
+          explanation: z.string().max(LIMITS.maxExplanationLength * 2),
+          source: z.strictObject({
+            section: z.string().max(LIMITS.maxSectionLength * 2),
+            excerpt: z.string().max(LIMITS.maxExcerptLength * 2),
+          }),
+          tags: z.array(z.string().max(LIMITS.maxTagLength * 2)).max(LIMITS.maxTags * 2),
+        }),
+      }),
+      run: (input) => {
+        const triage = createDraftTriage({ context, captureId: input.captureId });
+        const result = triage.edit(input.draftId, input.card);
+        return result.ok ? { ok: true, state: draftsOf(input.captureId) } : result;
+      },
+    },
+    'drafts:save': {
+      input: z.strictObject({ captureId }),
+      run: async (input) => {
+        const triage = createDraftTriage({ context, captureId: input.captureId });
+        const { collectionId } = triage.getState();
+        // On this screen a draft is kept unless the user unticked it.
+        triage.keepAllUndecided();
+        const saved = triage.save();
+        if (saved.length > 0) await removeFiles(input.captureId);
+        return { savedCount: saved.length, collectionId };
+      },
+    },
+    'drafts:discardAll': {
+      input: z.strictObject({ captureId }),
+      run: async (input) => {
+        createDraftTriage({ context, captureId: input.captureId }).discardAll();
+        await removeFiles(input.captureId);
+        return null;
+      },
+    },
+    'drafts:regenerate': {
+      input: z.strictObject({ captureId, adjustment: z.string().max(LIMITS.maxFocusLength) }),
+      run: async (input) => {
+        const stored = getCapture(context, input.captureId);
+        const drafts = listDrafts(context, input.captureId);
+        const first = drafts[0];
+        if (!stored || !first) throw new RecordNotFoundError('captures', input.captureId);
+        let files = { images: [], screenshots: [] } as Awaited<
+          ReturnType<typeof captureFiles.load>
+        >;
+        try {
+          files = await captureFiles.load(input.captureId);
+        } catch (error) {
+          reportError('reading the images of a capture', error);
+        }
+        const adjustment = input.adjustment.trim();
+        const run = await drafter.run({
+          collectionId: stored.collectionId,
+          capture: stored.payload,
+          images: files.images,
+          screenshots: files.screenshots,
+          // The stored capture holds only what the user kept: furniture is there if they kept it.
+          includeChrome: stored.payload.frames.some((frame) =>
+            frame.blocks.some((block) => isChrome(block.role)),
+          ),
+          // As many cards, with as many options, as the drafts being replaced.
+          settings: {
+            cardCount: Math.min(drafts.length, LIMITS.maxCardsPerImport),
+            optionsPerCard: first.card.options.length,
+            ...(adjustment === '' ? {} : { adjustment }),
+          },
+        });
+        if (!run.ok) return run;
+        createDraftTriage({ context, captureId: input.captureId }).replaceAll(
+          run.result.cards.map((drafted) => drafted.card),
+        );
+        return {
+          ok: true,
+          state: draftsOf(input.captureId),
+          rejectedCount: run.result.rejected.length,
+          fallbackUsed: run.result.fallbackUsed,
+        };
       },
     },
   };

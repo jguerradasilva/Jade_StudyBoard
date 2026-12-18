@@ -5,9 +5,11 @@ import type { ApiKeyStatus } from '../../shared/ipc';
 import { call, messageOf } from './api';
 import { ApiKeySetup } from './ApiKeySetup';
 import { CreateScreen } from './CreateScreen';
+import { DraftsScreen } from './DraftsScreen';
 import { SettingsScreen } from './SettingsScreen';
 import { Sidebar } from './Sidebar';
 import { useWorkspace } from './useWorkspace';
+import { plural } from './text';
 import type { View } from './view';
 
 interface Screen {
@@ -17,10 +19,6 @@ interface Screen {
   empty: string | null;
   /** The title of the detail panel on the right; screens without one use the full width. */
   detail?: { title: string; empty: string };
-}
-
-function plural(count: number, one: string, many: string): string {
-  return `${String(count)} ${count === 1 ? one : many}`;
 }
 
 function collectionScreen(collection: WorkspaceCollection): Screen {
@@ -54,13 +52,8 @@ function screenOf(view: View, summary: WorkspaceSummary): Screen {
       // Drawn by CreateScreen, which has a layout of its own.
       return { title: 'Create', subtitle: '', empty: null };
     case 'drafts':
-      return {
-        title: 'Drafts',
-        subtitle: `${plural(summary.draftCount, 'draft', 'drafts')} waiting`,
-        empty:
-          summary.draftCount === 0 ? 'No drafts waiting.' : 'Drafts are not in this build yet.',
-        detail: { title: 'Draft', empty: 'Select a draft to edit it.' },
-      };
+      // Drawn by DraftsScreen.
+      return { title: 'Drafts', subtitle: '', empty: null };
     case 'settings':
       return {
         title: 'Settings',
@@ -193,7 +186,20 @@ export function App() {
           setView({ name: 'collection', collectionId });
         }}
       />
-      {view.name !== 'create' && (
+      {view.name === 'drafts' && (
+        <DraftsScreen
+          summary={summary}
+          banner={banner}
+          onChanged={() => void refresh()}
+          onOpenCollection={(collectionId) => {
+            setView({ name: 'collection', collectionId });
+          }}
+          onOpenCreate={() => {
+            setView({ name: 'create' });
+          }}
+        />
+      )}
+      {view.name !== 'create' && view.name !== 'drafts' && (
         <WorkArea screen={screenOf(view, summary)} banner={banner}>
           {view.name === 'settings' && (
             <SettingsScreen keyStatus={keyStatus} onKeyChanged={() => void apiKey.refresh()} />
