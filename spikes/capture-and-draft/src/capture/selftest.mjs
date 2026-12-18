@@ -124,6 +124,12 @@ export async function runSelftest({ view, toolbar, resultsDir }) {
     );
     const lazy = image('Lazy image that never loaded');
     check('a lazy image is fetched from data-src', lazy?.method === 'fetch' && lazy.lazy === true);
+    const placeholder = image('Lazy image behind a placeholder');
+    check(
+      'a lazy image behind a placeholder is fetched from data-src',
+      placeholder?.method === 'fetch' && placeholder.lazy === true && placeholder.width === 320,
+      placeholder ? `${String(placeholder.width)}px ${String(placeholder.method)}` : 'missing',
+    );
     const hiddenImage = image('Figure inside a closed accordion');
     check(
       'an image in a closed accordion is fetched',

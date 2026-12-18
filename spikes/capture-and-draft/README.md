@@ -16,7 +16,7 @@ responses are third-party content: never commit them.
 | --- | --- | --- |
 | Extraction script | `src/extract/extract.js` | One dependency-free function, run inside each frame of the page. Returns text blocks (with `hidden`, a reason, a role and the nearest heading), images, frames and long `data-*` texts. Never clicks. |
 | Capture host | `src/capture/` | Electron window with a toolbar and an isolated browser (`persist:capture` session, sandbox, no preload). Runs the script in every frame, validates the result with Zod, fetches images through the browser session, takes screenshots. |
-| Selftest | `npm run selftest` | Captures local fixture pages and checks 38 expectations. No network, no account. |
+| Selftest | `npm run selftest` | Captures local fixture pages and checks 39 expectations. No network, no account. |
 | Coverage score | `src/score/coverage.mjs` | Compares a capture with a hand-written checklist of sentences. |
 | Drafting | `src/draft/draft.mjs` | Sends profile + capture to the Claude API with structured output and prompt caching; checks every card; logs tokens, cache reads, latency, cost and stop reason. |
 
@@ -161,7 +161,7 @@ These prove the mechanics on synthetic pages. They say nothing yet about real co
 - Open shadow roots and slotted content are read. Text written by scripts is read.
 - A cross-site iframe is captured as its own frame from the main process.
 - Images: fetched through the browser session (an image that needs the session cookie works),
-  lazy images from `data-src`, images inside closed accordions; inline SVG and canvas are clipped
+  lazy images from `data-src` (with or without a placeholder `src`), images inside closed accordions; inline SVG and canvas are clipped
   from the rendered page; a 2400 px image is downscaled to 1568 px.
 - Full-page tiles cover the page with no gap (4 viewports in about 0.4 s).
 - The page sees no Node or app API, permission requests are denied, and a page that tampers with
