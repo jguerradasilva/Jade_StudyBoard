@@ -1,0 +1,17 @@
+# Checklist for fixtures/lesson.html. One sentence per line; [back] marks a hidden flip-card side.
+Prompt caching stores a prefix of the request so that later requests can reuse it at a lower price.
+This paragraph is written by a script after the page loads.
+What is the lifetime of a cache entry by default?
+[back] A cache entry lives for five minutes and is refreshed on every read.
+Tools are rendered first, then the system prompt, then the messages.
+[back] Any change to the bytes before the breakpoint invalidates the cache.
+[back] The usage object reports cache read input tokens above zero.
+A prefix shorter than the minimum length is silently not cached.
+Collapsed panels keep their text in the document.
+Cache writes cost more than normal input tokens.
+A request can hold up to four cache breakpoints.
+Text inside an open shadow root is captured.
+Slotted text is read where the slot renders it.
+One tenth of the input price
+Content served from another origin lives in its own frame.
+Hidden answers inside a frame are captured as well.

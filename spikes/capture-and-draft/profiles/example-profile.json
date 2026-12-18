@@ -1,0 +1,11 @@
+{
+  "styleInstructions": "Scenario-based questions in the style of a professional certification practice exam. Each question describes a short, concrete situation and asks for the best decision. Avoid questions that only ask for a definition.",
+  "referenceQuestions": [
+    "A team sends the same long system prompt on every request and wants to lower cost without changing the answers. Which change helps most?"
+  ],
+  "questionLanguage": "en",
+  "questionLength": "medium",
+  "difficulty": "exam",
+  "explanationLength": "short",
+  "defaultOptionsPerCard": 4
+}
