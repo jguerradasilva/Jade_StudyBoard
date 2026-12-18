@@ -27,7 +27,12 @@ Quero o plano de arranque do MVP 1, nesta ordem, e espere meu ok antes de criar 
 4. **ADRs iniciais.** Rascunhe os títulos e o resumo de 001 a 004 listados em `docs/adr/README.md`.
 
 5. **Issues do MVP 1.** Liste as issues na ordem da D19 (spike → core → desktop → Android →
-   sincronização e instaladores), cada uma com os requisitos F que cobre, critério de aceite e
-   tamanho estimado (P, M, G).
+   sincronização e instaladores), cada uma com os requisitos F que cobre, critério de aceite,
+   tamanho estimado (P, M, G), o modelo e o esforço recomendados (seção "Modelo e esforço" do
+   CLAUDE.md) e se pode rodar em paralelo com outras.
+
+6. **Modelo e esforço desta sessão.** Comece a resposta dizendo se o modelo e o esforço que estou
+   usando agora servem para esta sessão de planejamento, e no fim diga com qual modelo e esforço
+   devo abrir a próxima sessão (o spike).
 
 Responda em português. Tudo que for para o repositório (código, ADRs, issues) em inglês.

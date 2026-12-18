@@ -26,6 +26,29 @@ Em caso de conflito, o brief vale.
   e instaladores.
 - Registre cada decisão de arquitetura como ADR em `docs/adr/` (`NNN-short-title.md`, em inglês).
 
+## Modelo e esforço: me avise nos momentos certos
+
+Você não troca o próprio modelo; eu troco. Por isso, no início de cada sessão, de cada issue e de cada
+plano, diga em uma linha qual modelo e esforço recomenda para aquela tarefa, e se o que estou usando
+agora é mais caro ou mais fraco do que precisa. Avise também no meio da sessão se a tarefa mudar de
+natureza (por exemplo, um ajuste de tela que virou mudança de arquitetura).
+
+| Tipo de tarefa | Modelo | Esforço |
+| --- | --- | --- |
+| Arquitetura, planejamento do MVP, ADRs, mudança no modelo de dados | Fable | Alto |
+| Spike de captura (Electron, WebView, conteúdo escondido, login) e de geração com o Claude | Fable | Alto |
+| Mescla da sincronização, migrações, FSRS a partir das revisões | Fable ou Opus 5.5 | Alto |
+| Demais partes do core, telas, componentes, testes, CI, ajustes | Opus 5.5 | Médio |
+| Revisão de um PR grande antes do merge | Fable | Médio |
+| Tarefas mecânicas (renomear, formatar, atualizar dependência) | Opus 5.5 | Baixo ou Médio |
+
+Regras:
+- Nunca recomende esforço Máximo: o custo não compensa neste projeto. Se achar que uma tarefa
+  precisa de mais do que Alto, divida a tarefa.
+- Se eu estiver no Fable fazendo uma tarefa de Médio, diga para trocar para o Opus 5.5 e poupar cota.
+- Se eu estiver no Opus 5.5 numa tarefa da linha Fable/Alto, diga antes de começar, não depois.
+- Para ir mais rápido, sugira quando uma issue pode rodar em paralelo numa sessão de nuvem separada.
+
 ## Regras fixas
 
 - Toda regra de negócio fica em `packages/core` (schema, FSRS, prompts, cliente do Claude, script

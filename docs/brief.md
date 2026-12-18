@@ -40,6 +40,10 @@ Como trabalhar comigo:
   os testes, e espere meu ok em qualquer mudança no modelo de dados ou na arquitetura.
 - Mantenha o escopo do MVP enxuto. Se um pedido for do MVP 2 ou 3, avise e deixe para depois.
 - Registre cada decisão de arquitetura como ADR em docs/adr/.
+- No início de cada sessão, issue e plano, diga qual modelo e esforço recomenda: Fable/Alto
+  para arquitetura, spike e sincronização; Opus 5.5/Médio para telas, testes e ajustes;
+  Fable/Médio para revisar PR grande. Nunca recomende esforço Máximo. Avise antes de
+  começar se eu estiver usando um modelo mais caro ou mais fraco do que a tarefa pede.
 
 Regras fixas:
 - Toda regra de negócio fica no core (schema, FSRS, prompts, cliente do Claude, script de
