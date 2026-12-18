@@ -580,6 +580,11 @@ export function DraftsScreen({
   };
 
   const onShortcut = useEffectEvent((event: KeyboardEvent) => {
+    // A key that is held down repeats: J and K may, but Space must not keep and drop in turns.
+    if (event.repeat && event.key === ' ') {
+      event.preventDefault();
+      return;
+    }
     if (!state || busy || event.ctrlKey || event.metaKey || event.altKey) return;
     if (isTyping(event.target)) return;
     const key = event.key.toLowerCase();

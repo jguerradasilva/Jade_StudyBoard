@@ -15,6 +15,7 @@ import {
   type StoredDraft,
 } from '../db/repositories/drafts';
 import { draftCardSchema, type Card, type DraftCard } from '../schema/card';
+import { describeIssues } from './issues';
 import { createStore, type ReadableStore } from './store';
 
 export interface TriageDraft extends StoredDraft {
@@ -144,13 +145,7 @@ export function createDraftTriage(options: { context: DbContext; captureId: stri
       if (!isOpen() || !draft) return { ok: false, issues: ['This draft is no longer open.'] };
       const parsed = draftCardSchema.safeParse(card);
       if (!parsed.success) {
-        return {
-          ok: false,
-          issues: parsed.error.issues.map((issue) => {
-            const where = issue.path.length > 0 ? `${issue.path.join('.')}: ` : '';
-            return `${where}${issue.message}`;
-          }),
-        };
+        return { ok: false, issues: describeIssues(parsed.error) };
       }
       context.db.transaction((tx) => {
         const inner = { ...context, db: tx };

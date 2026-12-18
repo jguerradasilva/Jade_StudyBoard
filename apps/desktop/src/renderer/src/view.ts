@@ -2,7 +2,8 @@
 export type View =
   /** `collectionId`: review that collection only. Without it, everything due today. */
   | { name: 'review'; collectionId?: string }
-  | { name: 'create' }
+  /** `collectionId`: the collection the new cards are for, already chosen. */
+  | { name: 'create'; collectionId?: string }
   | { name: 'drafts' }
   | { name: 'settings' }
   | { name: 'collection'; collectionId: string };

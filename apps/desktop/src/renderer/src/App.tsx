@@ -1,96 +1,27 @@
-import type { WorkspaceCollection, WorkspaceSummary } from '@jade/core';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import type { ApiKeyStatus } from '../../shared/ipc';
 import { call, messageOf } from './api';
 import { ApiKeySetup } from './ApiKeySetup';
+import { CollectionScreen, type UnsavedCollectionEdits } from './CollectionScreen';
 import { CreateScreen } from './CreateScreen';
 import { DraftsScreen, type UnsavedDraftEdit } from './DraftsScreen';
 import { ReviewScreen } from './ReviewScreen';
 import { SettingsScreen } from './SettingsScreen';
 import { Sidebar } from './Sidebar';
 import { useWorkspace } from './useWorkspace';
-import { plural } from './text';
 import type { View } from './view';
 
-interface Screen {
-  title: string;
-  subtitle: string;
-  /** The message of the work area while the screen has nothing to show. Null: it has content. */
-  empty: string | null;
-  /** The title of the detail panel on the right; screens without one use the full width. */
-  detail?: { title: string; empty: string };
-}
-
-function collectionScreen(collection: WorkspaceCollection): Screen {
-  const today = collection.dueCount + collection.newCount;
-  return {
-    title: collection.name,
-    subtitle: `${plural(collection.cardCount, 'card', 'cards')} · ${String(today)} due today`,
-    empty:
-      collection.cardCount === 0
-        ? 'This collection has no cards yet.'
-        : 'The card table is not in this build yet.',
-    detail: {
-      title: 'Generation profile',
-      empty: 'Sent with every draft request for this collection.',
-    },
-  };
-}
-
-function screenOf(view: View, summary: WorkspaceSummary): Screen {
-  switch (view.name) {
-    case 'review':
-      // Drawn by ReviewScreen.
-      return { title: 'Review', subtitle: '', empty: null };
-    case 'create':
-      // Drawn by CreateScreen, which has a layout of its own.
-      return { title: 'Create', subtitle: '', empty: null };
-    case 'drafts':
-      // Drawn by DraftsScreen.
-      return { title: 'Drafts', subtitle: '', empty: null };
-    case 'settings':
-      return {
-        title: 'Settings',
-        subtitle: 'API key, model, sync and export.',
-        empty: null,
-      };
-    case 'collection': {
-      const collection = summary.collections.find((entry) => entry.id === view.collectionId);
-      return collection
-        ? collectionScreen(collection)
-        : { title: 'Collection', subtitle: '', empty: 'This collection does not exist any more.' };
-    }
-  }
-}
-
-function WorkArea({
-  screen,
-  banner,
-  children,
-}: {
-  screen: Screen;
-  banner: ReactNode;
-  children?: ReactNode;
-}) {
+function SettingsArea({ banner, children }: { banner: ReactNode; children: ReactNode }) {
   return (
-    <>
-      <main className="work-area">
-        {banner}
-        <header className="work-header">
-          <h1>{screen.title}</h1>
-          {screen.subtitle && <p className="muted">{screen.subtitle}</p>}
-        </header>
-        {screen.empty !== null && <div className="empty-state">{screen.empty}</div>}
-        {children}
-      </main>
-      {screen.detail && (
-        <aside className="detail-panel" aria-label={screen.detail.title}>
-          <h2>{screen.detail.title}</h2>
-          <p className="muted">{screen.detail.empty}</p>
-        </aside>
-      )}
-    </>
+    <main className="work-area">
+      {banner}
+      <header className="work-header">
+        <h1>Settings</h1>
+        <p className="muted">API key, model, sync and export.</p>
+      </header>
+      {children}
+    </main>
   );
 }
 
@@ -122,6 +53,7 @@ export function App() {
   const apiKey = useApiKeyStatus();
   // Outlives the Drafts screen, which is taken down while another section is on show.
   const unsavedDraftEdit = useRef<UnsavedDraftEdit | null>(null);
+  const unsavedCollectionEdits = useRef<UnsavedCollectionEdits>({ profile: null, card: null });
 
   const problem = error ?? apiKey.error;
   const banner = problem ? (
@@ -168,6 +100,7 @@ export function App() {
       {/* Always mounted, so a capture survives a visit to Settings; hidden when not on show. */}
       <CreateScreen
         active={view.name === 'create'}
+        requestedCollectionId={view.name === 'create' ? (view.collectionId ?? null) : null}
         summary={summary}
         hasKey={keyStatus.hasKey}
         banner={banner}
@@ -211,12 +144,31 @@ export function App() {
           }}
         />
       )}
-      {(view.name === 'settings' || view.name === 'collection') && (
-        <WorkArea screen={screenOf(view, summary)} banner={banner}>
-          {view.name === 'settings' && (
-            <SettingsScreen keyStatus={keyStatus} onKeyChanged={() => void apiKey.refresh()} />
-          )}
-        </WorkArea>
+      {view.name === 'collection' && (
+        <CollectionScreen
+          // A screen of its own for each collection: nothing of one shows in another.
+          key={view.collectionId}
+          collectionId={view.collectionId}
+          banner={banner}
+          unsavedRef={unsavedCollectionEdits}
+          onChanged={() => void refresh()}
+          onReview={() => {
+            setView({ name: 'review', collectionId: view.collectionId });
+          }}
+          onAddCards={() => {
+            setView({ name: 'create', collectionId: view.collectionId });
+          }}
+          onDeleted={() => {
+            void refresh().then(() => {
+              setView({ name: 'review' });
+            });
+          }}
+        />
+      )}
+      {view.name === 'settings' && (
+        <SettingsArea banner={banner}>
+          <SettingsScreen keyStatus={keyStatus} onKeyChanged={() => void apiKey.refresh()} />
+        </SettingsArea>
       )}
     </div>
   );

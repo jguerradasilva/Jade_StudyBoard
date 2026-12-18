@@ -942,6 +942,170 @@ textarea {
   list-style: disc;
 }
 
+/* Collection: the card table with its filters, and the profile or a card on the right. */
+.card-filters {
+  display: flex;
+  gap: 8px;
+  margin: 16px 0 12px;
+}
+
+.card-filters input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.card-filters select {
+  flex: 0 1 180px;
+  width: auto;
+  min-width: 120px;
+}
+
+.card-table .source-column {
+  max-width: 220px;
+  font-size: 13px;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.empty-state .button {
+  margin-top: 12px;
+}
+
+.menu-anchor {
+  position: relative;
+}
+
+.menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  min-width: 180px;
+  padding: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+  box-shadow: 0 6px 20px color-mix(in srgb, var(--text) 12%, transparent);
+}
+
+.menu button {
+  padding: 8px 10px;
+  text-align: left;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+}
+
+.menu button:hover {
+  background: var(--background);
+}
+
+.panel-form {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.section-heading {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.section-heading .text-link {
+  align-self: center;
+}
+
+.text-link:disabled {
+  color: var(--muted);
+  text-decoration: none;
+  cursor: default;
+}
+
+.reference-question {
+  display: flex;
+  gap: 4px;
+  align-items: flex-start;
+}
+
+.segmented {
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+.segmented legend {
+  padding: 0;
+  margin-bottom: 8px;
+}
+
+.segments {
+  display: flex;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+}
+
+.segment {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.segment + .segment {
+  border-left: 1px solid var(--border);
+}
+
+.segment input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.segment span {
+  display: block;
+  padding: 7px 6px;
+  font-size: 13px;
+  text-align: center;
+}
+
+.segment input:checked + span {
+  font-weight: 600;
+  color: var(--selected-text);
+  background: var(--selected);
+}
+
+.segment input:focus-visible + span {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+.source-fields {
+  gap: 8px;
+}
+
+.form-actions.spread {
+  align-items: center;
+  justify-content: space-between;
+}
+
+.form-actions .form-actions {
+  margin-top: 0;
+}
+
 /* Review: one card in the centre. */
 .review-column {
   display: flex;

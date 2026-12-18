@@ -11,15 +11,24 @@ import {
   confirmDomainConsent,
   createDraftTriage,
   createReviewSession,
+  deleteCard,
+  deleteCollection,
   createCollection,
   DEFAULT_CARDS_PER_IMPORT,
   deleteCapture,
   describeRobots,
+  DIFFICULTIES,
   domainOf,
   DRAFT_DECISIONS,
+  editCard,
+  editGenerationProfile,
   endOfLocalDay,
+  EXPLANATION_LENGTHS,
+  FSRS_STATES,
   getCapture,
+  getCard,
   getCollection,
+  getCollectionCards,
   getSetting,
   getWorkspaceSummary,
   isChrome,
@@ -31,14 +40,17 @@ import {
   MAX_DRAFT_SCREENSHOTS,
   needsDomainConsent,
   parseApiKey,
+  QUESTION_LENGTHS,
   RATINGS,
   RecordNotFoundError,
+  renameCollection,
   saveCapture,
   selectCaptureParts,
   setSetting,
   validateApiKey,
   type CaptureExtras,
   type ClaudeApi,
+  type Collection,
   type DbContext,
   type RandomSource,
   type ReviewSession,
@@ -58,7 +70,7 @@ import {
   type IpcOutput,
   type IpcResult,
 } from '../shared/ipc';
-import type { CaptureOutcome } from '../shared/capture';
+import type { CaptureOutcome, CollectionDetails } from '../shared/capture';
 import type { DraftsState } from '../shared/drafts';
 import type { CaptureFiles } from './capture/files';
 import type { CaptureBrowser, PageCapture, StoredImage } from './capture/service';
@@ -138,6 +150,42 @@ function outcomeOf(pending: PendingCapture): CaptureOutcome {
 }
 
 const noInput = z.null();
+
+/**
+ * What an editor sends for a card. The rules of a card are core's and come back as issues in
+ * words; this only bounds the sizes of what crosses the bridge.
+ */
+const cardInput = z.strictObject({
+  question: z.string().max(LIMITS.maxQuestionLength * 2),
+  options: z
+    .array(
+      z.strictObject({
+        id: z.string().max(8),
+        text: z.string().max(LIMITS.maxOptionLength * 2),
+      }),
+    )
+    .max(LIMITS.maxOptions * 2),
+  correctOptionIds: z.array(z.string().max(8)).max(LIMITS.maxOptions * 2),
+  explanation: z.string().max(LIMITS.maxExplanationLength * 2),
+  source: z.strictObject({
+    section: z.string().max(LIMITS.maxSectionLength * 2),
+    excerpt: z.string().max(LIMITS.maxExcerptLength * 2),
+  }),
+  tags: z.array(z.string().max(LIMITS.maxTagLength * 2)).max(LIMITS.maxTags * 2),
+});
+
+/** A generation profile from the editor. Bounds only: core checks the rules. */
+const profileInput = z.strictObject({
+  styleInstructions: z.string().max(LIMITS.maxStyleInstructionsLength * 2),
+  referenceQuestions: z
+    .array(z.string().max(LIMITS.maxReferenceQuestionLength * 2))
+    .max(LIMITS.maxReferenceQuestions * 2),
+  questionLanguage: z.string().max(40),
+  questionLength: z.enum(QUESTION_LENGTHS),
+  difficulty: z.enum(DIFFICULTIES),
+  explanationLength: z.enum(EXPLANATION_LENGTHS),
+  defaultOptionsPerCard: z.number().int().min(0).max(100),
+});
 
 /** Local to this device: not part of the sync file. */
 const KEY_SETUP_POSTPONED = 'desktop.apiKeySetupPostponed';
@@ -240,7 +288,7 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
       run: ({ id }) => {
         const collection = getCollection(context, id);
         if (!collection) throw new RecordNotFoundError('collections', id);
-        return { id: collection.id, name: collection.name, profile: collection.generationProfile };
+        return detailsOf(collection);
       },
     },
     'apiKey:status': {
@@ -547,28 +595,10 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
       },
     },
     'drafts:edit': {
-      // The rules of a card are core's and are reported as issues; this only bounds the sizes.
       input: z.strictObject({
         captureId,
         draftId: z.string().max(MAX_ID_LENGTH),
-        card: z.strictObject({
-          question: z.string().max(LIMITS.maxQuestionLength * 2),
-          options: z
-            .array(
-              z.strictObject({
-                id: z.string().max(8),
-                text: z.string().max(LIMITS.maxOptionLength * 2),
-              }),
-            )
-            .max(LIMITS.maxOptions * 2),
-          correctOptionIds: z.array(z.string().max(8)).max(LIMITS.maxOptions * 2),
-          explanation: z.string().max(LIMITS.maxExplanationLength * 2),
-          source: z.strictObject({
-            section: z.string().max(LIMITS.maxSectionLength * 2),
-            excerpt: z.string().max(LIMITS.maxExcerptLength * 2),
-          }),
-          tags: z.array(z.string().max(LIMITS.maxTagLength * 2)).max(LIMITS.maxTags * 2),
-        }),
+        card: cardInput,
       }),
       run: (input) => {
         const triage = createDraftTriage({ context, captureId: input.captureId });
@@ -640,6 +670,83 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
         };
       },
     },
+    'collections:rename': {
+      input: z.strictObject({
+        id: z.string().max(MAX_ID_LENGTH),
+        name: z.string().max(LIMITS.maxCollectionNameLength * 4),
+      }),
+      run: ({ id, name }) => detailsOf(renameCollection(context, id, name)),
+    },
+    'collections:delete': {
+      input: z.strictObject({ id: z.string().max(MAX_ID_LENGTH) }),
+      run: async ({ id }) => {
+        deleteCollection(context, id);
+        review = null;
+        // Drafts that were waiting to become cards of this collection have nowhere to go.
+        for (const capture of listCapturesWithDrafts(context)) {
+          if (capture.collectionId !== id) continue;
+          deleteCapture(context, capture.id);
+          await removeFiles(capture.id);
+        }
+        return null;
+      },
+    },
+    'collections:updateProfile': {
+      input: z.strictObject({ id: z.string().max(MAX_ID_LENGTH), profile: profileInput }),
+      run: ({ id, profile }) => {
+        const result = editGenerationProfile(context, id, profile);
+        return result.ok ? { ok: true, collection: detailsOf(result.collection) } : result;
+      },
+    },
+    'cards:list': {
+      input: z.strictObject({
+        collectionId: z.string().max(MAX_ID_LENGTH),
+        query: z.string().max(200),
+        state: z.enum(FSRS_STATES).nullable(),
+        sourceKey: z.string().max(LIMITS.maxUrlLength).nullable(),
+      }),
+      run: ({ collectionId, query, state, sourceKey }) => {
+        const view = getCollectionCards(context, {
+          collectionId,
+          dayEnd: endOfLocalDay(context.clock.now()),
+          filter: { query, state, sourceKey },
+        });
+        if (!view) throw new RecordNotFoundError('collections', collectionId);
+        return view;
+      },
+    },
+    'cards:update': {
+      input: z.strictObject({ cardId: z.string().max(MAX_ID_LENGTH), content: cardInput }),
+      run: ({ cardId, content }) => {
+        const stored = getCard(context, cardId);
+        if (!stored) throw new RecordNotFoundError('cards', cardId);
+        // Where the card came from is a fact of the capture: an edit cannot move it.
+        const result = editCard(context, cardId, {
+          ...content,
+          source: { ...content.source, url: stored.source.url },
+        });
+        // A review that had this card on show would go on with the old text.
+        if (result.ok) review = null;
+        return result;
+      },
+    },
+    'cards:delete': {
+      input: z.strictObject({ cardId: z.string().max(MAX_ID_LENGTH) }),
+      run: ({ cardId }) => {
+        deleteCard(context, cardId);
+        review = null;
+        return null;
+      },
+    },
+    'cards:openSource': {
+      input: z.strictObject({ cardId: z.string().max(MAX_ID_LENGTH) }),
+      run: async ({ cardId }) => {
+        const url = getCard(context, cardId)?.source.url ?? null;
+        if (url === null || !isWebUrl(url)) return { opened: false };
+        await openExternal(url);
+        return { opened: true };
+      },
+    },
     'review:start': {
       input: z.strictObject({ collectionId: z.string().max(MAX_ID_LENGTH).nullable() }),
       run: ({ collectionId }) => startReview(collectionId).getState(),
@@ -680,6 +787,10 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
       },
     },
   };
+}
+
+function detailsOf(collection: Collection): CollectionDetails {
+  return { id: collection.id, name: collection.name, profile: collection.generationProfile };
 }
 
 /** The first problem of a value that broke a rule of core, as a sentence. */
