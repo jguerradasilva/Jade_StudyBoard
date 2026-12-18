@@ -1,0 +1,26 @@
+{
+  "name": "jade-spike-capture-and-draft",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Throwaway spike: capture a page in Electron and draft multiple-choice cards. Not product code.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "main": "src/capture/main.mjs",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "capture": "electron .",
+    "selftest": "electron . --selftest",
+    "score": "node src/score/coverage.mjs",
+    "draft": "node src/draft/draft.mjs",
+    "test": "node --test \"src/**/*.test.mjs\""
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.22.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "electron": "45.8.2"
+  }
+}
