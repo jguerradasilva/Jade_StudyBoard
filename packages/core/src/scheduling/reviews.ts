@@ -1,9 +1,10 @@
 import { and, asc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
+import { z } from 'zod';
 
 import { nowText, type DbContext } from '../db/database';
 import { RecordNotFoundError } from '../db/errors';
 import { appendReviewLog, listReviewLogs } from '../db/repositories/review-logs';
-import { getSetting, setSetting } from '../db/repositories/settings';
+import { getSetting, setSetting, storeDefaultSetting } from '../db/repositories/settings';
 import { cardState, cards, collections, reviewLogs } from '../db/schema';
 import type { Rating, ReviewLog } from '../schema/review';
 import {
@@ -28,7 +29,12 @@ import {
 export function loadSchedulingParams(context: DbContext): SchedulingParams {
   const stored = getSetting(context, SCHEDULING_PARAMS_KEY, schedulingParamsSchema);
   if (stored) return stored;
-  setSetting(context, SCHEDULING_PARAMS_KEY, DEFAULT_SCHEDULING_PARAMS);
+  // A stored value that no longer validates is replaced; a missing one is filled in.
+  if (getSetting(context, SCHEDULING_PARAMS_KEY, z.unknown()) === null) {
+    storeDefaultSetting(context, SCHEDULING_PARAMS_KEY, DEFAULT_SCHEDULING_PARAMS);
+  } else {
+    setSetting(context, SCHEDULING_PARAMS_KEY, DEFAULT_SCHEDULING_PARAMS);
+  }
   return DEFAULT_SCHEDULING_PARAMS;
 }
 

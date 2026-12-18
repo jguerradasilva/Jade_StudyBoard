@@ -30,6 +30,14 @@ export function normalizeForSearch(text: string): string {
     .trim();
 }
 
+/**
+ * For telling two options apart. Symbols are kept, because "C++" and "C#", or "-1" and "1", are
+ * different answers; case, spacing and a final full stop are not a difference.
+ */
+function normalizeForComparison(text: string): string {
+  return text.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim().replace(/\.$/, '');
+}
+
 // "option B", "answer (c)", "alternativa D", "letra A", "choice 2"
 const LABELLED =
   /\b(?:options?|answers?|choices?|alternatives?|alternativas?|op[cç][aã]o|op[cç][oõ]es|letras?|letters?)\s+(\(?[a-e1-5]\)?)(?![\p{L}\p{N}])/giu;
@@ -93,7 +101,7 @@ export function checkDraftCard(
       `expected exactly one correct option, got ${String(card.correctOptionIds.length)}`,
     );
   }
-  const texts = card.options.map((option) => normalizeForSearch(option.text));
+  const texts = card.options.map((option) => normalizeForComparison(option.text));
   if (new Set(texts).size !== texts.length) reasons.push('two options have the same text');
   if (card.options.some((option) => ALL_OR_NONE.test(option.text))) {
     reasons.push('an option is "all of the above" or "none of the above"');

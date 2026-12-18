@@ -28,8 +28,8 @@ export function createTestClock(start = '2026-12-18T10:00:00.000Z'): TestClock {
 }
 
 /** Not random at all: a counter, so ids differ and tests are repeatable. */
-export function createTestRandom(): RandomSource {
-  let counter = 0;
+export function createTestRandom(start = 0): RandomSource {
+  let counter = start;
   return {
     bytes(length) {
       counter += 1;
@@ -44,12 +44,17 @@ export function createTestRandom(): RandomSource {
   };
 }
 
-export function createTestDatabase() {
+/**
+ * `randomStart` gives each of several databases in one test its own id sequence, as two real
+ * devices have.
+ */
+export function createTestDatabase(options: { randomStart?: number } = {}) {
   const sqlite = new Database(':memory:');
   const db = drizzle(sqlite, { schema });
   configureConnection(db);
   const clock = createTestClock();
-  const context: DbContext = { db, clock, ids: createIdFactory(clock, createTestRandom()) };
+  const random = createTestRandom(options.randomStart);
+  const context: DbContext = { db, clock, ids: createIdFactory(clock, random) };
   migrate(db, clock);
   return { context, clock, sqlite };
 }

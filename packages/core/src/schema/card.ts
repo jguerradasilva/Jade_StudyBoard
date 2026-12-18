@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { LIMITS, nonBlankString, timestampSchema } from './common';
-import { cardIdSchema, collectionIdSchema } from './ids';
+import { cardIdSchema, collectionIdSchema, sourceIdSchema } from './ids';
 
 export const optionSchema = z.object({
   /** Stable within the card ("a", "b"…). The file order is the canonical order (the review shuffles). */
@@ -122,9 +122,26 @@ export const exportCardSchema = z
   })
   .superRefine(checkAnswerKey);
 
+/**
+ * A card inside the sync file: the stored card, deleted or not, with the id of the `sources`
+ * record it was drafted from (ADR 003).
+ */
+export const syncCardSchema = z
+  .object({
+    ...identityShape,
+    ...contentShape,
+    source: sourceSchema,
+    tags: tagsSchema,
+    sourceId: sourceIdSchema.nullable(),
+    ...timestampsShape,
+    deletedAt: timestampSchema.nullable(),
+  })
+  .superRefine(checkAnswerKey);
+
 export type Option = z.infer<typeof optionSchema>;
 export type Source = z.infer<typeof sourceSchema>;
 export type CardContent = z.infer<typeof cardContentSchema>;
 export type DraftCard = z.infer<typeof draftCardSchema>;
 export type Card = z.infer<typeof cardSchema>;
 export type ExportCard = z.infer<typeof exportCardSchema>;
+export type SyncCard = z.infer<typeof syncCardSchema>;

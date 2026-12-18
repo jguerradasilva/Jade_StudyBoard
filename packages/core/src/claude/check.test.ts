@@ -144,6 +144,16 @@ describe('checkDraftCard', () => {
     });
   });
 
+  it('tells options apart by their symbols', () => {
+    const options = [
+      { id: 'a', text: 'C++' },
+      { id: 'b', text: 'C#' },
+      { id: 'c', text: '-1' },
+      { id: 'd', text: '1' },
+    ];
+    expect(check(rawCard({ options }))).toMatchObject({ ok: true });
+  });
+
   it('rejects "all of the above" and references to an option by letter', () => {
     const options = [
       { id: 'a', text: 'Five minutes' },
