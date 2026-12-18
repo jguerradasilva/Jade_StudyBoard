@@ -7,7 +7,7 @@ import { addMissingReviewLogs, listReviewLogs } from '../db/repositories/review-
 import { getSetting } from '../db/repositories/settings';
 import type { CardContent } from '../schema/card';
 import { createTestDatabase } from '../testing/db';
-import { makeCard, ulid } from '../testing/fixtures';
+import { makeCard, makeReviewLog, ulid } from '../testing/fixtures';
 import { endOfLocalDay } from './day';
 import { DEFAULT_SCHEDULING_PARAMS, SCHEDULING_PARAMS_KEY, schedulingParamsSchema } from './params';
 import {
@@ -121,6 +121,27 @@ describe('rateCard', () => {
       expect(schedule).toEqual(scheduler.replay(listReviewLogs(context, card.id)));
     }
     expect(getCardSchedule(context, card.id)).toMatchObject({ reps: 7, lapses: 1 });
+  });
+
+  it('does what the preview showed when an earlier log is ahead of the clock', () => {
+    const { context, clock, card } = setup();
+    // A review synced from a device whose clock is one day ahead.
+    addMissingReviewLogs(context, [
+      {
+        ...makeReviewLog(50, 1),
+        cardId: card.id,
+        rating: 'Good',
+        reviewedAt: '2026-12-19T10:00:00.000Z',
+      },
+    ]);
+    rebuildCardStates(context);
+    clock.advance(MINUTE);
+
+    const previews = previewRatings(context, card.id);
+    const { log, schedule } = rateCard(context, { cardId: card.id, rating: 'Easy', deviceId });
+    expect(log.reviewedAt).toBe('2026-12-19T10:00:00.001Z');
+    expect(listReviewLogs(context, card.id).at(-1)).toEqual(log);
+    expect(schedule).toMatchObject({ due: previews[3]?.due, state: previews[3]?.state, reps: 2 });
   });
 
   it('refuses a card that is deleted or unknown, and adds no log', () => {
