@@ -115,13 +115,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "elapsed_days": {
-          "name": "elapsed_days",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
         "scheduled_days": {
           "name": "scheduled_days",
           "type": "integer",
@@ -129,8 +122,8 @@
           "notNull": true,
           "autoincrement": false
         },
-        "learning_steps": {
-          "name": "learning_steps",
+        "learning_step": {
+          "name": "learning_step",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
