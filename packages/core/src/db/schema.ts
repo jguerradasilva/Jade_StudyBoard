@@ -13,6 +13,7 @@
  */
 import { index, integer, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
+import type { CapturedPage } from '../capture/capture';
 import type { DraftCard, Option } from '../schema/card';
 import type { GenerationProfile } from '../schema/profile';
 import type { Rating } from '../schema/review';
@@ -137,8 +138,8 @@ export const captures = sqliteTable('captures', {
   kind: text('kind').$type<'page' | 'paste' | 'share'>().notNull(),
   url: text('url'),
   title: text('title').notNull(),
-  /** The captured content. Its shape is defined with the capture script. */
-  payload: text('payload', { mode: 'json' }).$type<unknown>().notNull(),
+  /** The captured content. Validate it with `capturedPageSchema` when reading. */
+  payload: text('payload', { mode: 'json' }).$type<CapturedPage>().notNull(),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });

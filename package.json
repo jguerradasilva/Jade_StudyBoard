@@ -14,6 +14,7 @@
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "test": "pnpm -r --if-present run test && node --test \"scripts/**/*.test.mjs\"",
+    "test:browser": "pnpm -r --if-present run test:browser",
     "check:licenses": "node scripts/check-licenses.mjs"
   },
   "devDependencies": {
