@@ -200,6 +200,35 @@ Not verified: Windows and macOS, a packaged app, and hot reload in development.
   or removing options, and editing tags. The card editor of the collection screen (F16) is the
   place for the last two.
 
+### Review screen (F13, F14, F15, F28)
+
+- The review session is core's view model (ADR 002) and lives in the main process, one at a
+  time: `review:start` makes it for one collection or for everything due today, and
+  `review:answer`, `review:reveal` and `review:rate` act on the card it has on show. Each call
+  returns the state the screen draws. Before an answer that state has the question and the
+  shuffled options and nothing else: which option is right, the explanation and the source
+  cross the bridge only in the state that follows an answer.
+- **Showing the answer without a choice** (Space, F28) is a new action of the view model,
+  `reveal`: the correct option is marked, nothing is marked wrong, and the card can be rated.
+- **Device id.** Every review log carries the id of the device (ADR 003). On the desktop it is
+  made on the first start and kept in `<userData>/device.json`, outside the database, so a
+  database that is copied or restored on another machine does not bring the identity along. A
+  file that does not hold a device id is replaced by a new one.
+- **Source link.** `review:openSource` takes no address. The main process opens, in the system
+  browser, the stored address of the card on show, only once its answer is on show and only if
+  it is an `http` or `https` address. The interface cannot name a page to open.
+- The screen lets the user choose what to review, everything or one collection, with the
+  number of cards of the day next to each name (F15). The prototype's "about N min left" is
+  left out: there is no measured time per card to base it on.
+- Keyboard: 1–9 answer with the option in that position, Space shows the answer, then 1–4 rate.
+  The option buttons are not `disabled` after an answer (they are `aria-disabled`): a button
+  that is disabled while it has the focus stops key events, and the next keys are the ratings.
+- A screen with single-key shortcuts (Review, Drafts) moves the focus to its main area when it
+  appears. After a click in the sidebar the focus would otherwise stay on that button, where
+  Space presses the button again.
+- An edit typed in the Drafts editor and not stored yet is held by the app shell, so it is
+  still in the editor after a visit to another section. It is not kept across a restart.
+
 ### Tests
 
 - The rules that can be stated without Electron (`security.ts`, `ipc.ts`, `database.ts`) are unit
@@ -224,6 +253,10 @@ Not verified: Windows and macOS, a packaged app, and hot reload in development.
   and one that is stored, one save that turns the ticked drafts into cards, drafting again from
   the same capture (the second request carries the same text and images and the adjustment),
   drafts still there after a restart, and discarding, which removes the capture files.
+- The Review screen is tested the same way, on cards saved from drafts: an answer by number
+  key marked in words and classes, the explanation and source, the four ratings with their
+  intervals, Space, a card rated "Again" staying in the day's queue, one collection alone, the
+  schedule and the device id still there after a restart.
 - A click in these tests is instantaneous, which hides what a page does between the button going
   down and coming up. Where that matters (the "Go" button takes the focus from the address
   field) the test holds the button for a moment, as a person does.

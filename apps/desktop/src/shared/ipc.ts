@@ -1,7 +1,13 @@
 // The contract between the renderer and the main process. The renderer can make exactly these
 // calls and nothing else: it has no access to the database, to the file system, to the API key or
 // to the Claude API. Each call is checked again in the main process (see src/main/ipc.ts).
-import type { CaptureSummary, ClaudeErrorKind, WorkspaceSummary } from '@jade/core';
+import type {
+  CaptureSummary,
+  ClaudeErrorKind,
+  Rating,
+  ReviewState,
+  WorkspaceSummary,
+} from '@jade/core';
 
 import type {
   CaptureBrowserState,
@@ -122,6 +128,22 @@ export interface IpcContract {
     input: { captureId: string; adjustment: string };
     output: RegenerateResult;
   };
+  /**
+   * Starts a review of the cards due today, in one collection or (null) in all of them, and
+   * gives the first card. The session lives in the main process; a new start replaces it.
+   */
+  'review:start': { input: { collectionId: string | null }; output: ReviewState };
+  /** Answers the card on show (F13). The state then carries the marks and the explanation. */
+  'review:answer': { input: { optionId: string }; output: ReviewState };
+  /** Shows the answer without a choice (F28). */
+  'review:reveal': { input: null; output: ReviewState };
+  /** Rates the card on show (F14) and gives the next one. */
+  'review:rate': { input: { rating: Rating }; output: ReviewState };
+  /**
+   * Opens the page the card on show came from in the system browser, once it was answered. The
+   * address is the stored one: the interface cannot name another.
+   */
+  'review:openSource': { input: null; output: { opened: boolean } };
 }
 
 export type IpcChannel = keyof IpcContract;
@@ -159,6 +181,11 @@ const CHANNELS: Record<IpcChannel, true> = {
   'drafts:save': true,
   'drafts:discardAll': true,
   'drafts:regenerate': true,
+  'review:start': true,
+  'review:answer': true,
+  'review:reveal': true,
+  'review:rate': true,
+  'review:openSource': true,
 };
 
 export const IPC_CHANNELS = Object.keys(CHANNELS) as IpcChannel[];

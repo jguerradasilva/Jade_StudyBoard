@@ -1,11 +1,12 @@
 import type { WorkspaceCollection, WorkspaceSummary } from '@jade/core';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import type { ApiKeyStatus } from '../../shared/ipc';
 import { call, messageOf } from './api';
 import { ApiKeySetup } from './ApiKeySetup';
 import { CreateScreen } from './CreateScreen';
-import { DraftsScreen } from './DraftsScreen';
+import { DraftsScreen, type UnsavedDraftEdit } from './DraftsScreen';
+import { ReviewScreen } from './ReviewScreen';
 import { SettingsScreen } from './SettingsScreen';
 import { Sidebar } from './Sidebar';
 import { useWorkspace } from './useWorkspace';
@@ -40,14 +41,8 @@ function collectionScreen(collection: WorkspaceCollection): Screen {
 function screenOf(view: View, summary: WorkspaceSummary): Screen {
   switch (view.name) {
     case 'review':
-      return {
-        title: 'Review',
-        subtitle: `${plural(summary.reviewCount, 'card', 'cards')} today`,
-        empty:
-          summary.reviewCount === 0
-            ? 'Nothing to review today.'
-            : 'The review screen is not in this build yet.',
-      };
+      // Drawn by ReviewScreen.
+      return { title: 'Review', subtitle: '', empty: null };
     case 'create':
       // Drawn by CreateScreen, which has a layout of its own.
       return { title: 'Create', subtitle: '', empty: null };
@@ -125,6 +120,8 @@ export function App() {
   const [setupClosed, setSetupClosed] = useState(false);
   const { summary, error, refresh } = useWorkspace();
   const apiKey = useApiKeyStatus();
+  // Outlives the Drafts screen, which is taken down while another section is on show.
+  const unsavedDraftEdit = useRef<UnsavedDraftEdit | null>(null);
 
   const problem = error ?? apiKey.error;
   const banner = problem ? (
@@ -186,9 +183,24 @@ export function App() {
           setView({ name: 'collection', collectionId });
         }}
       />
+      {view.name === 'review' && (
+        <ReviewScreen
+          summary={summary}
+          banner={banner}
+          collectionId={view.collectionId ?? null}
+          onScopeChange={(collectionId) => {
+            setView(collectionId === null ? { name: 'review' } : { name: 'review', collectionId });
+          }}
+          onChanged={() => void refresh()}
+          onOpenCreate={() => {
+            setView({ name: 'create' });
+          }}
+        />
+      )}
       {view.name === 'drafts' && (
         <DraftsScreen
           summary={summary}
+          unsavedEditRef={unsavedDraftEdit}
           banner={banner}
           onChanged={() => void refresh()}
           onOpenCollection={(collectionId) => {
@@ -199,7 +211,7 @@ export function App() {
           }}
         />
       )}
-      {view.name !== 'create' && view.name !== 'drafts' && (
+      {(view.name === 'settings' || view.name === 'collection') && (
         <WorkArea screen={screenOf(view, summary)} banner={banner}>
           {view.name === 'settings' && (
             <SettingsScreen keyStatus={keyStatus} onKeyChanged={() => void apiKey.refresh()} />

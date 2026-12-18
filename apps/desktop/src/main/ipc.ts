@@ -10,6 +10,7 @@ import {
   checkRobots,
   confirmDomainConsent,
   createDraftTriage,
+  createReviewSession,
   createCollection,
   DEFAULT_CARDS_PER_IMPORT,
   deleteCapture,
@@ -30,6 +31,7 @@ import {
   MAX_DRAFT_SCREENSHOTS,
   needsDomainConsent,
   parseApiKey,
+  RATINGS,
   RecordNotFoundError,
   saveCapture,
   selectCaptureParts,
@@ -38,6 +40,8 @@ import {
   type CaptureExtras,
   type ClaudeApi,
   type DbContext,
+  type RandomSource,
+  type ReviewSession,
   type RobotsInfo,
 } from '@jade/core';
 import { z } from 'zod';
@@ -58,7 +62,7 @@ import type { CaptureOutcome } from '../shared/capture';
 import type { DraftsState } from '../shared/drafts';
 import type { CaptureFiles } from './capture/files';
 import type { CaptureBrowser, PageCapture, StoredImage } from './capture/service';
-import { toWebUrl } from './capture/web-url';
+import { isWebUrl, toWebUrl } from './capture/web-url';
 import { createDrafter } from './drafting';
 import type { KeyVault } from './key-vault';
 
@@ -84,6 +88,10 @@ export interface IpcServices {
   thumbnailOf: (image: StoredImage) => string | null;
   /** For a failure that does not stop the call. The details stay in the main process. */
   reportError: (what: string, error: unknown) => void;
+  /** The id of this device, recorded on every review (ADR 003). */
+  deviceId: string;
+  /** Where the shuffle of a card's options gets its randomness. */
+  random: RandomSource;
 }
 
 /** A capture waiting in the main process for the user to keep or drop it. */
@@ -153,12 +161,27 @@ const coordinate = z.number().min(-MAX_COORDINATE).max(MAX_COORDINATE);
 
 export function createIpcHandlers(services: IpcServices): IpcHandlers {
   const { context, appInfo, keyVault, createClaudeApi, openExternal, captureBrowser } = services;
-  const { captureFiles, thumbnailOf, reportError } = services;
+  const { captureFiles, thumbnailOf, reportError, deviceId, random } = services;
 
   // The last capture, with its image bytes, until the user keeps or discards it. One at a time:
   // a new capture replaces the one before.
   let pending: PendingCapture | null = null;
   const drafter = createDrafter({ context, keyVault, createClaudeApi });
+
+  // One review at a time. The session holds the card on show and the order of its options; the
+  // interface gets the answer and the explanation only in the state that follows an answer.
+  let review: ReviewSession | null = null;
+  const startReview = (collectionId: string | null): ReviewSession => {
+    review = createReviewSession({
+      context,
+      random,
+      deviceId,
+      ...(collectionId === null ? {} : { collectionId }),
+      dayEnd: () => endOfLocalDay(context.clock.now()),
+    });
+    return review;
+  };
+  const reviewNow = (): ReviewSession => review ?? startReview(null);
 
   /** The drafts of a capture as the Drafts screen shows them. */
   const draftsOf = (captureId: string): DraftsState => {
@@ -615,6 +638,45 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
           rejectedCount: run.result.rejected.length,
           fallbackUsed: run.result.fallbackUsed,
         };
+      },
+    },
+    'review:start': {
+      input: z.strictObject({ collectionId: z.string().max(MAX_ID_LENGTH).nullable() }),
+      run: ({ collectionId }) => startReview(collectionId).getState(),
+    },
+    'review:answer': {
+      input: z.strictObject({ optionId: z.string().max(8) }),
+      run: ({ optionId }) => {
+        const session = reviewNow();
+        session.selectOption(optionId);
+        return session.getState();
+      },
+    },
+    'review:reveal': {
+      input: noInput,
+      run: () => {
+        const session = reviewNow();
+        session.reveal();
+        return session.getState();
+      },
+    },
+    'review:rate': {
+      input: z.strictObject({ rating: z.enum(RATINGS) }),
+      run: ({ rating }) => {
+        const session = reviewNow();
+        session.rate(rating);
+        return session.getState();
+      },
+    },
+    'review:openSource': {
+      input: noInput,
+      run: async () => {
+        // Only the stored address of the card on show, and only once its answer is on show.
+        const state = review?.getState();
+        const url = state?.phase === 'answered' ? (state.source?.url ?? null) : null;
+        if (url === null || !isWebUrl(url)) return { opened: false };
+        await openExternal(url);
+        return { opened: true };
       },
     },
   };

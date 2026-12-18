@@ -8,7 +8,8 @@ import type { IpcMainInvokeEvent, Session } from 'electron';
 import { createCaptureBrowser, guardCaptureContents, isCaptureContents } from './capture/browser';
 import { createCaptureFiles } from './capture/files';
 import { thumbnailOf } from './capture/thumbnail';
-import { openDatabase, systemClock, type OpenDatabase } from './database';
+import { openDatabase, systemClock, systemRandom, type OpenDatabase } from './database';
+import { readOrCreateDeviceId } from './device';
 import { systemKeyCipher } from './electron-cipher';
 import { createIpcDispatcher, createIpcHandlers, registerIpc } from './ipc';
 import { createKeyVault } from './key-vault';
@@ -165,8 +166,14 @@ function start(): void {
 
   serveRenderer();
   lockDownAppSession();
+  const { context } = database;
   const handlers = createIpcHandlers({
-    context: database.context,
+    context,
+    // In a file of its own, outside the database: a copied database is not a copied identity.
+    deviceId: readOrCreateDeviceId(join(app.getPath('userData'), 'device.json'), () =>
+      context.ids.next('device'),
+    ),
+    random: systemRandom,
     appInfo: { name: app.getName(), version: app.getVersion(), platform: process.platform },
     // Encrypted by the system keychain, in a file of its own: not in the database, so it can
     // never end up in an export or in the sync file.

@@ -199,6 +199,26 @@ describe('review session', () => {
     ]);
   });
 
+  it('shows the answer without a choice: only the correct option is marked, then it can be rated', () => {
+    const { session, context, cards } = reviewSetup(['What is cached first?']);
+    const before = shown(session.getState());
+    session.reveal();
+    const state = session.getState();
+    expect(state).toMatchObject({ phase: 'answered', selectedOptionId: null, wasCorrect: null });
+    expect(shown(state)).toEqual(before);
+    expect(state.card?.options.filter((option) => option.mark !== 'none')).toEqual([
+      { id: 'a', text: 'Tools', mark: 'correct' },
+    ]);
+    expect(state.explanation).toContain('Tools are rendered first');
+    expect(state.ratings).toHaveLength(4);
+    // A second request, or a choice after the answer is on show, changes nothing.
+    session.reveal();
+    session.selectOption('c');
+    expect(session.getState()).toEqual(state);
+    session.rate('Again');
+    expect(listReviewLogs(context, cards[0]?.id ?? '')).toHaveLength(1);
+  });
+
   it('ignores a second answer, an unknown option and a rating before the answer', () => {
     const { session, context, cards, phases } = reviewSetup(['What is cached first?']);
     session.rate('Good');

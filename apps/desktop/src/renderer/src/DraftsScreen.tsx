@@ -11,10 +11,12 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type RefObject,
 } from 'react';
 
 import type { DraftsState } from '../../shared/drafts';
 import { call, messageOf } from './api';
+import { focusOnMount } from './focus';
 import { WarningIcon } from './icons';
 import { plural } from './text';
 
@@ -25,6 +27,17 @@ interface DraftsScreenProps {
   onChanged: () => void;
   onOpenCollection: (collectionId: string) => void;
   onOpenCreate: () => void;
+  /**
+   * An edit that was typed and not stored yet. It is held by the app, not by this screen, so a
+   * visit to another section does not lose it.
+   */
+  unsavedEditRef: RefObject<UnsavedDraftEdit | null>;
+}
+
+export interface UnsavedDraftEdit {
+  captureId: string;
+  draftId: string;
+  card: DraftCard;
 }
 
 type Draft = DraftsState['drafts'][number];
@@ -356,6 +369,7 @@ export function DraftsScreen({
   onChanged,
   onOpenCollection,
   onOpenCreate,
+  unsavedEditRef,
 }: DraftsScreenProps) {
   const [captures, setCaptures] = useState<CaptureSummary[] | null>(null);
   const [state, setState] = useState<DraftsState | null>(null);
@@ -374,14 +388,18 @@ export function DraftsScreen({
   const adjustmentId = useId();
 
   /** Shows the drafts of a capture, with `draftId` (or the first one) in the editor. */
-  const show = useCallback((next: DraftsState, draftId: string | null) => {
-    const draft = next.drafts.find((entry) => entry.id === draftId) ?? next.drafts[0] ?? null;
-    setState(next);
-    setSelectedId(draft?.id ?? null);
-    setForm(draft?.card ?? null);
-    setDirty(false);
-    setIssues([]);
-  }, []);
+  const show = useCallback(
+    (next: DraftsState, draftId: string | null) => {
+      const draft = next.drafts.find((entry) => entry.id === draftId) ?? next.drafts[0] ?? null;
+      unsavedEditRef.current = null;
+      setState(next);
+      setSelectedId(draft?.id ?? null);
+      setForm(draft?.card ?? null);
+      setDirty(false);
+      setIssues([]);
+    },
+    [unsavedEditRef],
+  );
 
   /** Reads the captures that have drafts and opens `captureId`, or the newest one. */
   const load = useCallback(
@@ -389,20 +407,36 @@ export function DraftsScreen({
       try {
         const list = await call('drafts:list', null);
         setCaptures(list);
-        const capture = list.find((entry) => entry.id === captureId) ?? list[0];
+        const unsaved = unsavedEditRef.current;
+        const wanted = captureId ?? unsaved?.captureId;
+        const capture = list.find((entry) => entry.id === wanted) ?? list[0];
         if (!capture) {
+          unsavedEditRef.current = null;
           setState(null);
           setSelectedId(null);
           setForm(null);
           setDirty(false);
           return;
         }
-        show(await call('drafts:open', { captureId: capture.id }), null);
+        const opened = await call('drafts:open', { captureId: capture.id });
+        const edited =
+          unsaved?.captureId === opened.captureId &&
+          opened.drafts.some((draft) => draft.id === unsaved.draftId);
+        if (!unsaved || !edited) {
+          show(opened, null);
+          return;
+        }
+        // Back from another section: the editor is as it was left, with the edit still to store.
+        setState(opened);
+        setSelectedId(unsaved.draftId);
+        setForm(unsaved.card);
+        setDirty(true);
+        setIssues([]);
       } catch (caught) {
         setError(messageOf(caught));
       }
     },
-    [show],
+    [show, unsavedEditRef],
   );
 
   useEffect(() => {
@@ -429,6 +463,7 @@ export function DraftsScreen({
         setIssues(result.issues);
         return null;
       }
+      unsavedEditRef.current = null;
       setState(result.state);
       setDirty(false);
       setIssues([]);
@@ -601,7 +636,7 @@ export function DraftsScreen({
 
   if (!state || state.drafts.length === 0) {
     return (
-      <main className="work-area" aria-busy={captures === null}>
+      <main ref={focusOnMount} tabIndex={-1} className="work-area" aria-busy={captures === null}>
         {messages}
         <header className="work-header">
           <h1>Drafts</h1>
@@ -626,7 +661,7 @@ export function DraftsScreen({
 
   return (
     <>
-      <main className="work-area">
+      <main ref={focusOnMount} tabIndex={-1} className="work-area">
         {messages}
         {captures !== null && captures.length > 1 && (
           <div className="capture-picker">
@@ -793,11 +828,13 @@ export function DraftsScreen({
             disabled={busy}
             questionField={questionField}
             onChange={(card) => {
+              unsavedEditRef.current = { captureId: state.captureId, draftId: selected.id, card };
               setForm(card);
               setDirty(true);
             }}
             onSaveEdit={() => void flush()}
             onRevert={() => {
+              unsavedEditRef.current = null;
               setForm(selected.card);
               setDirty(false);
               setIssues([]);

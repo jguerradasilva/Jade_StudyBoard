@@ -96,15 +96,20 @@ describe('Drafts screen', () => {
       'A cache entry lives for five minutes',
     );
 
-    // A click selects a draft; J and K move; Space keeps or drops the selected one.
-    await rows(page).nth(1).locator('.row-button').click();
+    // The keys work right after the screen appears. J and K move; Space keeps or drops.
+    await page.keyboard.press('j');
     await editor(page).getByRole('heading', { name: 'Draft 2 of 3 · § Flip cards' }).waitFor();
     expect(await selectedQuestion(page)).toBe('What is rendered first?');
     await page.keyboard.press('Space');
     await page.getByRole('button', { name: 'Save 2 to collection' }).waitFor();
     expect(await keepBoxes(page)).toEqual([true, false, true]);
-    await page.keyboard.press('j');
+    // A click on a question selects its draft, and Space is then about that draft.
+    await rows(page).nth(2).locator('.row-button').click();
     await editor(page).getByText('This excerpt was not found in the captured text.').waitFor();
+    await page.keyboard.press('Space');
+    expect(await keepBoxes(page)).toEqual([true, false, false]);
+    await page.keyboard.press('Space');
+    expect(await keepBoxes(page)).toEqual([true, false, true]);
     await page.keyboard.press('j');
     expect(await selectedQuestion(page)).toBe('What invalidates the cached prefix?');
 
@@ -130,6 +135,20 @@ describe('Drafts screen', () => {
     await page.keyboard.type('How long is a cache entry kept, by default?');
     expect(await editor(page).getByLabel('Question').inputValue()).toBe(
       'How long is a cache entry kept, by default?',
+    );
+    // A visit to another section does not lose what was typed and not stored yet.
+    await page.keyboard.press('Escape');
+    const sections = page.getByRole('navigation', { name: 'Sections' });
+    await sections.getByRole('button', { name: 'Settings' }).click();
+    await page.getByRole('heading', { level: 1, name: 'Settings' }).waitFor();
+    await sections.getByRole('button', { name: 'Drafts' }).click();
+    await editor(page).getByRole('heading', { name: 'Draft 1 of 3 · § Flip cards' }).waitFor();
+    expect(await editor(page).getByLabel('Question').inputValue()).toBe(
+      'How long is a cache entry kept, by default?',
+    );
+    await editor(page).getByRole('button', { name: 'Save changes' }).waitFor();
+    expect(await rows(page).first().locator('.row-button').textContent()).toBe(
+      'How long does a cache entry live?',
     );
     await editor(page).getByRole('radio', { name: 'Option 2 is correct' }).check();
     await editor(page).getByLabel('Option 2', { exact: true }).fill('Five minutes');
