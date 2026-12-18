@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { createUserDataDir, launchApp, type LaunchedApp } from './launch';
+import { createUserDataDir, launchApp, postponeKeySetup, type LaunchedApp } from './launch';
 
 let userData: ReturnType<typeof createUserDataDir>;
 let launched: LaunchedApp | null = null;
@@ -18,8 +18,10 @@ afterEach(async () => {
   userData.dispose();
 });
 
-async function start(): Promise<LaunchedApp> {
+/** Launches the app. `firstRun: false` is a later run: the key question was answered before. */
+async function start(options: { firstRun?: boolean } = {}): Promise<LaunchedApp> {
   launched = await launchApp(userData.path);
+  if (options.firstRun !== false) await postponeKeySetup(launched.page);
   return launched;
 }
 
@@ -69,7 +71,7 @@ describe('desktop shell', () => {
     await first.page.getByRole('complementary', { name: 'Generation profile' }).waitFor();
     await first.app.close();
 
-    const second = await start();
+    const second = await start({ firstRun: false });
     const collections = second.page.getByRole('navigation', { name: 'Collections' });
     await collections.getByRole('button', { name: 'Claude Associate' }).waitFor();
   });

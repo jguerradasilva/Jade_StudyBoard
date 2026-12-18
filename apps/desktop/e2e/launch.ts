@@ -23,8 +23,11 @@ export function createUserDataDir(): { path: string; dispose: () => void } {
 }
 
 /** Launches the built app (`pnpm build`) with its data in `userDataDir`. */
-export async function launchApp(userDataDir: string): Promise<LaunchedApp> {
-  const args = [APP_DIR, `--user-data-dir=${userDataDir}`];
+export async function launchApp(
+  userDataDir: string,
+  extraArgs: string[] = [],
+): Promise<LaunchedApp> {
+  const args = [APP_DIR, `--user-data-dir=${userDataDir}`, ...extraArgs];
   // Test machines only: containers and CI runners do not allow Chromium's process sandbox, and
   // have no GPU. The renderer still runs as a sandboxed renderer (no Node, no preload access).
   if (process.platform === 'linux') args.push('--no-sandbox', '--disable-gpu');
@@ -32,4 +35,10 @@ export async function launchApp(userDataDir: string): Promise<LaunchedApp> {
   const page = await app.firstWindow();
   await page.waitForLoadState('domcontentloaded');
   return { app, page };
+}
+
+/** Gets past the first-run screen without a key, as a user who wants to look around first. */
+export async function postponeKeySetup(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Set up later' }).click();
+  await page.getByRole('navigation', { name: 'Sections' }).waitFor();
 }
