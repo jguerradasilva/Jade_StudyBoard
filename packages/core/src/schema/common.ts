@@ -28,8 +28,11 @@ export const LIMITS = {
   maxFocusLength: 500,
 } as const;
 
-/** ISO 8601 in UTC ("Z"), any sub-second precision. The app always writes milliseconds. */
-export const timestampSchema = z.iso.datetime();
+/**
+ * ISO 8601 in UTC ("Z"). Any sub-second precision is accepted and the value is rewritten with
+ * milliseconds, so every timestamp the app holds has one form and text order equals time order.
+ */
+export const timestampSchema = z.iso.datetime().transform((value) => new Date(value).toISOString());
 
 /** A string that is not empty and not only white space. The text itself is kept as written. */
 export function nonBlankString(maxLength: number) {

@@ -212,6 +212,24 @@ describe('review logs', () => {
     expect(listReviewLogs(context, card.id).map((log) => log.rating)).toEqual(['Good']);
   });
 
+  it('stores review times in one form, so text order is time order', () => {
+    const { context, card } = setup();
+    const whole = appendReviewLog(context, {
+      cardId: card.id,
+      rating: 'Good',
+      deviceId,
+      reviewedAt: '2026-12-18T10:00:00Z',
+    });
+    addMissingReviewLogs(context, [
+      { ...makeReviewLog(7, 1), cardId: card.id, reviewedAt: '2026-12-18T10:00:00.1Z' },
+    ]);
+    expect(whole.reviewedAt).toBe('2026-12-18T10:00:00.000Z');
+    expect(listReviewLogs(context, card.id).map((log) => log.reviewedAt)).toEqual([
+      '2026-12-18T10:00:00.000Z',
+      '2026-12-18T10:00:00.100Z',
+    ]);
+  });
+
   it('refuses a log for a card that does not exist', () => {
     const { context } = setup();
     expect(() =>
@@ -249,5 +267,17 @@ describe('settings', () => {
     expect(sqlite.prepare('SELECT key, updated_at FROM settings').all()).toEqual([
       { key: 'fsrs', updated_at: '2026-12-18T10:00:01.000Z' },
     ]);
+  });
+
+  it('gives a later write a later updatedAt even when the clock stands still or goes back', () => {
+    const { context, clock, sqlite } = createTestDatabase();
+    const updatedAt = () =>
+      sqlite.prepare('SELECT updated_at FROM settings WHERE key = ?').pluck().get('fsrs');
+    setSetting(context, 'fsrs', 1);
+    setSetting(context, 'fsrs', 2);
+    expect(updatedAt()).toBe('2026-12-18T10:00:00.001Z');
+    clock.set('2026-12-18T09:00:00.000Z');
+    setSetting(context, 'fsrs', 3);
+    expect(updatedAt()).toBe('2026-12-18T10:00:00.002Z');
   });
 });

@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import type { z } from 'zod';
 
-import { nowText, type DbContext } from '../database';
+import { nextUpdatedAt, nowText, type DbContext } from '../database';
 import { settings } from '../schema';
 
 /**
@@ -16,11 +16,26 @@ export function getSetting<T>(context: DbContext, key: string, schema: z.ZodType
   return parsed.success ? parsed.data : null;
 }
 
+/**
+ * Writes a setting. Like every synced record, a later write always gets a later `updatedAt`, even
+ * when the clock did not move or went back (ADR 003).
+ */
 export function setSetting(context: DbContext, key: string, value: unknown): void {
-  const updatedAt = nowText(context.clock);
+  const existing = context.db
+    .select({ updatedAt: settings.updatedAt })
+    .from(settings)
+    .where(eq(settings.key, key))
+    .get();
+  if (!existing) {
+    context.db
+      .insert(settings)
+      .values({ key, value, updatedAt: nowText(context.clock) })
+      .run();
+    return;
+  }
   context.db
-    .insert(settings)
-    .values({ key, value, updatedAt })
-    .onConflictDoUpdate({ target: settings.key, set: { value, updatedAt } })
+    .update(settings)
+    .set({ value, updatedAt: nextUpdatedAt(context.clock, existing.updatedAt) })
+    .where(eq(settings.key, key))
     .run();
 }
