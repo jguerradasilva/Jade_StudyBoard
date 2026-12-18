@@ -93,6 +93,14 @@ describe('evaluateRobots: percent-encoding', () => {
     expect(evaluateRobots(text, url)).toEqual({ status: 'disallowed', rule });
   });
 
+  it('compares rules by their normalised length, so an equivalent Allow still wins the tie', () => {
+    const rules = 'User-agent: *\nDisallow: /%70rivate\nAllow: /private';
+    expect(evaluateRobots(rules, 'https://example.com/private')).toEqual({
+      status: 'allowed',
+      rule: 'Allow: /private',
+    });
+  });
+
   it('keeps an encoded slash different from a real one', () => {
     expect(evaluateRobots(text, 'https://example.com/a/b').status).toBe('no-rule');
     expect(normalizeRobotsPath('/a%2fb/%7Euser/caf\u00e9')).toBe('/a%2Fb/~user/caf%C3%A9');

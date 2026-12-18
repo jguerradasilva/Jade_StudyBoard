@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 
 import { cardContentSchema, cardSchema, type Card, type CardContent } from '../../schema/card';
 import { LIMITS, nonBlankString, timestampSchema } from '../../schema/common';
@@ -128,6 +128,18 @@ export function listCards(context: DbContext, collectionId: string): Card[] {
     .orderBy(asc(cards.createdAt), asc(cards.id))
     .all()
     .map(toCard);
+}
+
+/** How many cards each collection has, deleted cards and deleted collections left out. */
+export function countCardsByCollection(context: DbContext): Map<string, number> {
+  const rows = context.db
+    .select({ collectionId: cards.collectionId, count: sql<number>`count(*)` })
+    .from(cards)
+    .innerJoin(collections, eq(collections.id, cards.collectionId))
+    .where(and(isNull(cards.deletedAt), isNull(collections.deletedAt)))
+    .groupBy(cards.collectionId)
+    .all();
+  return new Map(rows.map((row) => [row.collectionId, row.count]));
 }
 
 /** Replaces the content of a saved card (F16). */

@@ -1,0 +1,9 @@
+{
+  // Main process, preload script, tests and tool config.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM"],
+    "types": ["node"]
+  },
+  "include": ["src/main", "src/preload", "src/shared", "src/**/*.test.ts", "e2e", "*.config.ts"]
+}

@@ -31,4 +31,6 @@ jobs:
       - name: Install Chromium for the browser tests
         run: pnpm --filter @jade/core exec playwright-core install --with-deps chromium
       - run: pnpm test:browser
+      - name: Desktop smoke test (Electron under Xvfb)
+        run: xvfb-run -a pnpm --filter @jade/desktop test:e2e
       - run: pnpm check:licenses
