@@ -1,0 +1,40 @@
+import { z } from 'zod';
+
+/**
+ * Limits shared by the schemas, the drafting prompt and the screens.
+ * The ones that come from the brief are marked; the others are sanity limits that keep a broken or
+ * hostile file from filling the database.
+ */
+export const LIMITS = {
+  /** Brief: `options` has 2 to 5 items. */
+  minOptions: 2,
+  maxOptions: 5,
+  /** Brief (F12): the source excerpt has at most 300 characters. */
+  maxExcerptLength: 300,
+  /** Brief (F10): an import asks for 1 to 30 cards. */
+  minCardsPerImport: 1,
+  maxCardsPerImport: 30,
+  maxQuestionLength: 4000,
+  maxOptionLength: 1000,
+  maxExplanationLength: 8000,
+  maxSectionLength: 300,
+  maxUrlLength: 2000,
+  maxTags: 20,
+  maxTagLength: 60,
+  maxCollectionNameLength: 120,
+  maxStyleInstructionsLength: 8000,
+  maxReferenceQuestions: 20,
+  maxReferenceQuestionLength: 4000,
+  maxFocusLength: 500,
+} as const;
+
+/** ISO 8601 in UTC ("Z"), any sub-second precision. The app always writes milliseconds. */
+export const timestampSchema = z.iso.datetime();
+
+/** A string that is not empty and not only white space. The text itself is kept as written. */
+export function nonBlankString(maxLength: number) {
+  return z
+    .string()
+    .max(maxLength)
+    .refine((value) => value.trim().length > 0, { error: 'must not be blank' });
+}

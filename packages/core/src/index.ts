@@ -6,5 +6,4 @@
  * capabilities are injected by the apps. See docs/adr/002-monorepo-and-core-boundary.md.
  */
 
-/** Version of the JSON export format described in docs/brief.md. */
-export const EXPORT_SCHEMA_VERSION = 1;
+export * from './schema/index';

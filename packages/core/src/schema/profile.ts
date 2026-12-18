@@ -1,0 +1,52 @@
+import { z } from 'zod';
+
+import { LIMITS, nonBlankString } from './common';
+
+export const QUESTION_LENGTHS = ['short', 'medium', 'long'] as const;
+export const DIFFICULTIES = ['foundational', 'exam', 'hard'] as const;
+export const EXPLANATION_LENGTHS = ['short', 'detailed'] as const;
+
+/**
+ * The generation profile of a collection (F3). It is sent with every drafting request as the
+ * system instruction (F4), so the cards follow the style of the user's exam.
+ */
+export const generationProfileSchema = z.object({
+  styleInstructions: z.string().max(LIMITS.maxStyleInstructionsLength),
+  referenceQuestions: z
+    .array(nonBlankString(LIMITS.maxReferenceQuestionLength))
+    .max(LIMITS.maxReferenceQuestions),
+  /** BCP 47 language tag, for example "en" or "pt-BR". */
+  questionLanguage: z.string().regex(/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/, {
+    error: 'must be a language tag such as "en" or "pt-BR"',
+  }),
+  questionLength: z.enum(QUESTION_LENGTHS),
+  difficulty: z.enum(DIFFICULTIES),
+  explanationLength: z.enum(EXPLANATION_LENGTHS),
+  defaultOptionsPerCard: z.number().int().min(LIMITS.minOptions).max(LIMITS.maxOptions),
+});
+
+export type GenerationProfile = z.infer<typeof generationProfileSchema>;
+
+/** The profile of a new collection. */
+export const DEFAULT_GENERATION_PROFILE: GenerationProfile = {
+  styleInstructions: '',
+  referenceQuestions: [],
+  questionLanguage: 'en',
+  questionLength: 'medium',
+  difficulty: 'exam',
+  explanationLength: 'short',
+  defaultOptionsPerCard: 4,
+};
+
+/** Number of cards offered by default in a new import. The options default comes from the profile. */
+export const DEFAULT_CARDS_PER_IMPORT = 10;
+
+/** What the user chooses for one import (F10), plus the optional focus (F9) and adjustment (F19). */
+export const draftSettingsSchema = z.object({
+  cardCount: z.number().int().min(LIMITS.minCardsPerImport).max(LIMITS.maxCardsPerImport),
+  optionsPerCard: z.number().int().min(LIMITS.minOptions).max(LIMITS.maxOptions),
+  focus: z.string().max(LIMITS.maxFocusLength).optional(),
+  adjustment: z.string().max(LIMITS.maxFocusLength).optional(),
+});
+
+export type DraftSettings = z.infer<typeof draftSettingsSchema>;
