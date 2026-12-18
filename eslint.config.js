@@ -65,5 +65,13 @@ export default defineConfig(
     files: ['**/*.js', '**/*.mjs'],
     languageOptions: { globals: globals.node },
   },
+  {
+    // Injected into web pages as text: classic scripts with browser globals.
+    files: [
+      'packages/core/src/capture/extract-script.js',
+      'packages/core/src/testing/page-probe.js',
+    ],
+    languageOptions: { globals: globals.browser, sourceType: 'script' },
+  },
   prettier,
 );

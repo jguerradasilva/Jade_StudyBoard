@@ -6,6 +6,7 @@
  * capabilities are injected by the apps. See docs/adr/002-monorepo-and-core-boundary.md.
  */
 
+export * from './capture/index';
 export * from './db/index';
 export type * from './ports';
 export * from './scheduling/index';

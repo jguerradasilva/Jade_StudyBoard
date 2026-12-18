@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Fixture lesson: prompt caching</title>
+    <style>
+      body {
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+        margin: 0;
+        color: #1c2321;
+      }
+      nav,
+      footer {
+        background: #eef2f0;
+        padding: 12px 24px;
+      }
+      main {
+        max-width: 820px;
+        margin: 0 auto;
+        padding: 24px;
+      }
+      section {
+        margin-bottom: 48px;
+      }
+      .flip {
+        width: 320px;
+        height: 150px;
+        perspective: 800px;
+        display: inline-block;
+        margin: 8px;
+      }
+      .flip-inner {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        transform-style: preserve-3d;
+        transition: transform 0.4s;
+      }
+      .flip.flipped .flip-inner {
+        transform: rotateY(180deg);
+      }
+      .face {
+        position: absolute;
+        inset: 0;
+        padding: 12px;
+        border: 1px solid #9fb1aa;
+        border-radius: 8px;
+        backface-visibility: hidden;
+        background: #fff;
+      }
+      .face.back {
+        transform: rotateY(180deg);
+        background: #e7f5f2;
+      }
+      .swap .answer {
+        display: none;
+      }
+      .fade .answer {
+        opacity: 0;
+      }
+      .panel[hidden] {
+        display: none;
+      }
+      .collapsed {
+        max-height: 0;
+        overflow: hidden;
+      }
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+      .ghost {
+        visibility: hidden;
+      }
+      .spacer {
+        height: 900px;
+        background: linear-gradient(#f7faf9, #dbe7e2);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      table {
+        border-collapse: collapse;
+      }
+      td,
+      th {
+        border: 1px solid #9fb1aa;
+        padding: 4px 10px;
+      }
+      iframe {
+        width: 100%;
+        height: 220px;
+        border: 1px solid #9fb1aa;
+      }
+    </style>
+  </head>
+  <body>
+    <nav aria-label="Course">
+      <a href="#">Course home</a> · <a href="#">Module two of the fixture course</a>
+    </nav>
+    <main>
+      <h1>Prompt caching basics</h1>
+      <p>
+        Prompt caching stores a <strong>prefix</strong> of the request so that later requests can
+        reuse it at a lower price.
+      </p>
+      <p id="built-by-script"></p>
+
+      <section>
+        <h2>Flip cards</h2>
+        <div class="flip" id="card-unflipped">
+          <div class="flip-inner">
+            <div class="face front">What is the lifetime of a cache entry by default?</div>
+            <div class="face back">
+              A cache entry lives for five minutes and is refreshed on every read.
+            </div>
+          </div>
+        </div>
+        <div class="flip flipped" id="card-flipped">
+          <div class="flip-inner">
+            <div class="face front">Which part of the request is cached first?</div>
+            <div class="face back">
+              Tools are rendered first, then the system prompt, then the messages.
+            </div>
+          </div>
+        </div>
+        <div class="swap">
+          <p class="prompt">What invalidates a cached prefix?</p>
+          <p class="answer">Any change to the bytes before the breakpoint invalidates the cache.</p>
+        </div>
+        <div class="fade">
+          <p class="prompt">How do you confirm a cache hit?</p>
+          <p class="answer">The usage object reports cache read input tokens above zero.</p>
+        </div>
+      </section>
+
+      <section>
+        <h2>Accordions and tabs</h2>
+        <details>
+          <summary>Minimum length</summary>
+          <p>A prefix shorter than the minimum length is silently not cached.</p>
+          <img
+            src="/hidden-figure.png"
+            alt="Figure inside a closed accordion"
+            width="200"
+            height="80"
+          />
+        </details>
+        <div class="collapsed"><p>Collapsed panels keep their text in the document.</p></div>
+        <div role="tablist">
+          <button role="tab">Pricing</button><button role="tab">Limits</button>
+        </div>
+        <div class="panel" role="tabpanel">
+          <p>Cache writes cost more than normal input tokens.</p>
+        </div>
+        <div class="panel" role="tabpanel" hidden>
+          <p>A request can hold up to four cache breakpoints.</p>
+        </div>
+        <p class="ghost">Invisible paragraphs still count as hidden content.</p>
+        <span class="sr-only">Screen reader text is flagged as hidden too.</span>
+      </section>
+
+      <section>
+        <h2>Components</h2>
+        <fixture-note><span>Slotted text is read where the slot renders it.</span></fixture-note>
+        <table>
+          <tr>
+            <th>Operation</th>
+            <th>Relative price</th>
+          </tr>
+          <tr>
+            <td>Cache read</td>
+            <td>One tenth of the input price</td>
+          </tr>
+        </table>
+        <p
+          data-tooltip="A tooltip that only appears on hover can hold a full sentence of study content."
+        >
+          Hover targets may carry text in attributes.
+        </p>
+      </section>
+
+      <section>
+        <h2>Images</h2>
+        <img src="/wide.png" alt="Wide diagram of the request prefix" width="760" />
+        <img
+          src="/private.png"
+          alt="Figure that needs the session cookie"
+          width="300"
+          height="120"
+        />
+        <img data-src="/lazy.png" alt="Lazy image that never loaded" width="300" height="120" />
+        <img
+          src="/pixel.png"
+          data-src="/lazy-real.png"
+          alt="Lazy image behind a placeholder"
+          width="300"
+          height="120"
+        />
+        <svg
+          id="inline-svg"
+          width="240"
+          height="120"
+          viewBox="0 0 240 120"
+          role="img"
+          aria-label="Inline diagram"
+        >
+          <rect
+            x="4"
+            y="4"
+            width="232"
+            height="112"
+            fill="#e7f5f2"
+            stroke="#0f766e"
+            stroke-width="4"
+          />
+          <circle cx="120" cy="60" r="36" fill="#0f766e" />
+        </svg>
+        <canvas id="chart" width="240" height="120"></canvas>
+      </section>
+
+      <div class="spacer">Spacer so the page is several viewports tall.</div>
+
+      <section>
+        <h2>Embedded lesson</h2>
+        <iframe src="__FRAME_URL__" title="Embedded lesson frame"></iframe>
+      </section>
+    </main>
+    <footer>Fixture footer with a copyright line.</footer>
+
+    <script>
+      document.getElementById('built-by-script').textContent =
+        'This paragraph is written by a script after the page loads.';
+
+      class FixtureNote extends HTMLElement {
+        constructor() {
+          super();
+          const root = this.attachShadow({ mode: 'open' });
+          root.innerHTML = '<p>Text inside an open shadow root is captured.</p><slot></slot>';
+        }
+      }
+      customElements.define('fixture-note', FixtureNote);
+
+      const context = document.getElementById('chart').getContext('2d');
+      context.fillStyle = '#fde68a';
+      context.fillRect(0, 0, 240, 120);
+      context.fillStyle = '#b45309';
+      context.fillRect(20, 40, 60, 70);
+      context.fillRect(100, 20, 60, 90);
+
+      document.documentElement.dataset.ready = 'yes';
+    </script>
+  </body>
+</html>

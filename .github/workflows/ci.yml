@@ -28,4 +28,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test
+      - name: Install Chromium for the browser tests
+        run: pnpm --filter @jade/core exec playwright-core install --with-deps chromium
+      - run: pnpm test:browser
       - run: pnpm check:licenses
