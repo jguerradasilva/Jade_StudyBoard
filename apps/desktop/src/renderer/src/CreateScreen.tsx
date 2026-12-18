@@ -35,6 +35,8 @@ interface CreateScreenProps {
   onDrafted: (result: DraftCreateResult & { ok: true }) => void;
   onOpenSettings: () => void;
   onOpenCollection: (collectionId: string) => void;
+  /** The collection "Add cards" was pressed in. Null: the one chosen here stays. */
+  requestedCollectionId: string | null;
 }
 
 type Mode = 'page' | 'paste';
@@ -363,6 +365,7 @@ export function CreateScreen({
   onDrafted,
   onOpenSettings,
   onOpenCollection,
+  requestedCollectionId,
 }: CreateScreenProps) {
   const ids = useId();
   const browser = useBrowserState();
@@ -372,6 +375,12 @@ export function CreateScreen({
   const pasteField = useRef<HTMLTextAreaElement>(null);
 
   const [collectionId, setCollectionId] = useState<string | null>(null);
+  // "Add cards" of a collection chooses it here, once: the user can still pick another.
+  const [seenRequest, setSeenRequest] = useState<string | null>(null);
+  if (requestedCollectionId !== seenRequest) {
+    setSeenRequest(requestedCollectionId);
+    if (requestedCollectionId !== null) setCollectionId(requestedCollectionId);
+  }
   const [details, setDetails] = useState<CollectionDetails | null>(null);
 
   const [fullPage, setFullPage] = useState(false);

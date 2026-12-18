@@ -3,7 +3,12 @@
 // to the Claude API. Each call is checked again in the main process (see src/main/ipc.ts).
 import type {
   CaptureSummary,
+  CardEditResult,
   ClaudeErrorKind,
+  CollectionCardsView,
+  DraftCard,
+  FsrsState,
+  GenerationProfile,
   Rating,
   ReviewState,
   WorkspaceSummary,
@@ -29,6 +34,19 @@ import type {
   RegenerateResult,
   SaveDraftsResult,
 } from './drafts';
+
+export interface CardListInput {
+  collectionId: string;
+  /** Words to find in questions, options and tags. Empty: no search. */
+  query: string;
+  state: FsrsState | null;
+  /** A `sourceKey` of the list. Null: every source. */
+  sourceKey: string | null;
+}
+
+/** `issues` says, in words, which rule of a profile the edit broke. */
+export type ProfileSaveResult =
+  { ok: true; collection: CollectionDetails } | { ok: false; issues: string[] };
 
 export interface AppInfo {
   name: string;
@@ -128,6 +146,20 @@ export interface IpcContract {
     input: { captureId: string; adjustment: string };
     output: RegenerateResult;
   };
+  'collections:rename': { input: { id: string; name: string }; output: CollectionDetails };
+  /** Deletes the collection and its cards (F2), and drops the drafts that were waiting for it. */
+  'collections:delete': { input: { id: string }; output: null };
+  'collections:updateProfile': {
+    input: { id: string; profile: GenerationProfile };
+    output: ProfileSaveResult;
+  };
+  /** The cards of a collection with their schedule, after the search and the filters (F15, F16). */
+  'cards:list': { input: CardListInput; output: CollectionCardsView };
+  /** Replaces what a saved card says (F16). The address of its source is not part of an edit. */
+  'cards:update': { input: { cardId: string; content: DraftCard }; output: CardEditResult };
+  'cards:delete': { input: { cardId: string }; output: null };
+  /** Opens the page a card came from in the system browser. The address is the stored one. */
+  'cards:openSource': { input: { cardId: string }; output: { opened: boolean } };
   /**
    * Starts a review of the cards due today, in one collection or (null) in all of them, and
    * gives the first card. The session lives in the main process; a new start replaces it.
@@ -181,6 +213,13 @@ const CHANNELS: Record<IpcChannel, true> = {
   'drafts:save': true,
   'drafts:discardAll': true,
   'drafts:regenerate': true,
+  'collections:rename': true,
+  'collections:delete': true,
+  'collections:updateProfile': true,
+  'cards:list': true,
+  'cards:update': true,
+  'cards:delete': true,
+  'cards:openSource': true,
   'review:start': true,
   'review:answer': true,
   'review:reveal': true,

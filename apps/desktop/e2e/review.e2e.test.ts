@@ -87,9 +87,17 @@ describe('Review screen', () => {
     expect(await reviewCard(page).getByText('An entry lasts five minutes').count()).toBe(0);
 
     // A number key answers. A wrong choice is marked in words, next to the correct option.
+    // Held down, the key repeats: the repeats neither rate this card nor answer the next one.
     const wrong = shown.indexOf('One hour, fixed');
-    await page.keyboard.press(String(wrong + 1));
+    await page.keyboard.down(String(wrong + 1));
     await options(page).nth(wrong).getByText('Your answer').waitFor();
+    await page.keyboard.down(String(wrong + 1));
+    await page.keyboard.down(String(wrong + 1));
+    await page.keyboard.up(String(wrong + 1));
+    // Long enough for a rating that should not have happened to come back and show.
+    await page.waitForTimeout(400);
+    await page.getByText('2 due today · 0 reviewed').waitFor();
+    expect(await ratings(page).getByRole('button').count()).toBe(4);
     expect(await options(page).nth(wrong).getAttribute('class')).toContain('wrong');
     const right = options(page).nth(shown.indexOf(CORRECT));
     await right.getByText('Correct').waitFor();

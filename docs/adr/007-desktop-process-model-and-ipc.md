@@ -229,6 +229,35 @@ Not verified: Windows and macOS, a packaged app, and hot reload in development.
 - An edit typed in the Drafts editor and not stored yet is held by the app shell, so it is
   still in the editor after a visit to another section. It is not kept across a restart.
 
+### Collection screen (F2, F3, F15, F16)
+
+- What the screen lists is core's view model `getCollectionCards` (ADR 002), run in the main
+  process by `cards:list`: the cards of the collection with the state and the next review that
+  follow from their review logs, the sources for the filter, and the counts of the header. The
+  search (question, options and tags, without case or accents) and the filters by state and by
+  source are applied there too, so both apps find the same cards.
+- With no row chosen the panel on the right is the generation profile, with every field of F3
+  and the warning about reference questions; a row puts the card editor in its place. The rules
+  of a profile and of a card are core's (`editGenerationProfile`, `editCard`): an edit that
+  breaks one comes back as sentences and nothing is stored.
+- **The source of a card is not editable as an address.** `cards:update` takes the section and
+  the excerpt and keeps the stored address; `cards:openSource` takes the id of a card and opens
+  its stored `http` or `https` address in the system browser. As in Review, the interface cannot
+  name a page to open.
+- An edit is stored with "Save changes", and also before the editor moves to another row or is
+  closed; an edit that breaks a rule keeps the editor where it is. An edit of a card or of the
+  profile that was not stored is held by the app shell, like the one of a draft, so it is still
+  there after a visit to another section. It is not kept across a restart.
+- Deleting a card or a collection asks first. Both are soft deletes in core (`deletedAt`), so
+  they reach the other device through the sync file. Deleting a collection also drops the
+  captures whose drafts were waiting for it, with their files: those drafts had nowhere to go.
+- A change to the cards ends the review session held in the main process; the Review screen
+  starts a new one when it is opened.
+- "Add cards" opens Create with the collection already chosen. Export and import (F17) are not
+  on the screen yet.
+- Keyboard events that repeat while a key is held are ignored by the single-key shortcuts of
+  Review and Drafts: holding an answer key must not also rate the card.
+
 ### Tests
 
 - The rules that can be stated without Electron (`security.ts`, `ipc.ts`, `database.ts`) are unit
@@ -257,6 +286,11 @@ Not verified: Windows and macOS, a packaged app, and hot reload in development.
   key marked in words and classes, the explanation and source, the four ratings with their
   intervals, Space, a card rated "Again" staying in the day's queue, one collection alone, the
   schedule and the device id still there after a restart.
+- The collection screen is tested the same way: the table and its search and filters, an edit
+  that is refused and one that is stored and still there after a restart, an option added, tags,
+  deleting a card, an unsaved edit kept through a visit to Settings, the profile fields and
+  their arrival in the system instruction of the next draft request, "Add cards" choosing the
+  collection, renaming, and deleting a collection with the drafts that waited for it.
 - A click in these tests is instantaneous, which hides what a page does between the button going
   down and coming up. Where that matters (the "Go" button takes the focus from the address
   field) the test holds the button for a moment, as a person does.

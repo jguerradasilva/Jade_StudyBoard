@@ -1,17 +1,24 @@
 import {
+  addDrafts,
   captureFromText,
   ClaudeError,
   createCards,
   createCollection,
   getCapture,
+  getCard,
+  getCollection,
   getDomainConsent,
   getWorkspaceSummary,
   listCapturesWithDrafts,
   listDrafts,
   listReviewLogs,
   RecordNotFoundError,
+  saveCapture,
   updateGenerationProfile,
+  type CapturedPage,
+  type CardEditResult,
   type ClaudeApi,
+  type CollectionCardsView,
   type MessageResponse,
   type ReviewState,
 } from '@jade/core';
@@ -21,7 +28,12 @@ import { z } from 'zod';
 
 import type { CaptureOutcome, DraftCreateResult, ViewBounds } from '../shared/capture';
 import type { DraftEditResult, DraftsState, RegenerateResult } from '../shared/drafts';
-import { EXTERNAL_LINKS, IPC_CHANNELS } from '../shared/ipc';
+import {
+  EXTERNAL_LINKS,
+  IPC_CHANNELS,
+  type CardListInput,
+  type ProfileSaveResult,
+} from '../shared/ipc';
 import type { CaptureFileSet } from './capture/files';
 import type { CaptureBrowser, PageCaptureResult } from './capture/service';
 import { openDatabase, systemRandom, type OpenDatabase } from './database';
@@ -1397,6 +1409,267 @@ describe('registerIpc', () => {
     expect(calls).toEqual([]);
     expect(await listener('app window', { key: KEY })).toEqual({ ok: true, value: 'done' });
     expect(calls).toEqual([['apiKey:save', { key: KEY }]]);
+  });
+});
+
+describe('collection and card calls', () => {
+  const LESSON = 'https://www.example.com/course/lesson-4';
+
+  function content(question: string, url: string | null = LESSON, tags = ['caching']) {
+    return {
+      question,
+      options: [
+        { id: 'a', text: 'Tools' },
+        { id: 'b', text: 'System prompt' },
+      ],
+      correctOptionIds: ['a'],
+      explanation: 'Tools are rendered first.',
+      source: { url, section: 'Caching', excerpt: 'Tools first.' },
+      tags,
+    };
+  }
+
+  /** A collection with three cards from two sources, and calls that must succeed. */
+  function collected() {
+    const test = setup();
+    const dispatch = createIpcDispatcher(test.handlers);
+    const collection = createCollection(test.context, { name: 'Caching' });
+    const cards = createCards(test.context, collection.id, [
+      content('Which part of a request is rendered first?'),
+      content('What does a breakpoint mark?', LESSON, ['pricing']),
+      content('What did the pasted note say?', null),
+    ]);
+    const call = async <Value>(channel: string, input: unknown): Promise<Value> => {
+      const answered = await dispatch(channel, input);
+      if (!answered.ok) throw new Error(`${answered.code}: ${answered.message}`);
+      return answered.value as Value;
+    };
+    const list = (filter: Partial<CardListInput> = {}) =>
+      call<CollectionCardsView>('cards:list', {
+        collectionId: collection.id,
+        query: '',
+        state: null,
+        sourceKey: null,
+        ...filter,
+      });
+    return { ...test, dispatch, call, list, collection, cards };
+  }
+
+  it('lists the cards of a collection with their schedule, and filters them', async () => {
+    const { list, dispatch } = collected();
+    const all = await list();
+    expect(all).toMatchObject({ cardCount: 3, dueTodayCount: 3 });
+    expect(all.cards.map((entry) => [entry.state, entry.nextReview])).toEqual([
+      ['New', 'Today'],
+      ['New', 'Today'],
+      ['New', 'Today'],
+    ]);
+    expect(all.sources).toEqual([
+      { key: LESSON, label: 'example.com/course/lesson-4', cardCount: 2 },
+      { key: '', label: 'Pasted text', cardCount: 1 },
+    ]);
+
+    const found = await list({ query: 'PRICING' });
+    expect(found.cards.map((entry) => entry.card.question)).toEqual([
+      'What does a breakpoint mark?',
+    ]);
+    // The counts in the header are of the collection, not of the search.
+    expect(found).toMatchObject({ cardCount: 3, dueTodayCount: 3 });
+    expect((await list({ sourceKey: '' })).cards).toHaveLength(1);
+    expect((await list({ state: 'Review' })).cards).toEqual([]);
+
+    expect(
+      await dispatch('cards:list', {
+        collectionId: 'col_missing',
+        query: '',
+        state: null,
+        sourceKey: null,
+      }),
+    ).toMatchObject({ ok: false, code: 'not-found' });
+  });
+
+  it('renames a collection under the rules of core', async () => {
+    const { call, dispatch, collection, context } = collected();
+    expect(
+      await call('collections:rename', { id: collection.id, name: 'Prompt caching' }),
+    ).toMatchObject({ id: collection.id, name: 'Prompt caching' });
+    expect(await dispatch('collections:rename', { id: collection.id, name: '   ' })).toMatchObject({
+      ok: false,
+      code: 'invalid-input',
+    });
+    expect(await dispatch('collections:rename', { id: 'col_missing', name: 'X' })).toMatchObject({
+      ok: false,
+      code: 'not-found',
+    });
+    expect(getCollection(context, collection.id)?.name).toBe('Prompt caching');
+  });
+
+  it('saves a generation profile, and says which rule a profile breaks', async () => {
+    const { call, collection, context } = collected();
+    const profile = {
+      ...collection.generationProfile,
+      styleInstructions: 'Scenario questions, one paragraph of context.',
+      referenceQuestions: ['A team caches a 5,000-token system prompt. What is billed?'],
+      questionLanguage: 'pt-BR',
+      difficulty: 'hard' as const,
+      defaultOptionsPerCard: 5,
+    };
+    const saved = await call<ProfileSaveResult>('collections:updateProfile', {
+      id: collection.id,
+      profile,
+    });
+    expect(saved).toMatchObject({ ok: true, collection: { id: collection.id, profile } });
+    expect(getCollection(context, collection.id)?.generationProfile).toEqual(profile);
+
+    const refused = await call<ProfileSaveResult>('collections:updateProfile', {
+      id: collection.id,
+      profile: { ...profile, defaultOptionsPerCard: 9, questionLanguage: 'not a language' },
+    });
+    expect(refused.ok).toBe(false);
+    if (refused.ok) throw new Error('expected issues');
+    expect(refused.issues.join('\n')).toMatch(/defaultOptionsPerCard/);
+    expect(refused.issues.join('\n')).toMatch(/questionLanguage/);
+    expect(getCollection(context, collection.id)?.generationProfile).toEqual(profile);
+  });
+
+  it('edits a card under the rules of core, and never moves it to another page', async () => {
+    const { call, cards, context } = collected();
+    const card = cards[0];
+    if (!card) throw new Error('expected a card');
+    const edited = {
+      question: 'Which part of a request comes first in the cache prefix?',
+      options: [
+        { id: 'a', text: 'Tools' },
+        { id: 'b', text: 'System prompt' },
+        { id: 'c', text: 'Messages' },
+      ],
+      correctOptionIds: ['a'],
+      explanation: 'Tools, then system, then messages.',
+      source: { section: 'Prefix order', excerpt: 'Tools first.' },
+      tags: ['caching', 'prefix'],
+    };
+    const saved = await call<CardEditResult>('cards:update', { cardId: card.id, content: edited });
+    expect(saved).toMatchObject({
+      ok: true,
+      card: { question: edited.question, tags: ['caching', 'prefix'] },
+    });
+    expect(getCard(context, card.id)?.source).toEqual({
+      url: LESSON,
+      section: 'Prefix order',
+      excerpt: 'Tools first.',
+    });
+    expect(getCard(context, card.id)?.options).toHaveLength(3);
+
+    // The correct option must be one of the options, and there must be two at least.
+    const refused = await call<CardEditResult>('cards:update', {
+      cardId: card.id,
+      content: { ...edited, options: [{ id: 'a', text: 'Tools' }], correctOptionIds: ['z'] },
+    });
+    expect(refused.ok).toBe(false);
+    expect(getCard(context, card.id)?.options).toHaveLength(3);
+  });
+
+  it('takes no address for the source of a card', async () => {
+    const { dispatch, cards, context } = collected();
+    const card = cards[0];
+    if (!card) throw new Error('expected a card');
+    const source = { section: card.source.section, excerpt: card.source.excerpt };
+    const content = {
+      question: card.question,
+      options: card.options,
+      correctOptionIds: card.correctOptionIds,
+      explanation: card.explanation,
+      tags: card.tags,
+    };
+    for (const input of [
+      {
+        cardId: card.id,
+        content: { ...content, source: { ...source, url: 'https://evil.example/' } },
+      },
+      { cardId: card.id, content: { ...content, source }, collectionId: 'col_other' },
+      { cardId: card.id },
+      { cardId: 7, content: { ...content, source } },
+    ]) {
+      expect(await dispatch('cards:update', input)).toMatchObject({
+        ok: false,
+        code: 'invalid-input',
+      });
+    }
+    expect(getCard(context, card.id)?.source.url).toBe(LESSON);
+  });
+
+  it('deletes a card, which leaves the list and the review', async () => {
+    const { call, list, dispatch, cards, context } = collected();
+    const card = cards[0];
+    if (!card) throw new Error('expected a card');
+    expect(await call('review:start', { collectionId: null })).toMatchObject({ remaining: 3 });
+    await call('cards:delete', { cardId: card.id });
+    expect(getCard(context, card.id)).toBeNull();
+    expect(await list()).toMatchObject({ cardCount: 2 });
+    expect(await call('review:start', { collectionId: null })).toMatchObject({ remaining: 2 });
+    expect(await dispatch('cards:delete', { cardId: card.id })).toMatchObject({
+      ok: false,
+      code: 'not-found',
+    });
+  });
+
+  it('opens the stored page of a card and nothing else', async () => {
+    const { call, dispatch, cards, opened } = collected();
+    const [fromPage, , pasted] = cards;
+    if (!fromPage || !pasted) throw new Error('expected cards');
+    expect(await call('cards:openSource', { cardId: fromPage.id })).toEqual({ opened: true });
+    expect(await call('cards:openSource', { cardId: pasted.id })).toEqual({ opened: false });
+    expect(await call('cards:openSource', { cardId: 'card_missing' })).toEqual({ opened: false });
+    expect(
+      await dispatch('cards:openSource', { cardId: fromPage.id, url: 'https://evil.example/' }),
+    ).toMatchObject({ ok: false, code: 'invalid-input' });
+    expect(opened).toEqual([LESSON]);
+  });
+
+  it('deletes a collection with its cards, and the drafts that were waiting for it', async () => {
+    const { call, collection, context, files, handlers } = collected();
+    const other = createCollection(context, { name: 'Other' });
+    const dispatch = createIpcDispatcher(handlers);
+    const waiting = async (collectionId: string) => {
+      const pasted = await dispatch('capture:paste', { text: LESSON_TEXT });
+      if (!pasted.ok) throw new Error(pasted.message);
+      const capture = saveCapture(context, {
+        collectionId,
+        capture: (pasted.value as { capture: CapturedPage }).capture,
+      });
+      addDrafts(context, capture.id, [
+        {
+          question: 'Draft?',
+          options: [
+            { id: 'a', text: 'Yes' },
+            { id: 'b', text: 'No' },
+          ],
+          correctOptionIds: ['a'],
+          explanation: 'Because.',
+          source: { section: '', excerpt: 'The mitochondrion is the powerhouse of the cell.' },
+          tags: [],
+        },
+      ]);
+      files.saved.set(capture.id, { images: [], screenshots: [] });
+      return capture.id;
+    };
+    const mine = await waiting(collection.id);
+    const theirs = await waiting(other.id);
+
+    await call('collections:delete', { id: collection.id });
+    expect(getCollection(context, collection.id)).toBeNull();
+    expect(listCapturesWithDrafts(context).map((capture) => capture.id)).toEqual([theirs]);
+    expect([...files.saved.keys()]).toEqual([theirs]);
+    expect(getCapture(context, mine)).toBeNull();
+    expect(await call('workspace:summary', null)).toMatchObject({
+      collections: [{ name: 'Other' }],
+      reviewCount: 0,
+      draftCount: 1,
+    });
+    expect(await dispatch('collections:delete', { id: collection.id })).toMatchObject({
+      ok: false,
+      code: 'not-found',
+    });
   });
 });
 

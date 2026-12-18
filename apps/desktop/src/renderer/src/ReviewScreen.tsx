@@ -119,6 +119,8 @@ export function ReviewScreen({
   };
 
   const onShortcut = useEffectEvent((event: KeyboardEvent) => {
+    // A key that is held down repeats: only the press itself answers or rates.
+    if (event.repeat) return;
     if (!state?.card || event.ctrlKey || event.metaKey || event.altKey) return;
     if (isChoosing(event.target)) return;
     const index = /^[1-9]$/.test(event.key) ? Number(event.key) - 1 : -1;
