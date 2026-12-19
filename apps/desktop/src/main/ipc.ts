@@ -50,6 +50,7 @@ import {
   needsDomainConsent,
   parseApiKey,
   QUESTION_LENGTHS,
+  QUESTION_STYLES,
   RATINGS,
   RecordNotFoundError,
   renameCollection,
@@ -215,6 +216,7 @@ const profileInput = z.strictObject({
     .array(z.string().max(LIMITS.maxTagLength * 2))
     .max(LIMITS.maxExamDomains * 2)
     .optional(),
+  questionStyle: z.enum(QUESTION_STYLES).optional(),
 });
 
 /** Local to this device: not part of the sync file. */

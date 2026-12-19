@@ -6,6 +6,7 @@ import {
   EXPLANATION_LENGTH_LABELS,
   languageChoices,
   QUESTION_LENGTH_LABELS,
+  QUESTION_STYLE_LABELS,
   tidyProfile,
   type GenerationProfile,
 } from '@jade/core';
@@ -246,6 +247,15 @@ export function ProfileEditor({
           disabled={saving}
           onChange={(defaultOptionsPerCard) => {
             change({ ...form, defaultOptionsPerCard });
+          }}
+        />
+        <Segmented
+          legend="Kind of question"
+          value={form.questionStyle ?? 'direct'}
+          choices={choicesOf(QUESTION_STYLE_LABELS)}
+          disabled={saving}
+          onChange={(questionStyle) => {
+            change({ ...form, questionStyle });
           }}
         />
         <Segmented

@@ -95,6 +95,17 @@ describe('buildDraftRequest', () => {
     expect(rendered).toContain('1. Which change lowers the cost the most?');
     expect(rendered).toContain('Question language: en');
     expect(rendered).toContain('Difficulty: exam');
+    // A profile without a question style asks direct questions, as before it existed.
+    expect(rendered).toContain('Question style: direct (');
+  });
+
+  it('asks for the question style of the profile (MVP 3)', () => {
+    const styled = (questionStyle: 'scenario' | 'mixed') =>
+      buildDraftRequest(input({ profile: { ...profile, questionStyle } })).request.system[1]
+        ?.text ?? '';
+    expect(styled('scenario')).toContain('Question style: scenario (every question is a scenario');
+    expect(styled('mixed')).toContain('Question style: mixed (about half of the questions');
+    expect(APP_RULES).toContain('A scenario question opens with a short, realistic situation');
   });
 
   it('uses the default model, medium effort, the fixed output schema and the refusal fallback', () => {
@@ -261,7 +272,7 @@ describe('draftCards', () => {
       fake.api,
       input({ settings: { cardCount: 4, optionsPerCard: 3 } }),
     );
-    expect(result.promptVersion).toBe('v3');
+    expect(result.promptVersion).toBe('v4');
     expect(result.model).toBe('claude-sonnet-5-5');
     expect(result.fallbackUsed).toBe(false);
     expect(result.cards.map((drafted) => drafted.excerptFound)).toEqual([true, false]);

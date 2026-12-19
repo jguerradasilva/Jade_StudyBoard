@@ -41,3 +41,4 @@ First ADRs to write: 001 build strategy (D16, D17), 002 monorepo and core bounda
 | [016](016-quality-check-of-drafts.md) | Quality check of drafts, on demand | proposed |
 | [017](017-tutor-after-a-wrong-answer.md) | Tutor after a wrong answer, on demand | proposed |
 | [018](018-readiness-by-exam-domain.md) | Readiness and coverage by exam domain | proposed |
+| [019](019-scenario-questions.md) | Scenario questions as a profile choice | proposed |

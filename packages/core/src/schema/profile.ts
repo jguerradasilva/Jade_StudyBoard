@@ -5,6 +5,8 @@ import { LIMITS, nonBlankString } from './common';
 export const QUESTION_LENGTHS = ['short', 'medium', 'long'] as const;
 export const DIFFICULTIES = ['foundational', 'exam', 'hard'] as const;
 export const EXPLANATION_LENGTHS = ['short', 'detailed'] as const;
+export const QUESTION_STYLES = ['direct', 'scenario', 'mixed'] as const;
+export type QuestionStyle = (typeof QUESTION_STYLES)[number];
 
 /**
  * The generation profile of a collection (F3). It is sent with every drafting request as the
@@ -28,6 +30,11 @@ export const generationProfileSchema = z.object({
    * one it belongs to. Optional: collections made before it, and their files, have none.
    */
   examDomains: z.array(nonBlankString(LIMITS.maxTagLength)).max(LIMITS.maxExamDomains).optional(),
+  /**
+   * Direct questions, scenario questions, or both (MVP 3). Optional: without it the questions are
+   * direct, as in collections made before it.
+   */
+  questionStyle: z.enum(QUESTION_STYLES).optional(),
 });
 
 export type GenerationProfile = z.infer<typeof generationProfileSchema>;
