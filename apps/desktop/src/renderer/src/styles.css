@@ -1226,6 +1226,18 @@ textarea {
   cursor: default;
 }
 
+/* An option selected for a question with several answers (F22), before the check. */
+.review-option.chosen {
+  color: var(--selected-text);
+  background: var(--selected);
+  border-color: var(--selected-text);
+}
+
+.button[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.5;
+}
+
 .option-number {
   display: inline-flex;
   flex: none;
@@ -1444,4 +1456,12 @@ textarea {
   padding: 4px 12px;
   text-align: left;
   border-bottom: 1px solid var(--border);
+}
+
+/* A check box with its words on one line, inside a form section. */
+.check-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
 }

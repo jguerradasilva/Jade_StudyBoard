@@ -5,10 +5,11 @@ import {
   addOption,
   markCorrect,
   removeOption,
+  withSeveralAnswers,
   type CardForm,
   type CollectionCard,
 } from '@jade/core';
-import { useId } from 'react';
+import { useEffect, useId, useState } from 'react';
 
 import { CrossIcon } from './icons';
 
@@ -46,8 +47,12 @@ export function CardEditor({
   onOpenSource,
 }: CardEditorProps) {
   const id = useId();
-  // A card with several correct answers keeps check boxes; the usual card has one.
-  const several = entry.card.correctOptionIds.length > 1;
+  // A card with several correct answers (F22) has check boxes; the usual card has one.
+  const [wantSeveral, setWantSeveral] = useState(false);
+  useEffect(() => {
+    setWantSeveral(false);
+  }, [entry.card.id]);
+  const several = wantSeveral || form.correctOptionIds.length > 1;
   const url = entry.card.source.url;
 
   return (
@@ -96,6 +101,18 @@ export function CardEditor({
           <legend className="field-label">
             Options · mark the correct {several ? 'ones' : 'one'}
           </legend>
+          <label className="check-row">
+            <input
+              type="checkbox"
+              checked={several}
+              disabled={disabled}
+              onChange={(event) => {
+                setWantSeveral(event.target.checked);
+                onChange(withSeveralAnswers(form, event.target.checked));
+              }}
+            />
+            More than one correct answer
+          </label>
           {form.options.map((option, index) => (
             <div key={option.id} className="option-field">
               <input

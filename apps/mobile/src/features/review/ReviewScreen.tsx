@@ -31,6 +31,7 @@ import { systemRandom } from '../../platform/random';
 import { HeaderSettings } from '../../ui/ScreenHeader';
 import { COLORS, common, MIN_TOUCH_TARGET, RADII, SPACING } from '../../ui/theme';
 import {
+  chooseText,
   dueText,
   markLabel,
   optionAccessibilityLabel,
@@ -132,15 +133,39 @@ export function ReviewScreen() {
           </ScrollView>
           <View style={[styles.actions, { paddingBottom: SPACING.small }]}>
             {state.phase === 'question' ? (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => {
-                  session.reveal();
-                }}
-                style={({ pressed }) => [styles.reveal, pressed && styles.pressed]}
-              >
-                <Text style={styles.revealText}>Show answer</Text>
-              </Pressable>
+              <View style={styles.ratings}>
+                {state.card.answerCount > 1 && (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{
+                      disabled: state.selectedOptionIds.length !== state.card.answerCount,
+                    }}
+                    disabled={state.selectedOptionIds.length !== state.card.answerCount}
+                    onPress={() => {
+                      session.check();
+                    }}
+                    style={({ pressed }) => [
+                      styles.reveal,
+                      styles.grow,
+                      styles.check,
+                      state.selectedOptionIds.length !== state.card?.answerCount &&
+                        styles.checkWaiting,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <Text style={[styles.revealText, styles.checkText]}>Check</Text>
+                  </Pressable>
+                )}
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    session.reveal();
+                  }}
+                  style={({ pressed }) => [styles.reveal, styles.grow, pressed && styles.pressed]}
+                >
+                  <Text style={styles.revealText}>Show answer</Text>
+                </Pressable>
+              </View>
             ) : (
               <View
                 style={styles.ratings}
@@ -205,6 +230,11 @@ function CardView({ state, onSelect }: { state: ReviewState; onSelect: (id: stri
       <Text style={styles.question} accessibilityRole="header">
         {card.question}
       </Text>
+      {!answered && chooseText(card.answerCount, state.selectedOptionIds.length) !== null && (
+        <Text style={styles.choose} accessibilityLiveRegion="polite">
+          {chooseText(card.answerCount, state.selectedOptionIds.length)}
+        </Text>
+      )}
       <View style={styles.options}>
         {card.options.map((option, index) => (
           <OptionButton
@@ -212,6 +242,8 @@ function CardView({ state, onSelect }: { state: ReviewState; onSelect: (id: stri
             option={option}
             index={index}
             disabled={answered}
+            chosen={!answered && state.selectedOptionIds.includes(option.id)}
+            several={card.answerCount > 1}
             onPress={() => {
               onSelect(option.id);
             }}
@@ -248,11 +280,16 @@ function OptionButton({
   option,
   index,
   disabled,
+  chosen,
+  several,
   onPress,
 }: {
   option: ReviewOption;
   index: number;
   disabled: boolean;
+  /** Selected for a question with several answers, before the check. */
+  chosen: boolean;
+  several: boolean;
   onPress: () => void;
 }) {
   const label = markLabel(option.mark);
@@ -266,12 +303,17 @@ function OptionButton({
         : COLORS.text;
   return (
     <Pressable
-      accessibilityRole="button"
       accessibilityLabel={optionAccessibilityLabel(index, option.text, option.mark)}
-      accessibilityState={{ disabled }}
+      accessibilityRole={several ? 'checkbox' : 'button'}
+      accessibilityState={several ? { disabled, checked: chosen } : { disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.option, marked, pressed && styles.optionPressed]}
+      style={({ pressed }) => [
+        styles.option,
+        chosen && styles.chosen,
+        marked,
+        pressed && styles.optionPressed,
+      ]}
     >
       <Text style={[styles.optionText, { color }]}>
         {optionLetter(index)}. {option.text}
@@ -427,6 +469,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   revealText: { fontSize: 16, fontWeight: '600', color: COLORS.text },
+  grow: { flex: 1 },
+  check: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
+  checkWaiting: { opacity: 0.5 },
+  checkText: { color: COLORS.onPrimary },
+  chosen: { borderColor: COLORS.selectedText, backgroundColor: COLORS.selected },
+  choose: { fontSize: 14, color: COLORS.muted },
   ratings: { flexDirection: 'row', gap: SPACING.small },
   rating: {
     flex: 1,

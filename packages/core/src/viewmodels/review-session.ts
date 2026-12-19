@@ -40,6 +40,11 @@ export interface ReviewCard {
   /** In the order to show them: shuffled again every time a card is shown. */
   options: ReviewOption[];
   tags: string[];
+  /**
+   * How many options are correct (F22). With more than one, a choice selects or unselects an
+   * option, and `check` answers once that many are selected.
+   */
+  answerCount: number;
 }
 
 export type ReviewPhase =
@@ -55,9 +60,15 @@ export type ReviewPhase =
 export interface ReviewState {
   phase: ReviewPhase;
   card: ReviewCard | null;
-  /** The option the user chose. Null until they answer, and when they asked for the answer. */
-  selectedOptionId: string | null;
-  /** Whether the chosen option is correct. Null until they answer, and when nothing was chosen. */
+  /**
+   * The options the user chose, in the order chosen. While a question with several answers
+   * waits, the ones selected so far. Empty when they asked for the answer.
+   */
+  selectedOptionIds: string[];
+  /**
+   * Whether the choice is right: every correct option chosen and nothing else. Null until they
+   * answer, and when nothing was chosen.
+   */
   wasCorrect: boolean | null;
   /** Shown after the answer only. */
   explanation: string | null;
@@ -85,8 +96,13 @@ export interface ReviewSessionOptions {
 }
 
 export interface ReviewSession extends ReadableStore<ReviewState> {
-  /** Answers the card shown. Ignored unless a question is waiting, or for an unknown option. */
+  /**
+   * Answers the card shown, or with several answers, selects or unselects the option (never more
+   * than the card's answer count). Ignored unless a question is waiting, or for an unknown option.
+   */
   selectOption(optionId: string): void;
+  /** Answers a card with several answers once as many options are selected. Ignored otherwise. */
+  check(): void;
   /**
    * Shows the answer without a choice (F28, Space on the desktop): the correct option is marked
    * and the card waits for a rating. Ignored unless a question is waiting.
@@ -123,7 +139,7 @@ export function createReviewSession(options: ReviewSessionOptions): ReviewSessio
       if (current) break;
     }
     const base = {
-      selectedOptionId: null,
+      selectedOptionIds: [],
       wasCorrect: null,
       explanation: null,
       source: null,
@@ -141,6 +157,7 @@ export function createReviewSession(options: ReviewSessionOptions): ReviewSessio
         question: current.question,
         options: shuffled(current.options, random).map((option) => ({ ...option, mark: 'none' })),
         tags: current.tags,
+        answerCount: current.correctOptionIds.length,
       },
       remaining: due.length,
     };
@@ -148,8 +165,8 @@ export function createReviewSession(options: ReviewSessionOptions): ReviewSessio
 
   const store = createStore<ReviewState>(show());
 
-  /** Marks the card shown and moves on to the rating. `optionId` is null when nothing was chosen. */
-  function answer(optionId: string | null): void {
+  /** Marks the card shown and moves on to the rating. `chosen` is empty when nothing was chosen. */
+  function answer(chosen: readonly string[]): void {
     const state = store.getState();
     const card = current;
     if (state.phase !== 'question' || !state.card || !card) return;
@@ -171,8 +188,11 @@ export function createReviewSession(options: ReviewSessionOptions): ReviewSessio
     store.set({
       ...state,
       phase: 'answered',
-      selectedOptionId: optionId,
-      wasCorrect: optionId === null ? null : correct.has(optionId),
+      selectedOptionIds: [...chosen],
+      wasCorrect:
+        chosen.length === 0
+          ? null
+          : chosen.length === correct.size && chosen.every((id) => correct.has(id)),
       explanation: card.explanation,
       source: card.source,
       ratings,
@@ -181,7 +201,7 @@ export function createReviewSession(options: ReviewSessionOptions): ReviewSessio
         // The order stays as it was shown; only the marks change.
         options: state.card.options.map((option) => ({
           ...option,
-          mark: correct.has(option.id) ? 'correct' : option.id === optionId ? 'wrong' : 'none',
+          mark: correct.has(option.id) ? 'correct' : chosen.includes(option.id) ? 'wrong' : 'none',
         })),
       },
     });
@@ -193,11 +213,30 @@ export function createReviewSession(options: ReviewSessionOptions): ReviewSessio
 
     selectOption(optionId) {
       const state = store.getState();
-      if (state.card?.options.some((option) => option.id === optionId)) answer(optionId);
+      const card = state.card;
+      if (state.phase !== 'question' || !card) return;
+      if (!card.options.some((option) => option.id === optionId)) return;
+      if (card.answerCount <= 1) {
+        answer([optionId]);
+        return;
+      }
+      const selected = state.selectedOptionIds;
+      if (selected.includes(optionId)) {
+        store.set({ ...state, selectedOptionIds: selected.filter((id) => id !== optionId) });
+      } else if (selected.length < card.answerCount) {
+        store.set({ ...state, selectedOptionIds: [...selected, optionId] });
+      }
+    },
+
+    check() {
+      const state = store.getState();
+      if (state.phase !== 'question' || !state.card || state.card.answerCount <= 1) return;
+      if (state.selectedOptionIds.length !== state.card.answerCount) return;
+      answer(state.selectedOptionIds);
     },
 
     reveal() {
-      answer(null);
+      answer([]);
     },
 
     rate(rating) {

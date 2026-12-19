@@ -183,4 +183,52 @@ describe('Review screen', () => {
     // With one collection on show, its name is not repeated on the card.
     expect(await reviewCard(page).locator('.chip').allTextContents()).toEqual(['prompt caching']);
   });
+
+  it('reviews a question with two answers: select two, then check (F22)', async () => {
+    const page = await withTwoCards();
+    await page
+      .getByRole('navigation', { name: 'Collections' })
+      .getByRole('button', { name: /^Notes/ })
+      .click();
+    const editor = page.getByRole('complementary', { name: 'Edit card' });
+    await page.getByRole('button', { name: 'How long does a cache entry live?' }).click();
+    await editor.getByLabel('More than one correct answer').check();
+    await editor.getByLabel('Option 2 is correct').check();
+    await editor.getByRole('button', { name: 'Save changes' }).click();
+    await expect
+      .poll(() => editor.getByRole('button', { name: 'Save changes' }).isDisabled())
+      .toBe(true);
+
+    await sections(page).getByRole('button', { name: 'Review' }).click();
+    await page.getByText('2 due today · 0 reviewed').waitFor();
+    // The other card may come first: answer it and go on.
+    if (
+      (await reviewCard(page).getByRole('heading').textContent()) !==
+      'How long does a cache entry live?'
+    ) {
+      await options(page).first().click();
+      await ratings(page)
+        .getByRole('button', { name: /^Easy · / })
+        .click();
+      await page.getByText('1 due today · 1 reviewed').waitFor();
+    }
+    await reviewCard(page).getByText('Choose 2.').waitFor();
+    const check = page.getByRole('button', { name: 'Check' });
+    expect(await check.getAttribute('aria-disabled')).toBe('true');
+    await reviewCard(page)
+      .getByRole('button', { name: /Five minutes, renewed by each read/ })
+      .click();
+    await reviewCard(page)
+      .getByRole('button', { name: /Twenty-four hours/ })
+      .click();
+    await expect.poll(() => check.getAttribute('aria-disabled')).toBe('false');
+    await page.keyboard.press('Enter');
+    await reviewCard(page).getByText('Your answer').waitFor();
+    await reviewCard(page).getByText('Missed').waitFor();
+    expect(await reviewCard(page).locator('.review-option.correct').count()).toBe(2);
+    await page
+      .getByRole('status')
+      .getByText(/^Not correct\. The correct answers: /)
+      .waitFor({ state: 'attached' });
+  });
 });

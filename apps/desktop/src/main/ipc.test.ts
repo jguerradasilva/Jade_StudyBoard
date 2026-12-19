@@ -14,6 +14,7 @@ import {
   listReviewLogs,
   RecordNotFoundError,
   saveCapture,
+  updateCard,
   updateGenerationProfile,
   type CapturedPage,
   type CardEditResult,
@@ -1910,7 +1911,11 @@ describe('review calls', () => {
     expect(JSON.stringify(question)).not.toContain('correctOptionIds');
 
     const answered = await call('review:answer', { optionId: 'c' });
-    expect(answered).toMatchObject({ phase: 'answered', selectedOptionId: 'c', wasCorrect: false });
+    expect(answered).toMatchObject({
+      phase: 'answered',
+      selectedOptionIds: ['c'],
+      wasCorrect: false,
+    });
     expect(
       Object.fromEntries(answered.card?.options.map((option) => [option.id, option.mark]) ?? []),
     ).toEqual({ a: 'correct', b: 'none', c: 'wrong', d: 'none' });
@@ -1925,6 +1930,23 @@ describe('review calls', () => {
     expect(answered.card?.options.map((option) => option.id)).toEqual(
       question.card?.options.map((option) => option.id),
     );
+  });
+
+  it('checks a question with two answers once two options are selected (F22)', async () => {
+    const { call, context, cards } = reviewing();
+    const card = cards[0];
+    if (!card) throw new Error('no card');
+    updateCard(context, card.id, { ...content('First?'), correctOptionIds: ['a', 'b'] });
+    const question = await call('review:start', { collectionId: null });
+    expect(question.card).toMatchObject({ question: 'First?', answerCount: 2 });
+    await call('review:answer', { optionId: 'a' });
+    expect(await call('review:check', null)).toMatchObject({ phase: 'question' });
+    await call('review:answer', { optionId: 'b' });
+    expect(await call('review:check', null)).toMatchObject({
+      phase: 'answered',
+      selectedOptionIds: ['a', 'b'],
+      wasCorrect: true,
+    });
   });
 
   it('records a rating with the id of this device and moves on to the next card', async () => {

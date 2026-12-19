@@ -223,6 +223,8 @@ export interface IpcContract {
   'review:start': { input: { collectionId: string | null }; output: ReviewState };
   /** Answers the card on show (F13). The state then carries the marks and the explanation. */
   'review:answer': { input: { optionId: string }; output: ReviewState };
+  /** Answers a card with several answers (F22) once as many options are selected. */
+  'review:check': { input: null; output: ReviewState };
   /** Shows the answer without a choice (F28). */
   'review:reveal': { input: null; output: ReviewState };
   /** Rates the card on show (F14) and gives the next one. */
@@ -288,6 +290,7 @@ const CHANNELS: Record<IpcChannel, true> = {
   'cards:openSource': true,
   'review:start': true,
   'review:answer': true,
+  'review:check': true,
   'review:reveal': true,
   'review:rate': true,
   'review:openSource': true,

@@ -808,6 +808,14 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
         return session.getState();
       },
     },
+    'review:check': {
+      input: noInput,
+      run: () => {
+        const session = reviewNow();
+        session.check();
+        return session.getState();
+      },
+    },
     'review:reveal': {
       input: noInput,
       run: () => {
