@@ -115,7 +115,8 @@ export function ReviewScreen() {
         <Done reviewed={state.reviewed} hasCollections={summary.collections.length > 0} />
       ) : (
         <>
-          <ScrollView contentContainerStyle={common.content}>
+          {/* A new card starts at the top; the answer of the same card keeps the scroll. */}
+          <ScrollView key={state.card.id} contentContainerStyle={common.content}>
             <CardView
               state={state}
               onSelect={(optionId) => {
@@ -322,28 +323,31 @@ function ScopePicker({
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close">
-        <View style={[common.card, styles.sheet]}>
+        {/* Touches on the sheet stay on the sheet: only the backdrop closes it. */}
+        <View style={[common.card, styles.sheet]} onStartShouldSetResponder={() => true}>
           <Text style={common.heading} accessibilityRole="header">
             Review
           </Text>
-          {entries.map((entry) => (
-            <Pressable
-              key={entry.id ?? 'all'}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: entry.id === current }}
-              onPress={() => {
-                onChoose(entry.id);
-              }}
-              style={({ pressed }) => [
-                styles.scopeEntry,
-                entry.id === current && styles.scopeEntrySelected,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text style={common.body}>{entry.name}</Text>
-              {entry.count !== null && <Text style={common.muted}>{String(entry.count)}</Text>}
-            </Pressable>
-          ))}
+          <ScrollView>
+            {entries.map((entry) => (
+              <Pressable
+                key={entry.id ?? 'all'}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: entry.id === current }}
+                onPress={() => {
+                  onChoose(entry.id);
+                }}
+                style={({ pressed }) => [
+                  styles.scopeEntry,
+                  entry.id === current && styles.scopeEntrySelected,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={common.body}>{entry.name}</Text>
+                {entry.count !== null && <Text style={common.muted}>{String(entry.count)}</Text>}
+              </Pressable>
+            ))}
+          </ScrollView>
         </View>
       </Pressable>
     </Modal>
@@ -437,7 +441,7 @@ const styles = StyleSheet.create({
     padding: SPACING.large,
     backgroundColor: 'rgba(21, 23, 28, 0.4)',
   },
-  sheet: { gap: SPACING.small },
+  sheet: { gap: SPACING.small, maxHeight: '85%' },
   scopeEntry: {
     minHeight: MIN_TOUCH_TARGET,
     flexDirection: 'row',

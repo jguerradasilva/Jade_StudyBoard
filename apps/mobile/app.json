@@ -9,9 +9,20 @@
     "platforms": ["android"],
     "android": {
       "package": "io.github.jguerradasilva.jadeflashcards",
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "allowBackup": true
     },
-    "plugins": ["expo-router", "expo-sqlite", "expo-secure-store"],
+    "plugins": [
+      "expo-router",
+      "expo-sqlite",
+      [
+        "expo-secure-store",
+        {
+          "configureAndroidBackup": false
+        }
+      ],
+      "./plugins/with-backup-rules.js"
+    ],
     "experiments": {
       "typedRoutes": false
     }
