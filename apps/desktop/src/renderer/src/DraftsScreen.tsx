@@ -600,9 +600,13 @@ export function DraftsScreen({
     setChecking(true);
     setNotice(null);
     try {
-      const result = await call('drafts:checkQuality', { captureId: state.captureId });
+      // The check reads the stored drafts, so what was typed in the editor is stored first.
+      const current = await flush();
+      if (!current) return;
+      const result = await call('drafts:checkQuality', { captureId: current.captureId });
       if (result.ok) {
-        show(result.state, null);
+        // Only the verdicts change: the editor keeps its draft and its working copy.
+        setState(result.state);
         setError(null);
         setNotice({
           text:

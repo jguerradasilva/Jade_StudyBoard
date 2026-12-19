@@ -262,9 +262,17 @@ describe('Drafts screen', () => {
       .click();
     await page.getByRole('heading', { level: 1, name: '2 drafts · Notes' }).waitFor();
 
+    // An edit not yet stored goes into the check and stays in the editor.
+    await rows(page).nth(1).locator('.row-button').click();
+    await editor(page).getByLabel('Question').fill('What is rendered first, tools or system?');
     await page.getByRole('button', { name: 'Check quality' }).click();
     await page.getByRole('status').getByText('Checked 2 drafts: 1 looks weak.').waitFor();
+    expect(JSON.stringify(log().requests[1]?.messages)).toContain('tools or system?');
+    expect(await editor(page).getByLabel('Question').inputValue()).toBe(
+      'What is rendered first, tools or system?',
+    );
     expect(await rows(page).getByText('Weak').count()).toBe(1);
+    await rows(page).nth(0).locator('.row-button').click();
     await editor(page).getByText('The quality check found no problem.').waitFor();
     await rows(page).nth(1).locator('.row-button').click();
     await editor(page).getByText('Two options could both be right.').waitFor();
