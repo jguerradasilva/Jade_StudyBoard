@@ -109,6 +109,15 @@ export const EXTERNAL_LINKS = {
 
 export type ExternalLink = keyof typeof EXTERNAL_LINKS;
 
+/** Chats the assistant pane of the study browser opens by name (ADR 024). */
+export const ASSISTANT_SITES = {
+  claude: 'https://claude.ai/new',
+  chatgpt: 'https://chatgpt.com/',
+  gemini: 'https://gemini.google.com/app',
+} as const;
+
+export type AssistantSite = keyof typeof ASSISTANT_SITES;
+
 export interface ReminderPreference {
   enabled: boolean;
   /** `HH:MM`, 24-hour clock, local time. */
@@ -190,6 +199,16 @@ export interface IpcContract {
     output: null;
   };
   'capture:state': { input: null; output: CaptureBrowserState };
+  /** The assistant pane of the study browser (ADR 024): placed and navigated, never read. */
+  'assistant:show': { input: { bounds: ViewBounds }; output: null };
+  'assistant:hide': { input: null; output: null };
+  'assistant:navigate': { input: { address: string }; output: NavigateResult };
+  'assistant:open': { input: { site: AssistantSite }; output: null };
+  'assistant:history': {
+    input: { action: 'back' | 'forward' | 'reload' | 'stop' };
+    output: null;
+  };
+  'assistant:state': { input: null; output: CaptureBrowserState };
   /**
    * Captures the page on show. Refused with `consent-needed` until the user has confirmed the
    * site (F23). The capture waits in the main process until it is kept or discarded.
@@ -329,6 +348,12 @@ const CHANNELS: Record<IpcChannel, true> = {
   'capture:navigate': true,
   'capture:history': true,
   'capture:state': true,
+  'assistant:show': true,
+  'assistant:hide': true,
+  'assistant:navigate': true,
+  'assistant:open': true,
+  'assistant:history': true,
+  'assistant:state': true,
   'capture:run': true,
   'capture:confirmConsent': true,
   'capture:discard': true,
@@ -387,6 +412,7 @@ export type IpcResult<Value> =
 /** What the main process tells the app window without being asked. */
 export interface IpcEvents {
   'capture:stateChanged': CaptureBrowserState;
+  'assistant:stateChanged': CaptureBrowserState;
   /** The user clicked the daily reminder (F21). */
   'reminder:clicked': null;
   /** A sync ran: the data may have changed. */
@@ -399,6 +425,7 @@ export type IpcEvent = keyof IpcEvents;
 
 const EVENTS: Record<IpcEvent, true> = {
   'capture:stateChanged': true,
+  'assistant:stateChanged': true,
   'reminder:clicked': true,
   'sync:changed': true,
   'chat:prompt': true,

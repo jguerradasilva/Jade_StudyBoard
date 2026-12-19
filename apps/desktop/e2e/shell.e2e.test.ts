@@ -36,6 +36,7 @@ describe('desktop shell', () => {
       'Review',
       'Create',
       'Drafts',
+      'Browser',
       'Stats',
       'Settings',
     ]);

@@ -36,6 +36,8 @@ interface CreateScreenProps {
   active: boolean;
   summary: WorkspaceSummary;
   hasKey: boolean;
+  /** A dialog of the app is on show: the capture browser would cover it, so it steps aside. */
+  covered: boolean;
   banner: ReactNode;
   onDrafted: (result: DraftCreateResult & { ok: true }) => void;
   onOpenSettings: () => void;
@@ -362,6 +364,7 @@ export function CreateScreen({
   active,
   summary,
   hasKey,
+  covered,
   banner,
   onDrafted,
   onOpenSettings,
@@ -416,7 +419,9 @@ export function CreateScreen({
   const [draftProblem, setDraftProblem] = useState<Problem | null>(null);
 
   const hasPage = browser.url !== '' || browser.loading;
-  const stage = useBrowserStage(active && mode === 'page' && hasPage && browser.loadError === null);
+  const stage = useBrowserStage(
+    active && !covered && mode === 'page' && hasPage && browser.loadError === null,
+  );
 
   // The chosen collection, or the first one while none is chosen or the chosen one is gone.
   const collections = summary.collections;

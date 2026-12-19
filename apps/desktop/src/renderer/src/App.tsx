@@ -4,7 +4,8 @@ import type { ApiKeyStatus } from '../../shared/ipc';
 import { call, messageOf } from './api';
 import { ApiKeySetup } from './ApiKeySetup';
 import { CollectionScreen, type UnsavedCollectionEdits } from './CollectionScreen';
-import { ChatPromptDialog } from './ChatPromptDialog';
+import { BrowserScreen, type BrowserLayout } from './BrowserScreen';
+import { ChatPromptDialog, useChatPrompt } from './ChatPromptDialog';
 import { CreateScreen } from './CreateScreen';
 import { DraftsScreen, type UnsavedDraftEdit } from './DraftsScreen';
 import { ReviewScreen } from './ReviewScreen';
@@ -58,6 +59,15 @@ export function App() {
   /** Goes up on each click of the daily reminder: the review starts again from what is due now. */
   const [reviewRun, setReviewRun] = useState(0);
   const { summary, error, refresh } = useWorkspace();
+  // The chat mode (ADR 022): the waiting prompt is a dialog, or a bar of the study browser when
+  // the user chose to answer it next to the assistant pane (ADR 024).
+  const chatPrompt = useChatPrompt();
+  const [chatDocked, setChatDocked] = useState(false);
+  const [browserLayout, setBrowserLayout] = useState<BrowserLayout>('both');
+  const chatPromptId = chatPrompt?.id ?? null;
+  useEffect(() => {
+    setChatDocked(false);
+  }, [chatPromptId]);
   const apiKey = useApiKeyStatus();
   const syncState = useSync(
     useCallback(() => {
@@ -114,9 +124,28 @@ export function App() {
     );
   }
 
+  const relayOnShow = chatPrompt !== null && chatDocked && view.name === 'browser';
+  // A dialog of this page would sit under the web views of the browsers, so they step aside.
+  const dialogOnShow = chatPrompt !== null && !relayOnShow;
+
   return (
     <div className="workspace">
-      <ChatPromptDialog />
+      {chatPrompt && !relayOnShow && (
+        <ChatPromptDialog
+          key={chatPrompt.id}
+          pending={chatPrompt}
+          onOpenHere={() => {
+            setChatDocked(true);
+            if (browserLayout === 'lesson') setBrowserLayout('both');
+            void call('assistant:state', null)
+              .then((state) =>
+                state.url === '' ? call('assistant:open', { site: 'claude' }) : null,
+              )
+              .catch(() => undefined);
+            setView({ name: 'browser' });
+          }}
+        />
+      )}
       <Sidebar
         view={view}
         summary={summary}
@@ -134,6 +163,7 @@ export function App() {
         requestedCollectionId={view.name === 'create' ? (view.collectionId ?? null) : null}
         summary={summary}
         hasKey={canAskClaude}
+        covered={dialogOnShow}
         banner={banner}
         onDrafted={() => {
           void refresh().then(() => {
@@ -199,6 +229,20 @@ export function App() {
             void refresh().then(() => {
               setView({ name: 'review' });
             });
+          }}
+        />
+      )}
+      {view.name === 'browser' && (
+        <BrowserScreen
+          layout={browserLayout}
+          onLayoutChange={setBrowserLayout}
+          covered={dialogOnShow}
+          relay={relayOnShow ? chatPrompt : null}
+          onUndockRelay={() => {
+            setChatDocked(false);
+          }}
+          onCreateCards={() => {
+            setView({ name: 'create' });
           }}
         />
       )}

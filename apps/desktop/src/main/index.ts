@@ -27,7 +27,12 @@ import {
 } from 'electron';
 import type { IpcMainInvokeEvent, Session } from 'electron';
 
-import { createCaptureBrowser, guardCaptureContents, isCaptureContents } from './capture/browser';
+import {
+  createAssistantBrowser,
+  createCaptureBrowser,
+  guardCaptureContents,
+  isCaptureContents,
+} from './capture/browser';
 import { createCaptureFiles } from './capture/files';
 import { thumbnailOf } from './capture/thumbnail';
 import { openDatabase, systemClock, systemRandom, type OpenDatabase } from './database';
@@ -270,6 +275,12 @@ function start(): void {
         if (mainWindow && !mainWindow.isDestroyed()) {
           mainWindow.webContents.send('capture:stateChanged' satisfies IpcEvent, state);
         }
+      },
+    }),
+    assistantBrowser: createAssistantBrowser({
+      window: () => mainWindow,
+      onState: (state) => {
+        sendToWindow('assistant:stateChanged', state);
       },
     }),
   });

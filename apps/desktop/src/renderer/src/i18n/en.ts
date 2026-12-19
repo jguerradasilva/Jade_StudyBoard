@@ -28,6 +28,7 @@ export const en = {
     review: 'Review',
     create: 'Create',
     drafts: 'Drafts',
+    browser: 'Browser',
     stats: 'Stats',
     settings: 'Settings',
     toReview: 'cards to review today',
@@ -64,6 +65,7 @@ export const en = {
     copyPrompt: 'Copy prompt',
     pasteStep: 'Paste it into a new chat with Claude and send it.',
     openClaude: 'Open claude.ai',
+    openHere: 'Open the chat here',
     answerStep: "Copy Claude's whole reply and paste it here.",
     imagesLeftOut: (n: number) =>
       `${String(n)} image${n === 1 ? ' is' : 's are'} left out: the chat mode sends text only.`,
@@ -434,6 +436,24 @@ export const en = {
       `Discard all ${count(n, 'draft', 'drafts')} and this capture? Nothing is saved to the collection.`,
     discardThem: 'Discard them',
     draft: 'Draft',
+  },
+  browser: {
+    title: 'Browser',
+    layout: 'Panes on show',
+    layouts: { both: 'Both', lesson: 'Lesson', assistant: 'Assistant' },
+    lesson: 'Lesson',
+    assistant: 'Assistant',
+    createCards: 'Create cards from this page',
+    openChat: 'Open a chat',
+    addressPlaceholder: 'Type a web address',
+    lessonEmpty: 'Open the lesson you are studying.',
+    lessonHint:
+      'This is the same browser as in Create: a page opened here is ready to capture there, and a sign-in holds in both.',
+    assistantEmpty: 'Open a chat next to the lesson.',
+    assistantHint:
+      'Pick Claude, ChatGPT or Gemini above and sign in as you would in any browser. The app never reads this page: you copy and paste.',
+    relayPlaceholder: "Paste the chat's whole reply here",
+    relayDetails: 'Show steps',
   },
   // @end
 };

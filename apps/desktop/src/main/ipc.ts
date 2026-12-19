@@ -92,6 +92,8 @@ import {
   type ApiKeyCheck,
   type AppInfo,
   type ExternalLink,
+  ASSISTANT_SITES,
+  type AssistantSite,
   type IpcChannel,
   type PreferencesView,
   type IpcInput,
@@ -102,7 +104,7 @@ import type { CaptureOutcome, CollectionDetails } from '../shared/capture';
 import type { DraftsState } from '../shared/drafts';
 import type { CaptureFiles } from './capture/files';
 import type { UserFiles } from './user-files';
-import type { CaptureBrowser, PageCapture, StoredImage } from './capture/service';
+import type { CaptureBrowser, PageCapture, StoredImage, WebPaneBrowser } from './capture/service';
 import { isWebUrl, toWebUrl } from '@jade/core';
 import type { KeyVault } from './key-vault';
 import { mainMessages } from './messages';
@@ -125,6 +127,8 @@ export interface IpcServices {
   /** The save and open dialogs of the system, for export and import (F17). */
   userFiles: UserFiles;
   captureBrowser: CaptureBrowser;
+  /** The second pane of the study browser (ADR 024). */
+  assistantBrowser: WebPaneBrowser;
   /** Where the images of a stored capture are kept. */
   captureFiles: CaptureFiles;
   /** A small picture of an image as a `data:` address. Null when it cannot be shown. */
@@ -248,6 +252,7 @@ const KEY_SETUP_POSTPONED = 'desktop.apiKeySetupPostponed';
 const MAX_KEY_INPUT_LENGTH = 2048;
 
 const LINK_NAMES = Object.keys(EXTERNAL_LINKS) as [ExternalLink, ...ExternalLink[]];
+const ASSISTANT_SITE_NAMES = Object.keys(ASSISTANT_SITES) as [AssistantSite, ...AssistantSite[]];
 
 /** Longer than any id of the app (a prefix and a ULID, or a UUID). */
 const MAX_ID_LENGTH = 64;
@@ -268,6 +273,7 @@ const MAX_CLIPBOARD_LENGTH = 4_000_000;
 
 export function createIpcHandlers(services: IpcServices): IpcHandlers {
   const { context, appInfo, keyVault, createClaudeApi, openExternal, captureBrowser } = services;
+  const { assistantBrowser } = services;
   const { captureFiles, thumbnailOf, reportError, deviceId, random, userFiles } = services;
   const { syncer, pickFolder, chat, writeClipboard, systemLocale } = services;
   setLocale(interfaceLanguage(context, systemLocale));
@@ -529,6 +535,56 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
     'capture:state': {
       input: noInput,
       run: () => captureBrowser.state(),
+    },
+    'assistant:show': {
+      input: z.strictObject({
+        bounds: z.strictObject({
+          x: coordinate,
+          y: coordinate,
+          width: coordinate,
+          height: coordinate,
+        }),
+      }),
+      run: ({ bounds }) => {
+        assistantBrowser.show(bounds);
+        return null;
+      },
+    },
+    'assistant:hide': {
+      input: noInput,
+      run: () => {
+        assistantBrowser.hide();
+        return null;
+      },
+    },
+    'assistant:navigate': {
+      input: z.strictObject({ address: z.string().max(MAX_ADDRESS_LENGTH) }),
+      run: ({ address }) => {
+        const url = toWebUrl(address);
+        if (url === null) {
+          return { ok: false, message: mainMessages().enterAddress };
+        }
+        assistantBrowser.load(url);
+        return { ok: true, url };
+      },
+    },
+    'assistant:open': {
+      input: z.strictObject({ site: z.enum(ASSISTANT_SITE_NAMES) }),
+      run: ({ site }) => {
+        assistantBrowser.load(ASSISTANT_SITES[site]);
+        return null;
+      },
+    },
+    'assistant:history': {
+      input: z.strictObject({ action: z.enum(['back', 'forward', 'reload', 'stop']) }),
+      run: ({ action }) => {
+        assistantBrowser.history(action);
+        return null;
+      },
+    },
+    'assistant:state': {
+      input: noInput,
+      run: () => assistantBrowser.state(),
     },
     'capture:run': {
       input: z.strictObject({ screenshot: z.enum(['none', 'visible', 'full']) }),
