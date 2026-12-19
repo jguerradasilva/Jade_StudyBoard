@@ -49,6 +49,8 @@ function useApiKeyStatus() {
 export function App() {
   const [view, setView] = useState<View>({ name: 'review' });
   const [setupClosed, setSetupClosed] = useState(false);
+  /** Goes up on each click of the daily reminder: the review starts again from what is due now. */
+  const [reviewRun, setReviewRun] = useState(0);
   const { summary, error, refresh } = useWorkspace();
   const apiKey = useApiKeyStatus();
   // Outlives the Drafts screen, which is taken down while another section is on show.
@@ -63,6 +65,7 @@ export function App() {
     () =>
       window.jade.on('reminder:clicked', () => {
         void refresh();
+        setReviewRun((run) => run + 1);
         setView({ name: 'review' });
       }),
     [refresh],
@@ -131,6 +134,7 @@ export function App() {
       />
       {view.name === 'review' && (
         <ReviewScreen
+          key={reviewRun}
           summary={summary}
           banner={banner}
           collectionId={view.collectionId ?? null}

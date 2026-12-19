@@ -2,6 +2,7 @@ node_modules
 dist
 out
 coverage
+.expo
 pnpm-lock.yaml
 # Documents and the prototype are written by hand; Prettier only formats code and config.
 docs

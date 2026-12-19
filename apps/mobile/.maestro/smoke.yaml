@@ -1,0 +1,17 @@
+# Smoke test on a phone or emulator with a development or preview build installed:
+#   maestro test apps/mobile/.maestro/smoke.yaml
+appId: io.github.jguerradasilva.jadeflashcards
+---
+- launchApp:
+    clearState: true
+- assertVisible: 'Review'
+- assertVisible: 'Nothing to review today'
+- tapOn: 'Collections'
+- tapOn: 'Collection name'
+- inputText: 'Biology'
+- tapOn: 'Create collection'
+- assertVisible: 'Biology'
+- tapOn: 'New import'
+- assertVisible: 'Draft cards from a page or from text'
+- tapOn: 'Settings'
+- assertVisible: 'Jade Flashcards'

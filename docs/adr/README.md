@@ -32,3 +32,4 @@ First ADRs to write: 001 build strategy (D16, D17), 002 monorepo and core bounda
 | [007](007-desktop-process-model-and-ipc.md) | Desktop process model, IPC contract and window security | proposed |
 | [008](008-collection-import-semantics.md) | Collection import semantics | proposed |
 | [009](009-device-preferences-and-daily-reminder.md) | Device preferences and the daily reminder | proposed |
+| [010](010-android-app-shell.md) | Android app shell | proposed |

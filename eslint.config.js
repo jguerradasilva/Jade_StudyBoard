@@ -27,7 +27,14 @@ const platformImports = [
 
 export default defineConfig(
   {
-    ignores: ['**/node_modules/**', '**/dist/**', '**/out/**', 'coverage/**', 'spikes/**'],
+    ignores: [
+      '**/node_modules/**',
+      '**/dist/**',
+      '**/out/**',
+      '**/.expo/**',
+      'coverage/**',
+      'spikes/**',
+    ],
   },
   js.configs.recommended,
   {

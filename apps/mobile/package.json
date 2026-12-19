@@ -2,6 +2,39 @@
   "name": "@jade/mobile",
   "private": true,
   "version": "0.0.0",
-  "description": "Expo / React Native app for Android (Focus layout). Placeholder until the mobile shell issue.",
-  "license": "UNLICENSED"
+  "description": "Expo / React Native app for Android (Focus layout).",
+  "license": "UNLICENSED",
+  "main": "expo-router/entry",
+  "scripts": {
+    "start": "expo start",
+    "android": "expo run:android",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "bundle:check": "expo export --platform android --output-dir .expo/bundle-check"
+  },
+  "dependencies": {
+    "@jade/core": "workspace:*",
+    "drizzle-orm": "^0.45.4",
+    "expo": "~58.1.4",
+    "expo-constants": "~58.0.16",
+    "expo-crypto": "~58.0.9",
+    "expo-dev-client": "~58.0.23",
+    "expo-linking": "~58.0.17",
+    "expo-router": "~58.1.1",
+    "expo-sqlite": "~58.0.19",
+    "expo-status-bar": "~58.0.6",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-native": "0.88.2",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-screens": "~4.31.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@react-native/metro-config": "0.88.2",
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/react": "~19.3.0",
+    "better-sqlite3": "^13.2.0",
+    "typescript": "~6.0.3"
+  }
 }

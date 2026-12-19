@@ -1,0 +1,19 @@
+{
+  "expo": {
+    "name": "Jade Flashcards",
+    "slug": "jade-flashcards",
+    "scheme": "jade",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "platforms": ["android"],
+    "android": {
+      "package": "io.github.jguerradasilva.jadeflashcards",
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": ["expo-router", "expo-sqlite"],
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}
