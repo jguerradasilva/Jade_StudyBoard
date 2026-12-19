@@ -26,5 +26,8 @@ export default defineConfig({
       rolldownOptions: { input: join(import.meta.dirname, 'src/renderer/index.html') },
     },
     plugins: [react()],
+    // The mobile app pins another React, so node_modules can hold more than one copy; the
+    // window must load exactly one, or hooks break.
+    resolve: { dedupe: ['react', 'react-dom'] },
   },
 });
