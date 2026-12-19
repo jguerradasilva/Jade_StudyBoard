@@ -146,7 +146,7 @@ describe('Collection screen', () => {
 
     // It is the edit of this collection: opening and editing a card of another one leaves it.
     await createCollection(page, 'Other');
-    await page.getByRole('main').getByRole('button', { name: 'Add cards' }).click();
+    await page.getByRole('main').getByRole('button', { name: 'Add cards' }).first().click();
     await page.getByRole('toolbar', { name: 'Capture browser' }).waitFor();
     await pasteText(page);
     await draft(page);
