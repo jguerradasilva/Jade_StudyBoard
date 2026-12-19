@@ -6,6 +6,7 @@ import { readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises
 import { join } from 'node:path';
 
 import { isSyncFileName, MAX_SYNC_FILE_BYTES, type SyncFolderAccess } from '@jade/core';
+import { mainMessages } from './messages';
 
 export function createSyncAccess(): SyncFolderAccess {
   return {
@@ -38,11 +39,11 @@ export function createSyncAccess(): SyncFolderAccess {
 export function describeSyncError(error: unknown): string {
   const code = (error as { code?: unknown } | null)?.code;
   if (code === 'ENOENT' || code === 'ENOTDIR') {
-    return 'The sync folder cannot be found. Check that the drive is connected, or choose the folder again.';
+    return mainMessages().syncFolderMissing;
   }
   if (code === 'EACCES' || code === 'EPERM') {
-    return 'Jade Flashcards may not read or write the sync folder. Check its permissions.';
+    return mainMessages().syncFolderDenied;
   }
-  if (code === 'ENOSPC') return 'The disk of the sync folder is full.';
-  return 'The sync folder could not be read or written.';
+  if (code === 'ENOSPC') return mainMessages().syncDiskFull;
+  return mainMessages().syncFolderFailed;
 }

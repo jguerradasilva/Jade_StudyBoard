@@ -24,6 +24,7 @@ import {
   type CollectionCardsView,
   type MessageResponse,
   type ReviewState,
+  setLocale,
 } from '@jade/core';
 import { createFakeClaudeApi, makeResponse } from '@jade/core/testing/fake-claude';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -279,6 +280,7 @@ function setup(
     }),
     pickFolder: () => Promise.resolve(syncFolders.picked),
     chat,
+    systemLocale: 'en-US',
     writeClipboard: (text) => {
       clipboard.push(text);
     },
@@ -520,6 +522,32 @@ describe('API key calls', () => {
 });
 
 describe('preference calls', () => {
+  it('switches the interface language, its own messages included (ADR 023)', async () => {
+    const dispatch = createIpcDispatcher(setup().handlers);
+    try {
+      expect(await dispatch('preferences:setLanguage', { language: 'pt-BR' })).toMatchObject({
+        ok: true,
+        value: { language: 'pt-BR', locale: 'pt-BR' },
+      });
+      expect(await dispatch('preferences:get', null)).toMatchObject({
+        value: { vias: [{ id: 'api', label: 'Chave da API da Anthropic' }, { id: 'chat' }] },
+      });
+      expect(await dispatch('no:such-call', null)).toMatchObject({
+        ok: false,
+        message: 'Chamada desconhecida.',
+      });
+      expect(await dispatch('preferences:setLanguage', { language: 'fr' })).toMatchObject({
+        ok: false,
+        code: 'invalid-input',
+      });
+      expect(await dispatch('preferences:setLanguage', { language: null })).toMatchObject({
+        value: { language: null, locale: 'en' },
+      });
+    } finally {
+      setLocale('en');
+    }
+  });
+
   it('gives the tested models, Sonnet first, and keeps a choice', async () => {
     const dispatch = createIpcDispatcher(setup().handlers);
     expect(await dispatch('preferences:get', null)).toEqual({
@@ -536,6 +564,12 @@ describe('preference calls', () => {
           { id: 'chat', label: 'Claude chat (copy and paste)' },
         ],
         reminder: { enabled: false, time: '09:00' },
+        language: null,
+        locale: 'en',
+        languages: [
+          { id: 'en', label: 'English' },
+          { id: 'pt-BR', label: 'Português (Brasil)' },
+        ],
       },
     });
     expect(await dispatch('preferences:setModel', { model: 'claude-opus-5-5' })).toMatchObject({

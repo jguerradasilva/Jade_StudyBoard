@@ -11,6 +11,8 @@ import {
   MAX_DEVICE_NAME_LENGTH,
   redactKeys,
   type FolderSyncer,
+  resolveLocale,
+  setLocale,
 } from '@jade/core';
 import {
   app,
@@ -48,6 +50,7 @@ import {
   resolveRendererFile,
 } from './security';
 import type { IpcEvent, IpcEvents } from '../shared/ipc';
+import { mainMessages } from './messages';
 
 const QUIT_SYNC_TIMEOUT_MS = 5000;
 
@@ -180,14 +183,16 @@ function errorText(error: unknown): string {
 }
 
 function start(): void {
+  // Until the data is open, the system language; then the one chosen on this computer.
+  setLocale(resolveLocale(app.getLocale()));
   try {
     database = openDatabase(join(app.getPath('userData'), 'jade.db'));
   } catch (error) {
     dialog.showErrorBox(
-      'Jade Flashcards cannot open your data',
+      mainMessages().cannotOpenTitle,
       error instanceof DatabaseTooNewError
-        ? 'Your data was saved by a newer version of Jade Flashcards. Update the app and try again.'
-        : 'The database file could not be opened. Your data was not changed.',
+        ? mainMessages().dataTooNew
+        : mainMessages().databaseUnreadable,
     );
     app.exit(1);
     return;
@@ -230,6 +235,7 @@ function start(): void {
     deviceId,
     syncer: folderSyncer,
     chat,
+    systemLocale: app.getLocale(),
     writeClipboard: (text) => {
       void clipboard.writeText(text);
     },

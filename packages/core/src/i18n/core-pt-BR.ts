@@ -140,6 +140,12 @@ export const corePtBR: CoreMessages = {
     languageTag: 'precisa ser uma tag de idioma, como "en" ou "pt-BR"',
   },
   capture: {
+    paste: {
+      tooLong: 'o texto é longo demais',
+      tooManyParagraphs: 'o texto tem parágrafos demais',
+      noText: 'não há texto para ler',
+      unreadable: 'não foi possível ler o texto',
+    },
     pageCut: 'A página é muito longa: o final dela não foi lido.',
     frameCut: 'Um quadro incorporado é muito longo: o final dele não foi lido.',
     hidden: 'Conteúdo oculto',

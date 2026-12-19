@@ -139,6 +139,12 @@ export const coreEn = {
     languageTag: 'must be a language tag such as "en" or "pt-BR"',
   },
   capture: {
+    paste: {
+      tooLong: 'the text is too long',
+      tooManyParagraphs: 'the text has too many paragraphs',
+      noText: 'there is no text to read',
+      unreadable: 'the text could not be read',
+    },
     pageCut: 'The page is very long: the end of it was not read.',
     frameCut: 'An embedded frame is very long: the end of it was not read.',
     hidden: 'Hidden content',

@@ -14,6 +14,7 @@ import type { CaptureBrowser } from './service';
 import { isAllowedCaptureNavigation, isWebUrl } from '@jade/core';
 
 import { browserUserAgent } from './web-url';
+import { mainMessages } from '../messages';
 
 /** Kept on disk, so a sign-in lasts between runs. Separate from the session of the app. */
 export const CAPTURE_PARTITION = 'persist:capture';
@@ -141,7 +142,7 @@ export function createCaptureBrowser(options: CaptureBrowserOptions): CaptureBro
     });
     contents.on('did-fail-load', (_event, code, description, _url, isMainFrame) => {
       if (!isMainFrame || code === ERR_ABORTED) return;
-      loadError = `This page could not be loaded (${description || String(code)}).`;
+      loadError = mainMessages().pageNotLoaded(description || String(code));
       publish();
     });
     for (const event of [
@@ -210,7 +211,7 @@ export function createCaptureBrowser(options: CaptureBrowserOptions): CaptureBro
     capture: async (screenshot) => {
       const contents = view?.webContents;
       if (!contents || contents.isDestroyed() || !host) {
-        return { ok: false, message: 'Open a web page first.' };
+        return { ok: false, message: mainMessages().openPageFirst };
       }
       if (capturing) return { ok: false, message: 'A capture is already running.' };
       capturing = true;

@@ -15,6 +15,7 @@ import type { CapturedImageInfo, ScreenshotInfo, ScreenshotMode } from '../../sh
 import { decodeDataUrl, fitSize, readLimited, sliceTile, visiblePart } from './geometry';
 import type { PageCaptureResult, StoredImage } from './service';
 import { isWebUrl } from '@jade/core';
+import { mainMessages } from '../messages';
 
 const FRAME_TIMEOUT_MS = 15_000;
 const IMAGE_TIMEOUT_MS = 15_000;
@@ -243,7 +244,7 @@ async function captureImages(contents: WebContents, sources: readonly ImageSourc
     };
     images.push(info);
     if (position >= MAX_FETCHED_IMAGES) {
-      info.problem = 'Not read: the page has too many images.';
+      info.problem = mainMessages().tooManyImages;
       continue;
     }
     const original = source.src === null ? undefined : bySource.get(source.src);
@@ -281,7 +282,7 @@ async function captureImages(contents: WebContents, sources: readonly ImageSourc
       }
     }
     if (!stored) {
-      info.problem = `Could not be read (${problems.join('; ')}).`;
+      info.problem = mainMessages().imageUnreadable(problems.join('; '));
       continue;
     }
     info.mediaType = stored.mediaType;
@@ -344,13 +345,13 @@ export async function capturePage(
 ): Promise<PageCaptureResult> {
   const startedAt = options.clock.now();
   const url = contents.getURL();
-  if (!isWebUrl(url)) return { ok: false, message: 'Open a web page first.' };
+  if (!isWebUrl(url)) return { ok: false, message: mainMessages().openPageFirst };
 
   let before: PageMetrics;
   try {
     before = await pageMetrics(contents.mainFrame);
   } catch {
-    return { ok: false, message: 'The page did not answer. Reload it and try again.' };
+    return { ok: false, message: mainMessages().pageNoAnswer };
   }
 
   let screenshots: ScreenshotInfo[] = [];
@@ -380,7 +381,7 @@ export async function capturePage(
       frames: await extractFrames(contents),
     });
     if (!assembled.ok) {
-      return { ok: false, message: `This page could not be captured: ${assembled.error}.` };
+      return { ok: false, message: mainMessages().cannotCapture(assembled.error) };
     }
 
     const { images, imageData } = await captureImages(contents, assembled.imageSources);
@@ -391,15 +392,15 @@ export async function capturePage(
         screenshots = tiles.screenshots;
         screenshotData = tiles.screenshotData;
         screenshotsComplete = tiles.complete;
-        if (!tiles.complete) problems.push('The screenshot does not cover the whole page.');
+        if (!tiles.complete) problems.push(mainMessages().screenshotPartial);
       } catch {
         screenshotsComplete = false;
-        problems.push('The screenshot of the page could not be taken.');
+        problems.push(mainMessages().screenshotFailed);
       }
     }
 
     if (contents.getURL() !== url) {
-      return { ok: false, message: 'The page changed while it was being captured. Try again.' };
+      return { ok: false, message: mainMessages().pageChanged };
     }
     const capture: CapturedPage = {
       ...assembled.capture,
@@ -416,7 +417,7 @@ export async function capturePage(
       durationMs: options.clock.now().getTime() - startedAt.getTime(),
     };
   } catch (error) {
-    return { ok: false, message: `This page could not be captured (${messageOf(error)}).` };
+    return { ok: false, message: mainMessages().cannotCaptureBecause(messageOf(error)) };
   } finally {
     // Clips and tiles scroll the page: put it back where the user had it.
     await scrollTo(contents.mainFrame, before.scrollX, before.scrollY).catch(() => undefined);

@@ -22,7 +22,6 @@ import {
   createDrafter,
   type ChatRelayQueue,
   DRAFT_VIA,
-  DRAFT_VIA_LABELS,
   setDraftVia,
   draftFromCapture,
   editCard,
@@ -49,7 +48,6 @@ import {
   listCapturesWithDrafts,
   MAX_DRAFT_IMAGES,
   MAX_DRAFT_SCREENSHOTS,
-  IMPORT_TOO_LARGE_ISSUE,
   MAX_IMPORT_FILE_BYTES,
   needsDomainConsent,
   parseApiKey,
@@ -76,6 +74,14 @@ import {
   type RandomSource,
   type ReviewSession,
   type RobotsInfo,
+  draftViaLabels,
+  getLocale,
+  importTooLargeIssue,
+  interfaceLanguage,
+  LOCALE_NAMES,
+  LOCALES,
+  setLanguage,
+  setLocale,
 } from '@jade/core';
 import { z } from 'zod';
 
@@ -99,6 +105,7 @@ import type { UserFiles } from './user-files';
 import type { CaptureBrowser, PageCapture, StoredImage } from './capture/service';
 import { isWebUrl, toWebUrl } from '@jade/core';
 import type { KeyVault } from './key-vault';
+import { mainMessages } from './messages';
 
 interface Handler<C extends IpcChannel> {
   input: z.ZodType<IpcInput<C>>;
@@ -136,6 +143,8 @@ export interface IpcServices {
   chat: ChatRelayQueue;
   /** Puts a text on the system clipboard. */
   writeClipboard: (text: string) => void;
+  /** The language tag of the system, for the interface when the user chose none (ADR 023). */
+  systemLocale: string;
 }
 
 /** A capture waiting in the main process for the user to keep or drop it. */
@@ -260,7 +269,8 @@ const MAX_CLIPBOARD_LENGTH = 4_000_000;
 export function createIpcHandlers(services: IpcServices): IpcHandlers {
   const { context, appInfo, keyVault, createClaudeApi, openExternal, captureBrowser } = services;
   const { captureFiles, thumbnailOf, reportError, deviceId, random, userFiles } = services;
-  const { syncer, pickFolder, chat, writeClipboard } = services;
+  const { syncer, pickFolder, chat, writeClipboard, systemLocale } = services;
+  setLocale(interfaceLanguage(context, systemLocale));
 
   // The last capture, with its image bytes, until the user keeps or discards it. One at a time:
   // a new capture replaces the one before.
@@ -374,7 +384,7 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
       run: async () => {
         const key = await keyVault.read();
         if (key === null) {
-          return { ok: false, kind: 'missing', message: 'There is no API key on this computer.' };
+          return { ok: false, kind: 'missing', message: mainMessages().noKey };
         }
         return check(key);
       },
@@ -411,6 +421,14 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
       input: z.strictObject({ via: z.enum(DRAFT_VIA) }),
       run: ({ via }) => {
         setDraftVia(context, via);
+        return preferencesOf(context);
+      },
+    },
+    'preferences:setLanguage': {
+      input: z.strictObject({ language: z.enum(LOCALES).nullable() }),
+      run: ({ language }) => {
+        setLanguage(context, language);
+        setLocale(interfaceLanguage(context, systemLocale));
         return preferencesOf(context);
       },
     },
@@ -495,7 +513,7 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
         // Only the web: never a file, a page of the app or a script.
         const url = toWebUrl(address);
         if (url === null) {
-          return { ok: false, message: 'Enter a web address, for example example.com/lesson.' };
+          return { ok: false, message: mainMessages().enterAddress };
         }
         captureBrowser.load(url);
         return { ok: true, url };
@@ -518,7 +536,7 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
         const url = captureBrowser.currentUrl();
         const domain = url === null ? null : domainOf(url);
         if (url === null || domain === null) {
-          return { ok: false, reason: 'failed', message: 'Open a web page first.' };
+          return { ok: false, reason: 'failed', message: mainMessages().openPageFirst };
         }
         // Checked here, in the main process: the interface cannot skip the question (F23).
         if (needsDomainConsent(context, url)) {
@@ -539,7 +557,7 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
           return {
             ok: false,
             reason: 'failed',
-            message: 'The page changed while it was being captured. Try again.',
+            message: mainMessages().pageChanged,
           };
         }
         pending = {
@@ -647,7 +665,7 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
           return {
             ok: false,
             kind: 'stale-capture',
-            message: 'This capture is not available any more. Capture the page again.',
+            message: mainMessages().captureGone,
           };
         }
         const held = waiting.capture;
@@ -819,7 +837,7 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
         if (!opened.ok) {
           return {
             status: 'refused',
-            issues: [IMPORT_TOO_LARGE_ISSUE],
+            issues: [importTooLargeIssue()],
           };
         }
         const result = importCollection(context, opened.text);
@@ -912,7 +930,7 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
       run: async () => {
         const state = reviewNow().getState();
         if (state.phase !== 'answered' || !state.card || state.wasCorrect !== false) {
-          return { ok: false, kind: 'no-cards', message: 'The tutor helps after a wrong answer.' };
+          return { ok: false, kind: 'no-cards', message: mainMessages().tutorAfterWrong };
         }
         const cardId = state.card.id;
         contrastOffer = null;
@@ -958,13 +976,17 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
 }
 
 function preferencesOf(context: DbContext): PreferencesView {
-  const { draftModel, draftVia, reminder } = getDevicePreferences(context);
+  const { draftModel, draftVia, reminder, language } = getDevicePreferences(context);
+  const vias = draftViaLabels();
   return {
     draftModel,
     draftVia,
-    vias: DRAFT_VIA.map((id) => ({ id, label: DRAFT_VIA_LABELS[id] })),
+    vias: DRAFT_VIA.map((id) => ({ id, label: vias[id] })),
     models: DRAFT_MODELS.map((id) => ({ id, label: DRAFT_MODEL_LABELS[id] })),
     reminder,
+    language,
+    locale: getLocale(),
+    languages: LOCALES.map((id) => ({ id, label: LOCALE_NAMES[id] })),
   };
 }
 
@@ -975,7 +997,7 @@ function detailsOf(collection: Collection): CollectionDetails {
 /** The first problem of a value that broke a rule of core, as a sentence. */
 function firstIssue(error: z.ZodError): string {
   const message = error.issues[0]?.message.trim() ?? '';
-  if (message === '') return 'The value is not valid.';
+  if (message === '') return mainMessages().invalidValue;
   const sentence = message.charAt(0).toUpperCase() + message.slice(1);
   return /[.!?]$/.test(sentence) ? sentence : `${sentence}.`;
 }
@@ -998,7 +1020,7 @@ export function createIpcDispatcher(
     const handler: Handler<C> = handlers[channel];
     const input = handler.input.safeParse(raw);
     if (!input.success) {
-      return { ok: false, code: 'invalid-input', message: 'The call does not match the contract.' };
+      return { ok: false, code: 'invalid-input', message: mainMessages().badCall };
     }
     try {
       return { ok: true, value: await handler.run(input.data) };
@@ -1007,15 +1029,15 @@ export function createIpcDispatcher(
         return { ok: false, code: 'invalid-input', message: firstIssue(error) };
       }
       if (error instanceof RecordNotFoundError) {
-        return { ok: false, code: 'not-found', message: 'This item does not exist any more.' };
+        return { ok: false, code: 'not-found', message: mainMessages().itemGone };
       }
       onInternalError(channel, error);
-      return { ok: false, code: 'internal', message: 'Something went wrong. Please try again.' };
+      return { ok: false, code: 'internal', message: mainMessages().internal };
     }
   };
   return (channel, input) => {
     if (!isIpcChannel(channel)) {
-      return Promise.resolve({ ok: false, code: 'forbidden', message: 'Unknown call.' });
+      return Promise.resolve({ ok: false, code: 'forbidden', message: mainMessages().unknownCall });
     }
     return call(channel, input);
   };
@@ -1038,7 +1060,7 @@ export function registerIpc<Event>(
         return Promise.resolve({
           ok: false,
           code: 'forbidden',
-          message: 'This call is not allowed.',
+          message: mainMessages().forbiddenCall,
         });
       }
       return dispatch(channel, input);

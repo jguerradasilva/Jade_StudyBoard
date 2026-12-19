@@ -123,6 +123,12 @@ export interface PreferencesView {
   /** The tested models, the default first. */
   models: { id: string; label: string }[];
   reminder: ReminderPreference;
+  /** The interface language chosen on this computer, or null to follow the system (ADR 023). */
+  language: 'en' | 'pt-BR' | null;
+  /** The interface language in use. */
+  locale: 'en' | 'pt-BR';
+  /** The interface languages, each named in itself. */
+  languages: { id: 'en' | 'pt-BR'; label: string }[];
 }
 
 /** The sync folder of this computer, the last sync and the devices that took part (F25). */
@@ -144,13 +150,21 @@ export interface IpcContract {
   'preferences:setModel': { input: { model: string }; output: PreferencesView };
   'preferences:setReminder': { input: ReminderPreference; output: PreferencesView };
   'preferences:setDraftVia': { input: { via: 'api' | 'chat' }; output: PreferencesView };
+  /** Null follows the system language. The main process switches its own texts too. */
+  'preferences:setLanguage': {
+    input: { language: 'en' | 'pt-BR' | null };
+    output: PreferencesView;
+  };
   /**
    * The answer the user pasted from the Claude chat, for the prompt on show (ADR 022). Refused
    * with a message, the prompt kept, when it is not the asked JSON.
    */
   'chat:answer': { input: { text: string }; output: { ok: true } | { ok: false; message: string } };
   /** The prompt waiting for the Claude chat now, for a window that opens while one waits. */
-  'chat:pending': { input: null; output: { id: number; text: string; leftOutImages: number } | null };
+  'chat:pending': {
+    input: null;
+    output: { id: number; text: string; leftOutImages: number } | null;
+  };
   /** Puts a text on the system clipboard: the prompt for the Claude chat. */
   'clipboard:write': { input: { text: string }; output: null };
   /** Study statistics of one collection, or of all with null (MVP 2). */
@@ -293,6 +307,7 @@ const CHANNELS: Record<IpcChannel, true> = {
   'preferences:setModel': true,
   'preferences:setReminder': true,
   'preferences:setDraftVia': true,
+  'preferences:setLanguage': true,
   'chat:answer': true,
   'chat:pending': true,
   'clipboard:write': true,
