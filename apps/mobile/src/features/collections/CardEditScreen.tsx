@@ -17,7 +17,7 @@ import {
   type DbContext,
 } from '@jade/core';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useDatabase } from '../../db/DatabaseProvider';
@@ -50,6 +50,10 @@ export function CardEditScreen() {
     form !== null &&
     JSON.stringify(form) !== JSON.stringify(formOf(entry));
   useConfirmLeave(dirty, 'card');
+  // Leaves once the deletion turned the question off, so it is not asked about a deleted card.
+  useEffect(() => {
+    if (leaving) router.back();
+  }, [leaving]);
 
   if (entry === null || form === null) {
     return <Message title="This card is gone" body="It was deleted. Go back to the collection." />;
@@ -80,7 +84,6 @@ export function CardEditScreen() {
   const remove = () => {
     deleteCard(context, entry.card.id);
     setLeaving(true);
-    router.back();
   };
 
   return (
