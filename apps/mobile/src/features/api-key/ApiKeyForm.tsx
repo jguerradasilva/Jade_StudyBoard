@@ -89,7 +89,14 @@ export function ApiKeyForm({
         )}
       </Pressable>
       {onCancel !== undefined && (
-        <Pressable accessibilityRole="button" onPress={onCancel} style={styles.secondary}>
+        // A key being checked is stored when the check passes: cancelling then would not stop it.
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ disabled: checking }}
+          disabled={checking}
+          onPress={onCancel}
+          style={styles.secondary}
+        >
           <Text style={common.body}>Cancel</Text>
         </Pressable>
       )}

@@ -1,7 +1,7 @@
-import type { CollectionCard } from '@jade/core';
 import { describe, expect, it } from 'vitest';
 
-import { contentOf, formOf } from './cardForm';
+import { addOption, contentOf, formOf, freeOptionId, markCorrect, removeOption } from './card-form';
+import type { CollectionCard } from './collection-cards';
 
 function entry(tags: string[]): CollectionCard {
   return {
@@ -52,5 +52,27 @@ describe('card form', () => {
     const stored = entry(['capitals']);
     const form = { ...formOf(stored), tags: ' capitals, geography ,, capitals,usa ' };
     expect(contentOf(form, stored.card.tags).tags).toEqual(['capitals', 'geography', 'usa']);
+  });
+});
+
+describe('option edits', () => {
+  it('gives a new option the first free letter', () => {
+    expect(freeOptionId([{ id: 'a' }, { id: 'c' }])).toBe('b');
+    const form = addOption(formOf(entry([])));
+    expect(form.options.map((option) => option.id)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('moves the mark on a card with one answer and toggles it on a card with several', () => {
+    const form = formOf(entry([]));
+    expect(markCorrect(form, 'b', true, false).correctOptionIds).toEqual(['b']);
+    expect(markCorrect(form, 'a', false, false).correctOptionIds).toEqual(['a']);
+    expect(markCorrect(form, 'b', true, true).correctOptionIds).toEqual(['a', 'b']);
+    expect(markCorrect(form, 'a', false, true).correctOptionIds).toEqual([]);
+  });
+
+  it('takes the mark away with the option', () => {
+    const form = removeOption(formOf(entry([])), 'a');
+    expect(form.options.map((option) => option.id)).toEqual(['b']);
+    expect(form.correctOptionIds).toEqual([]);
   });
 });

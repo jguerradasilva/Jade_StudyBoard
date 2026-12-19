@@ -1,5 +1,7 @@
-// Collections: the list with today's numbers, and a new collection by name (F2).
+// Collections: the list with today's numbers, a new collection by name (F2) and the import of
+// an export file as a new collection (F17). A collection opens its own screen.
 import { createCollection, LIMITS } from '@jade/core';
+import { Link, router } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { ZodError } from 'zod';
@@ -7,6 +9,8 @@ import { ZodError } from 'zod';
 import { useDatabase } from '../../src/db/DatabaseProvider';
 import { readSummary } from '../../src/db/today';
 import { useCoreQuery } from '../../src/db/useCoreQuery';
+import { importPickedFile } from '../../src/features/collections/transfer';
+import { Button, Issues, useAction } from '../../src/ui/controls';
 import { ScreenHeader } from '../../src/ui/ScreenHeader';
 import { COLORS, common, MIN_TOUCH_TARGET, RADII, SPACING } from '../../src/ui/theme';
 
@@ -20,6 +24,19 @@ export default function Collections() {
   const { value: summary, refresh } = useCoreQuery(readSummary);
   const [name, setName] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
+  const [importIssues, setImportIssues] = useState<string[]>([]);
+  const importing = useAction();
+
+  const importFile = () =>
+    importing.run(async () => {
+      setImportIssues([]);
+      const result = await importPickedFile(context);
+      if (result.status === 'refused') setImportIssues(result.issues);
+      if (result.status === 'imported') {
+        refresh();
+        router.push(`/collection/${result.collectionId}`);
+      }
+    });
 
   const create = () => {
     try {
@@ -70,16 +87,35 @@ export default function Collections() {
             >
               <Text style={styles.buttonText}>Create collection</Text>
             </Pressable>
+            <Button
+              label="Import JSON"
+              busy={importing.busy}
+              accessibilityLabel="Import a collection from a JSON file"
+              onPress={() => void importFile()}
+            />
+            {importing.error !== null && <Text style={styles.problem}>{importing.error}</Text>}
+            <Issues
+              title="This file was not imported. Nothing was changed:"
+              issues={importIssues}
+            />
           </View>
         }
         ListEmptyComponent={<Text style={common.muted}>No collections yet.</Text>}
         renderItem={({ item }) => (
-          <View style={common.card} accessible accessibilityLabel={item.name}>
-            <Text style={common.heading}>{item.name}</Text>
-            <Text style={common.muted}>
-              {describe(item.cardCount, item.dueCount + item.newCount)}
-            </Text>
-          </View>
+          <Link href={`/collection/${item.id}`} asChild>
+            <Pressable
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                common.card,
+                pressed && { backgroundColor: COLORS.selected },
+              ]}
+            >
+              <Text style={common.heading}>{item.name}</Text>
+              <Text style={common.muted}>
+                {describe(item.cardCount, item.dueCount + item.newCount)}
+              </Text>
+            </Pressable>
+          </Link>
         )}
       />
     </View>

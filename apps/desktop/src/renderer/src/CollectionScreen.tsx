@@ -2,14 +2,21 @@
 // generation profile on the right (F3), and the editor of a card in its place when a row is
 // chosen (F16). Renaming and deleting the collection are here too (F2). What is listed, how it is
 // filtered and what an edit may say are core's, in the main process.
-import type { CollectionCard, CollectionCardsView, FsrsState, GenerationProfile } from '@jade/core';
+import {
+  contentOf,
+  formOf,
+  type CardForm,
+  type CollectionCard,
+  type CollectionCardsView,
+  type FsrsState,
+  type GenerationProfile,
+} from '@jade/core';
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 
 import type { CollectionDetails } from '../../shared/capture';
 import { call, IpcError, messageOf } from './api';
 import { ImportRefused } from './ImportRefused';
 import { CardEditor } from './CardEditor';
-import { contentOf, formOf, type CardForm } from './cardForm';
 import { ProfileEditor } from './ProfileEditor';
 import { plural } from './text';
 

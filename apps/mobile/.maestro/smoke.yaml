@@ -12,7 +12,14 @@ appId: io.github.jguerradasilva.jadeflashcards
 - tapOn: 'Collection name'
 - inputText: 'Biology'
 - tapOn: 'Create collection'
-- assertVisible: 'Biology'
+- tapOn: 'Biology'
+- assertVisible: 'Generation profile'
+- tapOn: 'Generation profile'
+- tapOn: 'Hard'
+- tapOn: 'Save profile'
+- assertVisible: 'Profile saved.'
+- back
+- back
 - tapOn: 'New import'
 - assertVisible: 'Draft cards from a page or from text'
 - tapOn: 'Settings'

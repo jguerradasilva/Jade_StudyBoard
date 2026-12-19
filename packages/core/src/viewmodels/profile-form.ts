@@ -1,0 +1,54 @@
+// What the editor of a generation profile (F3) offers, with its labels, and the tidy-up before a
+// save. Both apps show the same choices.
+import type { GenerationProfile } from '../schema/profile';
+
+/** The languages offered for the questions, as BCP 47 tags with their names. */
+export const PROFILE_LANGUAGES: readonly (readonly [tag: string, name: string])[] = [
+  ['en', 'English'],
+  ['pt-BR', 'Portuguese (Brazil)'],
+  ['pt-PT', 'Portuguese (Portugal)'],
+  ['es', 'Spanish'],
+  ['fr', 'French'],
+  ['de', 'German'],
+  ['it', 'Italian'],
+  ['ja', 'Japanese'],
+];
+
+// Records, so that the compiler asks for a label when the schema gains a value.
+export const QUESTION_LENGTH_LABELS: Record<GenerationProfile['questionLength'], string> = {
+  short: 'Short',
+  medium: 'Medium',
+  long: 'Long',
+};
+export const DIFFICULTY_LABELS: Record<GenerationProfile['difficulty'], string> = {
+  foundational: 'Foundational',
+  exam: 'Exam',
+  hard: 'Hard',
+};
+export const EXPLANATION_LENGTH_LABELS: Record<GenerationProfile['explanationLength'], string> = {
+  short: 'Short',
+  detailed: 'Detailed',
+};
+
+/** The entries of a label record, in their order. */
+export function choicesOf<Key extends string>(labels: Record<Key, string>): [Key, string][] {
+  return Object.entries(labels) as [Key, string][];
+}
+
+/** The languages to offer for a profile: the list, plus the profile's own if it is not there. */
+export function languageChoices(current: string): (readonly [tag: string, name: string])[] {
+  return PROFILE_LANGUAGES.some(([tag]) => tag === current)
+    ? [...PROFILE_LANGUAGES]
+    : [...PROFILE_LANGUAGES, [current, current] as const];
+}
+
+/** The profile as it is saved: trimmed, and without reference questions left empty. */
+export function tidyProfile(profile: GenerationProfile): GenerationProfile {
+  return {
+    ...profile,
+    styleInstructions: profile.styleInstructions.trim(),
+    referenceQuestions: profile.referenceQuestions
+      .map((question) => question.trim())
+      .filter((question) => question !== ''),
+  };
+}

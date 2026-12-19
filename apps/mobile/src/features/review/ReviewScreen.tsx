@@ -9,8 +9,8 @@ import {
   type ReviewOption,
   type ReviewState,
 } from '@jade/core';
-import { useFocusEffect } from 'expo-router';
-import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import {
   Linking,
   Modal,
@@ -53,6 +53,12 @@ export function ReviewScreen() {
   const { value: summary, refresh: refreshSummary } = useCoreQuery(readSummary);
   const [collectionId, setCollectionId] = useState<string | null>(null);
   const [choosing, setChoosing] = useState(false);
+
+  // "Review now" on a collection opens this screen for it; `at` tells a second press apart.
+  const params = useLocalSearchParams<{ collection?: string; at?: string }>();
+  useEffect(() => {
+    if (params.collection !== undefined) setCollectionId(params.collection);
+  }, [params.collection, params.at]);
 
   const session = useMemo(
     () =>
