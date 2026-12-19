@@ -2,7 +2,14 @@
 // runtime dependencies of core and of the desktop app, and React for the window. The Electron
 // runtime brings its own LICENSE and LICENSES.chromium.html. Usage:
 //   node scripts/third-party-notices.mjs <output file>
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from 'node:fs';
 
 import { dirname, join } from 'node:path';
 
@@ -15,7 +22,8 @@ function packageDir(name, from) {
   let dir = dirname(from);
   for (;;) {
     const candidate = join(dir, 'node_modules', name, 'package.json');
-    if (existsSync(candidate)) return dirname(candidate);
+    // The real folder, so the search for its own dependencies starts where Node's would.
+    if (existsSync(candidate)) return realpathSync(dirname(candidate));
     const parent = dirname(dir);
     if (parent === dir) return null;
     dir = parent;

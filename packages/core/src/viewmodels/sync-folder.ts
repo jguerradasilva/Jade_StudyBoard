@@ -219,13 +219,14 @@ export function createFolderSyncer(options: {
 
   const status = () => ({ ...getSyncStatus(context, device.id), running: running !== null });
 
-  const once = async () => {
+  /** One sync; false when there was nothing to do. */
+  const once = async (): Promise<boolean> => {
     const folder = getSyncFolder(context);
-    if (folder === null) return;
+    if (folder === null) return false;
     try {
       const files = await access.list(folder);
       // The folder may have been changed or forgotten while it was read.
-      if (getSyncFolder(context) !== folder) return;
+      if (getSyncFolder(context) !== folder) return false;
       const result = syncFolder(context, { device, files });
       if (result.ok && result.write) {
         await access.write(folder, result.write.fileName, result.write.text);
@@ -233,15 +234,23 @@ export function createFolderSyncer(options: {
     } catch (error) {
       recordSyncFailure(context, describeError(error));
     }
-    options.onSynced?.();
+    return true;
   };
 
   return {
     status,
     run: async () => {
-      running ??= once().finally(() => {
-        running = null;
-      });
+      running ??= once().then(
+        (synced) => {
+          running = null;
+          // After clearing the running state, so a status read in the callback is final.
+          if (synced) options.onSynced?.();
+        },
+        (error: unknown) => {
+          running = null;
+          throw error;
+        },
+      );
       await running;
       return status();
     },

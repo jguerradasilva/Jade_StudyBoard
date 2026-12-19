@@ -154,6 +154,24 @@ describe('folder syncer', () => {
     expect(access.lists).toBe(1);
   });
 
+  it('tells the interface after a sync, once the sync no longer counts as running', async () => {
+    const desktop = device(1, 'desktop');
+    const { access } = memoryFolder();
+    const seen: boolean[] = [];
+    const syncer = createFolderSyncer({
+      context: desktop.context,
+      device: desktop.info,
+      access,
+      describeError: () => 'x',
+      onSynced: () => seen.push(syncer.status().running),
+    });
+    await syncer.run();
+    expect(seen).toEqual([]);
+    setSyncFolder(desktop.context, '/drive/Jade');
+    await syncer.run();
+    expect(seen).toEqual([false]);
+  });
+
   it('records a folder that cannot be read', async () => {
     const desktop = device(1, 'desktop');
     const { access } = memoryFolder();
