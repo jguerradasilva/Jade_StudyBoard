@@ -31,7 +31,11 @@ The interface has two languages, English (`en`, the fallback) and Brazilian Port
   main process sets it from the preference and `app.getLocale()`; the window reads the preference
   before its first paint. A change in Settings is sent to the main process, which switches its own
   texts, and the window switches the active language. The App listens to the language and draws
-  every screen again, so nothing is lost: no reload, no unsaved edit dropped.
+  every screen again, so nothing is lost: no reload, no unsaved edit dropped. On Android one
+  process holds everything: the language comes from the preference and the phone's locale (as
+  Intl reports it) when the database opens, and each component reads its texts through `useT()`,
+  which draws it again on a change. Labels built by core and held in state (the parts of a
+  capture) are built again when the language changes.
 - **What is not translated.**
   - The prompts sent to Claude stay in English. The language of the cards is the profile's
     (F3), independent of the interface.
@@ -46,7 +50,8 @@ The interface has two languages, English (`en`, the fallback) and Brazilian Port
 ## Consequences
 
 - Every new text needs both languages; the compiler refuses a catalog with a missing entry.
-- Android follows in its own change, with the same core catalog and a catalog for its screens.
+- Android has its own catalog for its screens (`apps/mobile/src/i18n/`), with the same shape check
+  as the desktop's, and the language choice in Settings and on the first screen.
 - CLAUDE.md and the brief no longer say the interface is English only. Code, comments, commits and
   documentation stay in English.
 - A third language means a third catalog of each kind and one entry in `LOCALES`.

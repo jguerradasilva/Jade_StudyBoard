@@ -13,14 +13,11 @@ import { importPickedFile } from '../../src/features/collections/transfer';
 import { Button, Issues, useAction } from '../../src/ui/controls';
 import { ScreenHeader } from '../../src/ui/ScreenHeader';
 import { COLORS, common, MIN_TOUCH_TARGET, RADII, SPACING } from '../../src/ui/theme';
-
-function describe(cardCount: number, toStudy: number): string {
-  const cards = `${String(cardCount)} ${cardCount === 1 ? 'card' : 'cards'}`;
-  return toStudy === 0 ? cards : `${cards} · ${String(toStudy)} to study today`;
-}
+import { useT } from '../../src/i18n';
 
 export default function Collections() {
   const context = useDatabase();
+  const text = useT();
   const { value: summary, refresh } = useCoreQuery(readSummary);
   const [name, setName] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
@@ -47,23 +44,23 @@ export default function Collections() {
     } catch (error) {
       // The rules for a name are core's; its message says what is wrong.
       if (!(error instanceof ZodError)) throw error;
-      setProblem(error.issues[0]?.message ?? 'This name cannot be used.');
+      setProblem(error.issues[0]?.message ?? text.collections.nameUnusable);
     }
   };
 
   return (
     <View style={common.screen}>
-      <ScreenHeader title="Collections" />
+      <ScreenHeader title={text.collections.title} />
       <FlatList
         contentContainerStyle={common.content}
         data={summary.collections}
         keyExtractor={(collection) => collection.id}
         ListHeaderComponent={
           <View style={common.card}>
-            <Text style={common.heading}>New collection</Text>
+            <Text style={common.heading}>{text.collections.newCollection}</Text>
             <TextInput
-              accessibilityLabel="Collection name"
-              placeholder="For example, Biology"
+              accessibilityLabel={text.collections.name}
+              placeholder={text.collections.namePlaceholder}
               placeholderTextColor={COLORS.muted}
               value={name}
               maxLength={LIMITS.maxCollectionNameLength}
@@ -85,22 +82,19 @@ export default function Collections() {
                 { backgroundColor: pressed ? COLORS.primaryPressed : COLORS.primary },
               ]}
             >
-              <Text style={styles.buttonText}>Create collection</Text>
+              <Text style={styles.buttonText}>{text.collections.create}</Text>
             </Pressable>
             <Button
-              label="Import JSON"
+              label={text.collections.importJson}
               busy={importing.busy}
-              accessibilityLabel="Import a collection from a JSON file"
+              accessibilityLabel={text.collections.importLabel}
               onPress={() => void importFile()}
             />
             {importing.error !== null && <Text style={styles.problem}>{importing.error}</Text>}
-            <Issues
-              title="This file was not imported. Nothing was changed:"
-              issues={importIssues}
-            />
+            <Issues title={text.common.importRefused} issues={importIssues} />
           </View>
         }
-        ListEmptyComponent={<Text style={common.muted}>No collections yet.</Text>}
+        ListEmptyComponent={<Text style={common.muted}>{text.collections.empty}</Text>}
         renderItem={({ item }) => (
           <Link href={`/collection/${item.id}`} asChild>
             <Pressable
@@ -112,7 +106,7 @@ export default function Collections() {
             >
               <Text style={common.heading}>{item.name}</Text>
               <Text style={common.muted}>
-                {describe(item.cardCount, item.dueCount + item.newCount)}
+                {text.collections.describe(item.cardCount, item.dueCount + item.newCount)}
               </Text>
             </Pressable>
           </Link>

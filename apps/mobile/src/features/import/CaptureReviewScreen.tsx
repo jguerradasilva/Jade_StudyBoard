@@ -21,6 +21,7 @@ import { Button, Field, Segmented } from '../../ui/controls';
 import { COLORS, common, MIN_TOUCH_TARGET, RADII, SPACING } from '../../ui/theme';
 import { dropCapture, extrasOf, pendingCapture } from './pending';
 import { captureNotes, draftedText, sourceChangedText } from './present';
+import { useLocale, useT } from '../../i18n';
 
 const OPTION_COUNTS = Array.from(
   { length: LIMITS.maxOptions - LIMITS.minOptions + 1 },
@@ -29,8 +30,14 @@ const OPTION_COUNTS = Array.from(
 
 export function CaptureReviewScreen() {
   const { context, drafter } = useAppData();
+  const text = useT();
+  // The labels of the parts are core's words: read again when the language changes.
+  const locale = useLocale();
   const [held] = useState(pendingCapture);
-  const parts = useMemo(() => (held ? listCaptureParts(held.capture, extrasOf(held)) : []), [held]);
+  const parts = useMemo(
+    () => (held ? listCaptureParts(held.capture, extrasOf(held)) : []),
+    [held, locale],
+  );
   const collection = held ? getCollection(context, held.collectionId) : null;
   // A screenshot is taken only when the user asked for one: it starts kept.
   const [kept, setKept] = useState(
@@ -45,12 +52,7 @@ export function CaptureReviewScreen() {
   const [problem, setProblem] = useState<string | null>(null);
 
   if (held === null || collection === null) {
-    return (
-      <Message
-        title="Nothing to review"
-        body="This capture is not available any more. Capture the page again."
-      />
-    );
+    return <Message title={text.captureReview.goneTitle} body={text.captureReview.goneBody} />;
   }
 
   const toggle = (id: string, keep: boolean) => {
@@ -108,13 +110,13 @@ export function CaptureReviewScreen() {
 
   return (
     <View style={common.screen}>
-      <Stack.Screen options={{ title: 'Review capture' }} />
+      <Stack.Screen options={{ title: text.nav.captureReview }} />
       <ScrollView contentContainerStyle={common.content} keyboardShouldPersistTaps="handled">
         <View>
           <Text style={common.heading} numberOfLines={2}>
             {held.capture.title}
           </Text>
-          <Text style={common.muted}>Cards go to {collection.name}.</Text>
+          <Text style={common.muted}>{text.captureReview.goesTo(collection.name)}</Text>
         </View>
         {changed !== null && (
           <Text style={styles.changed} accessibilityLiveRegion="polite">
@@ -123,7 +125,7 @@ export function CaptureReviewScreen() {
         )}
 
         <View style={styles.section}>
-          <Text style={styles.label}>What to draft from</Text>
+          <Text style={styles.label}>{text.captureReview.whatToDraft}</Text>
           {parts.map((part) => (
             <View key={part.id} style={[common.card, styles.part]}>
               <View style={styles.grow}>
@@ -136,7 +138,7 @@ export function CaptureReviewScreen() {
                 )}
               </View>
               <Switch
-                accessibilityLabel={`Keep ${part.label}`}
+                accessibilityLabel={text.captureReview.keep(part.label)}
                 value={kept.has(part.id)}
                 disabled={busy}
                 onValueChange={(keep) => {
@@ -153,8 +155,8 @@ export function CaptureReviewScreen() {
         </View>
 
         <Field
-          label="Focus (optional)"
-          placeholder="For example: only the pricing rules"
+          label={text.captureReview.focus}
+          placeholder={text.captureReview.focusPlaceholder}
           value={focus}
           maxLength={LIMITS.maxFocusLength}
           editable={!busy}
@@ -162,10 +164,10 @@ export function CaptureReviewScreen() {
         />
 
         <View style={styles.section}>
-          <Text style={styles.label}>Cards</Text>
+          <Text style={styles.label}>{text.captureReview.cards}</Text>
           <View style={styles.stepper}>
             <Stepper
-              label="Fewer cards"
+              label={text.captureReview.fewer}
               text="−"
               disabled={busy || cardCount <= LIMITS.minCardsPerImport}
               onPress={() => {
@@ -176,7 +178,7 @@ export function CaptureReviewScreen() {
               {cardCount}
             </Text>
             <Stepper
-              label="More cards"
+              label={text.captureReview.more}
               text="+"
               disabled={busy || cardCount >= LIMITS.maxCardsPerImport}
               onPress={() => {
@@ -186,7 +188,7 @@ export function CaptureReviewScreen() {
           </View>
         </View>
         <Segmented
-          legend="Options per card"
+          legend={text.captureReview.perCard}
           value={options}
           choices={OPTION_COUNTS}
           disabled={busy}
@@ -199,7 +201,7 @@ export function CaptureReviewScreen() {
           </Text>
         )}
         <Button
-          label={busy ? 'Drafting…' : `Draft ${String(cardCount)} cards`}
+          label={busy ? text.captureReview.drafting : text.captureReview.draft(cardCount)}
           kind="primary"
           busy={busy}
           disabled={nothingKept}
@@ -207,7 +209,7 @@ export function CaptureReviewScreen() {
         />
         {busy && (
           <Button
-            label="Cancel"
+            label={text.common.cancel}
             onPress={() => {
               drafter.cancel();
             }}

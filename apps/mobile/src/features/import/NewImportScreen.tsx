@@ -22,6 +22,7 @@ import { profileSummary } from '../collections/present';
 import { holdCapture } from './pending';
 import { sentence } from './present';
 import { onShared, takeShared } from './shared';
+import { useT } from '../../i18n';
 
 type Source = 'web' | 'paste';
 
@@ -29,6 +30,7 @@ const readWaiting = (context: DbContext) => listCapturesWithDrafts(context);
 
 export function NewImportScreen() {
   const context = useDatabase();
+  const say = useT();
   const { value: summary } = useCoreQuery(readSummary);
   const { value: waiting } = useCoreQuery(readWaiting);
   const [chosenId, setChosenId] = useState<string | null>(null);
@@ -82,20 +84,18 @@ export function NewImportScreen() {
 
   return (
     <View style={common.screen}>
-      <ScreenHeader title="New import" />
+      <ScreenHeader title={say.newImport.title} />
       <ScrollView contentContainerStyle={common.content} keyboardShouldPersistTaps="handled">
         {waiting.length > 0 && (
           <View style={common.card}>
-            <Text style={common.heading}>Drafts waiting</Text>
+            <Text style={common.heading}>{say.newImport.draftsWaiting}</Text>
             {waiting.map((capture) => (
               <Link key={capture.id} href={`/drafts/${capture.id}`} asChild>
                 <Pressable accessibilityRole="button" style={styles.waiting}>
                   <Text style={[common.body, styles.grow]} numberOfLines={1}>
                     {capture.title}
                   </Text>
-                  <Text style={common.muted}>
-                    {capture.draftCount} {capture.draftCount === 1 ? 'draft' : 'drafts'} ›
-                  </Text>
+                  <Text style={common.muted}>{say.newImport.drafts(capture.draftCount)}</Text>
                 </Pressable>
               </Link>
             ))}
@@ -104,12 +104,10 @@ export function NewImportScreen() {
 
         {collection === null ? (
           <View style={common.card}>
-            <Text style={common.heading}>Create a collection first</Text>
-            <Text style={common.muted}>
-              Cards go into a collection. Create one, then come back.
-            </Text>
+            <Text style={common.heading}>{say.newImport.noCollectionTitle}</Text>
+            <Text style={common.muted}>{say.newImport.noCollectionBody}</Text>
             <Button
-              label="Go to Collections"
+              label={say.newImport.goToCollections}
               onPress={() => {
                 router.navigate('/collections');
               }}
@@ -118,49 +116,46 @@ export function NewImportScreen() {
         ) : (
           <>
             <Segmented
-              legend="Collection"
+              legend={say.newImport.collection}
               value={collection.id}
               choices={summary.collections.map((entry) => [entry.id, entry.name] as const)}
               onChange={setChosenId}
             />
             <View style={[common.card, styles.profile]}>
               <View style={styles.grow}>
-                <Text style={common.heading}>Generation profile</Text>
+                <Text style={common.heading}>{say.newImport.profile}</Text>
                 <Text style={common.muted}>{profileSummary(collection.generationProfile)}</Text>
               </View>
               <Link href={`/collection/${collection.id}/profile`} asChild>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel="Edit the generation profile"
+                  accessibilityLabel={say.newImport.editProfile}
                   style={styles.edit}
                 >
-                  <Text style={styles.link}>Edit</Text>
+                  <Text style={styles.link}>{say.newImport.edit}</Text>
                 </Pressable>
               </Link>
             </View>
 
             <Segmented
-              legend="Source"
+              legend={say.newImport.source}
               value={source}
               choices={[
-                ['web', 'Web page'],
-                ['paste', 'Paste text'],
+                ['web', say.newImport.webPage],
+                ['paste', say.newImport.pasteText],
               ]}
               onChange={setSource}
             />
             {source === 'web' ? (
               <View style={common.card}>
-                <Text style={common.body}>
-                  Open the page in the app's browser, sign in if the course asks, and capture it.
-                  Your sign-in stays in the app's browser for next time.
-                </Text>
+                <Text style={common.body}>{say.newImport.webHint}</Text>
                 {sharedUrl !== null && (
                   <Text style={common.muted} numberOfLines={2}>
-                    Shared page: {sharedUrl}
+                    {say.newImport.sharedPage(sharedUrl)}
                   </Text>
                 )}
                 <Button
-                  label={sharedUrl === null ? 'Open the browser' : 'Open the shared page'}
+                  label={sharedUrl === null ? say.newImport.openBrowser : say.newImport.openShared}
                   kind="primary"
                   onPress={() => {
                     const params: Record<string, string> = { collection: collection.id };
@@ -173,8 +168,8 @@ export function NewImportScreen() {
             ) : (
               <View style={common.card}>
                 <Field
-                  label="Text to draft from"
-                  placeholder="Paste notes, a transcript or a lesson."
+                  label={say.newImport.pasteLabel}
+                  placeholder={say.newImport.pastePlaceholder}
                   multiline
                   value={text}
                   maxLength={CAPTURE_LIMITS.maxCharsPerFrame}
@@ -187,7 +182,7 @@ export function NewImportScreen() {
                   </Text>
                 )}
                 <Button
-                  label="Continue"
+                  label={say.newImport.continue}
                   kind="primary"
                   disabled={text.trim() === ''}
                   onPress={usePasted}

@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppData } from '../../db/DatabaseProvider';
 import { Button, Field } from '../../ui/controls';
 import { COLORS, common, SPACING } from '../../ui/theme';
+import { useT } from '../../i18n';
 
 const CLAUDE_CHAT = 'https://claude.ai/new';
 
@@ -15,6 +16,7 @@ export function ChatPromptSheet() {
   const { chat, drafter } = useAppData();
   const { pending } = useSyncExternalStore(chat.subscribe, chat.getState);
   const insets = useSafeAreaInsets();
+  const text = useT();
   const [answer, setAnswer] = useState('');
   const [shared, setShared] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -32,7 +34,7 @@ export function ChatPromptSheet() {
       const result = await Share.share({ message: pending.text });
       if (result.action === Share.sharedAction) setShared(true);
     } catch {
-      setProblem('The prompt could not be shared. Try again.');
+      setProblem(text.chat.shareFailed);
     }
   };
 
@@ -49,30 +51,26 @@ export function ChatPromptSheet() {
         keyboardShouldPersistTaps="handled"
       >
         <Text style={common.title} accessibilityRole="header">
-          Ask Claude in the chat
+          {text.chat.title}
         </Text>
         <View style={common.card}>
-          <Text style={common.body}>
-            1. Share the prompt to the Claude app, or choose Copy and paste it into a new chat.
-          </Text>
+          <Text style={common.body}>{text.chat.shareStep}</Text>
           <Button
-            label={shared ? 'Shared' : 'Share prompt'}
+            label={shared ? text.chat.shared : text.chat.share}
             kind="primary"
             onPress={() => void share()}
           />
           <Button
-            label="Open claude.ai"
+            label={text.chat.openClaude}
             onPress={() => void Linking.openURL(CLAUDE_CHAT).catch(() => undefined)}
           />
-          <Text style={common.body}>2. Copy Claude&apos;s whole reply and paste it below.</Text>
+          <Text style={common.body}>{text.chat.pasteStep}</Text>
           {pending.leftOutImages > 0 && (
-            <Text style={styles.warning}>
-              {`${String(pending.leftOutImages)} image${pending.leftOutImages === 1 ? ' is' : 's are'} left out: the chat mode sends text only.`}
-            </Text>
+            <Text style={styles.warning}>{text.chat.imagesLeftOut(pending.leftOutImages)}</Text>
           )}
           <Field
-            label="Claude's answer"
-            placeholder="Paste the reply here"
+            label={text.chat.answer}
+            placeholder={text.chat.answerPlaceholder}
             multiline
             numberOfLines={8}
             autoCorrect={false}
@@ -89,12 +87,12 @@ export function ChatPromptSheet() {
             </Text>
           )}
           <Button
-            label="Use this answer"
+            label={text.chat.useAnswer}
             kind="primary"
             disabled={answer.trim() === ''}
             onPress={submit}
           />
-          <Button label="Cancel" onPress={drafter.cancel} />
+          <Button label={text.common.cancel} onPress={drafter.cancel} />
         </View>
       </ScrollView>
     </Modal>

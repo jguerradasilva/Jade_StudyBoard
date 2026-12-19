@@ -3,19 +3,15 @@ import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { COLORS, MIN_TOUCH_TARGET } from './theme';
-
-const LABELS: Record<string, string> = {
-  index: 'Review',
-  create: 'New import',
-  collections: 'Collections',
-};
+import { useT } from '../i18n';
 
 export function TabBar({ state, navigateToTab, insets }: BottomTabBarProps) {
+  const text = useT();
   return (
     <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
       {state.routes.map((route, index) => {
         const focused = state.index === index;
-        const label = LABELS[route.name] ?? route.name;
+        const label = text.nav.tabs[route.name] ?? route.name;
         const go = () => {
           if (!focused) navigateToTab(route.key);
         };

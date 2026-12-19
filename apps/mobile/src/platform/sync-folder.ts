@@ -3,6 +3,7 @@
 // files of the folder and writes only this phone's file.
 import { isSyncFileName, MAX_SYNC_FILE_BYTES, type SyncFolderAccess } from '@jade/core';
 import { Directory, File } from 'expo-file-system';
+import { t } from '../i18n';
 
 export const syncAccess: SyncFolderAccess = {
   list: async (folder) => {
@@ -39,5 +40,5 @@ export async function pickSyncFolder(): Promise<string | null> {
 
 /** Why the folder could not be used, in words. */
 export function describeSyncError(): string {
-  return 'The sync folder could not be read or written. Check that it still exists, or choose it again.';
+  return t().settings.syncError;
 }

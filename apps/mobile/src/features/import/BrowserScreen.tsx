@@ -38,6 +38,7 @@ import { Button } from '../../ui/controls';
 import { COLORS, common, MIN_TOUCH_TARGET, RADII, SPACING } from '../../ui/theme';
 import { holdCapture } from './pending';
 import { sentence } from './present';
+import { useT } from '../../i18n';
 
 const START_PAGE = 'https://www.google.com/';
 const CAPTURE_TIMEOUT_MS = 15_000;
@@ -80,6 +81,7 @@ type Asking = { url: string; domain: string; robots: RobotsInfo };
 type Extracted = { raw: unknown; href: string | null };
 
 export function BrowserScreen() {
+  const text = useT();
   const context = useDatabase();
   const insets = useSafeAreaInsets();
   const { collection: collectionId, url: sharedUrl } = useLocalSearchParams<{
@@ -106,7 +108,7 @@ export function BrowserScreen() {
   const go = () => {
     const url = toWebUrl(address);
     if (url === null) {
-      setProblem('Type a web address, like course.example.com/lesson-1.');
+      setProblem(text.browser.typeAddress);
       return;
     }
     setProblem(null);
@@ -182,7 +184,7 @@ export function BrowserScreen() {
     const url = page.url;
     const domain = domainOf(url);
     if (domain === null) {
-      setProblem('Open a web page first.');
+      setProblem(text.browser.openFirst);
       return;
     }
     setBusy(true);
@@ -198,7 +200,7 @@ export function BrowserScreen() {
       // The page may have moved on between the tap and the script: what was read must come
       // from the site the user confirmed, and is filed under the address it was read at.
       if (href !== null && (domainOf(href) !== domain || needsDomainConsent(context, href))) {
-        setProblem('The page changed while it was being captured. Try again.');
+        setProblem(text.browser.pageChanged);
         return;
       }
       const result = assembleCapture({
@@ -206,14 +208,12 @@ export function BrowserScreen() {
         frames: [{ url: href ?? url, isMain: true, raw }],
       });
       if (!result.ok) {
-        setProblem(
-          `${sentence(result.error)} Try again once the page has loaded, include a screenshot, or paste the text.`,
-        );
+        setProblem(text.browser.unreadable(sentence(result.error)));
         return;
       }
       // The page may have moved to another site while it was read.
       if (result.capture.url === null || domainOf(result.capture.url) !== domain) {
-        setProblem('The page changed while it was being captured. Try again.');
+        setProblem(text.browser.pageChanged);
         return;
       }
       holdCapture({
@@ -243,11 +243,11 @@ export function BrowserScreen() {
 
   return (
     <View style={[common.screen, { paddingBottom: insets.bottom }]}>
-      <Stack.Screen options={{ title: page.title === '' ? 'Browser' : page.title }} />
+      <Stack.Screen options={{ title: page.title === '' ? text.nav.browser : page.title }} />
       <View style={styles.bar}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Back"
+          accessibilityLabel={text.browser.back}
           accessibilityState={{ disabled: !canGoBack }}
           disabled={!canGoBack}
           onPress={() => webView.current?.goBack()}
@@ -256,7 +256,7 @@ export function BrowserScreen() {
           <Text style={[styles.iconText, !canGoBack && styles.off]}>‹</Text>
         </Pressable>
         <TextInput
-          accessibilityLabel="Web address"
+          accessibilityLabel={text.browser.address}
           value={address}
           onChangeText={setAddress}
           onSubmitEditing={go}
@@ -271,7 +271,7 @@ export function BrowserScreen() {
         />
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Reload"
+          accessibilityLabel={text.browser.reload}
           onPress={() => webView.current?.reload()}
           style={styles.icon}
         >
@@ -314,16 +314,18 @@ export function BrowserScreen() {
       <View style={styles.panel}>
         {asking !== null ? (
           <View style={styles.consent} accessibilityRole="alert">
-            <Text style={common.heading}>First capture from {asking.domain}</Text>
-            <Text style={common.body}>
-              Capture only pages you are allowed to study from. The page text is sent to Claude with
-              your API key to draft the cards.
-            </Text>
+            <Text style={common.heading}>{text.browser.firstCapture(asking.domain)}</Text>
+            <Text style={common.body}>{text.browser.consent}</Text>
             <Text style={common.muted}>{describeRobots(asking.robots)}</Text>
             <View style={styles.row}>
-              <Button label="Capture" kind="primary" style={styles.grow} onPress={confirm} />
               <Button
-                label="Cancel"
+                label={text.browser.capture}
+                kind="primary"
+                style={styles.grow}
+                onPress={confirm}
+              />
+              <Button
+                label={text.common.cancel}
                 style={styles.grow}
                 onPress={() => {
                   setAsking(null);
@@ -339,15 +341,15 @@ export function BrowserScreen() {
               </Text>
             )}
             <View style={styles.row}>
-              <Text style={[common.body, styles.grow]}>Include a screenshot</Text>
+              <Text style={[common.body, styles.grow]}>{text.browser.withScreenshot}</Text>
               <Switch
-                accessibilityLabel="Include a screenshot of the visible area"
+                accessibilityLabel={text.browser.withScreenshotLabel}
                 value={withScreenshot}
                 onValueChange={setWithScreenshot}
               />
             </View>
             <Button
-              label="Capture this page"
+              label={text.browser.captureThis}
               kind="primary"
               busy={busy}
               onPress={() => void capture()}

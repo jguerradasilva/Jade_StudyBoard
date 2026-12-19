@@ -24,6 +24,7 @@ import { createReviewSession, type ReviewPhase, type ReviewState } from './revie
 import { shuffled } from './shuffle';
 import { createStore } from './store';
 import { getWorkspaceSummary } from './workspace';
+import { setLocale } from '../i18n/locale';
 
 /** Random bytes from a fixed seed, so a test sees the same shuffles every time. */
 function seededRandom(seed: number): RandomSource {
@@ -318,6 +319,26 @@ describe('review session', () => {
     createCards(context, first.id, [content('Added later?')]);
     session.refresh();
     expect(session.getState().card?.question).toBe('Added later?');
+  });
+
+  it('describes the intervals again in the language active when it refreshes', () => {
+    const { session, clock } = reviewSetup(['First?']);
+    session.reveal();
+    const english = session.getState().ratings.map((choice) => choice.interval);
+    try {
+      setLocale('pt-BR');
+      session.refresh();
+      const state = session.getState();
+      expect(state.phase).toBe('answered');
+      expect(state.ratings.map((choice) => choice.interval)).toEqual(
+        state.ratings.map((choice) => describeInterval(clock.now(), choice.due)),
+      );
+      expect(state.ratings.map((choice) => choice.interval)).not.toEqual(english);
+    } finally {
+      setLocale('en');
+    }
+    session.refresh();
+    expect(session.getState().ratings.map((choice) => choice.interval)).toEqual(english);
   });
 
   it('moves on when the card on screen is deleted, and shows it again when it is edited', () => {

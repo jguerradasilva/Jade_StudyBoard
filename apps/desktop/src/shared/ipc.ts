@@ -20,6 +20,7 @@ import type {
 
 import type {
   CaptureBrowserState,
+  CaptureOutcome,
   CaptureRunResult,
   CollectionDetails,
   DraftCreateResult,
@@ -197,6 +198,11 @@ export interface IpcContract {
   /** The user confirms the site they were asked about. False when the page changed meanwhile. */
   'capture:confirmConsent': { input: { domain: string }; output: { confirmed: boolean } };
   'capture:discard': { input: { pendingId: string }; output: null };
+  /**
+   * The parts of the waiting capture described again, in the active language (ADR 023). Null when
+   * that capture is no longer waiting.
+   */
+  'capture:parts': { input: { pendingId: string }; output: CaptureOutcome['parts'] | null };
   /** Makes a capture from text the user pasted (F8). Their own text: no site to confirm. */
   'capture:paste': { input: { text: string }; output: PasteResult };
   /** A small picture of an image part or of the screenshot of the waiting capture. */
@@ -326,6 +332,7 @@ const CHANNELS: Record<IpcChannel, true> = {
   'capture:run': true,
   'capture:confirmConsent': true,
   'capture:discard': true,
+  'capture:parts': true,
   'capture:paste': true,
   'capture:preview': true,
   'drafts:options': true,

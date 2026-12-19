@@ -22,8 +22,9 @@ import { removeCaptureFiles } from '../../platform/capture-files';
 import { Message } from '../../ui/Message';
 import { Button, Field, Issues, Status, useAction } from '../../ui/controls';
 import { COLORS, common, MIN_TOUCH_TARGET, RADII, SPACING } from '../../ui/theme';
-import { cardLine, exportedText, plural, profileSummary } from './present';
+import { cardLine, exportedText, profileSummary } from './present';
 import { importPickedFile, shareCollection } from './transfer';
+import { useT } from '../../i18n';
 
 type Panel = 'none' | 'menu' | 'rename' | 'delete' | 'export';
 
@@ -40,6 +41,7 @@ function readCollection(context: DbContext, id: string, query: string, changedOn
 
 export function CollectionScreen() {
   const context = useDatabase();
+  const text = useT();
   const { id, saved } = useLocalSearchParams<{ id: string; saved?: string }>();
   const [query, setQuery] = useState('');
   const [changedOnly, setChangedOnly] = useState(false);
@@ -53,7 +55,7 @@ export function CollectionScreen() {
   const [withReviews, setWithReviews] = useState(true);
   // Coming from the drafts: how many cards were just saved here.
   const [notice, setNotice] = useState<string | null>(() =>
-    saved === undefined ? null : `Saved ${plural(Number(saved), 'card', 'cards')}.`,
+    saved === undefined ? null : text.collections.saved(Number(saved)),
   );
   const [importIssues, setImportIssues] = useState<string[]>([]);
   const action = useAction();
@@ -61,8 +63,8 @@ export function CollectionScreen() {
   if (value === null) {
     return (
       <>
-        <Stack.Screen options={{ title: 'Collection' }} />
-        <Message title="This collection is gone" body="It was deleted. Go back to the list." />
+        <Stack.Screen options={{ title: text.nav.collection }} />
+        <Message title={text.collections.goneTitle} body={text.collections.goneBody} />
       </>
     );
   }
@@ -81,7 +83,7 @@ export function CollectionScreen() {
       refresh();
     } catch (error) {
       if (!(error instanceof ZodError)) throw error;
-      action.setError(error.issues[0]?.message ?? 'This name cannot be used.');
+      action.setError(error.issues[0]?.message ?? text.collections.nameUnusable);
     }
   };
 
@@ -112,20 +114,20 @@ export function CollectionScreen() {
       {panel === 'menu' && (
         <View style={common.card}>
           <Button
-            label="Rename collection"
+            label={text.collections.rename}
             onPress={() => {
               open('rename');
             }}
           />
           <Button
-            label="Delete collection"
+            label={text.collections.deleteCollection}
             kind="danger"
             onPress={() => {
               open('delete');
             }}
           />
           <Button
-            label="Close"
+            label={text.common.close}
             onPress={() => {
               open('none');
             }}
@@ -135,7 +137,7 @@ export function CollectionScreen() {
       {panel === 'rename' && (
         <View style={common.card}>
           <Field
-            label="Collection name"
+            label={text.collections.name}
             value={name}
             maxLength={LIMITS.maxCollectionNameLength}
             onChangeText={setName}
@@ -145,9 +147,14 @@ export function CollectionScreen() {
           />
           {action.error !== null && <Text style={styles.problem}>{action.error}</Text>}
           <View style={styles.row}>
-            <Button label="Rename" kind="primary" style={styles.grow} onPress={rename} />
             <Button
-              label="Cancel"
+              label={text.collections.renameButton}
+              kind="primary"
+              style={styles.grow}
+              onPress={rename}
+            />
+            <Button
+              label={text.common.cancel}
               style={styles.grow}
               onPress={() => {
                 open('none');
@@ -159,13 +166,12 @@ export function CollectionScreen() {
       {panel === 'delete' && (
         <View style={common.card} accessibilityRole="alert">
           <Text style={common.body}>
-            Delete {collection.name} and its {plural(view.cardCount, 'card', 'cards')}? Drafts
-            waiting for it are deleted too.
+            {text.collections.deleteAsk(collection.name, view.cardCount)}
           </Text>
           <View style={styles.row}>
-            <Button label="Delete" kind="danger" style={styles.grow} onPress={remove} />
+            <Button label={text.common.delete} kind="danger" style={styles.grow} onPress={remove} />
             <Button
-              label="Cancel"
+              label={text.common.cancel}
               style={styles.grow}
               onPress={() => {
                 open('none');
@@ -176,16 +182,16 @@ export function CollectionScreen() {
       )}
 
       <View style={styles.row}>
-        <Stat value={view.cardCount} label={view.cardCount === 1 ? 'card' : 'cards'} />
-        <Stat value={view.dueTodayCount} label="due today" accent />
+        <Stat value={view.cardCount} label={text.collections.cardsLabel(view.cardCount)} />
+        <Stat value={view.dueTodayCount} label={text.collections.dueToday} accent />
         <Stat
           value={view.sources.length}
-          label={view.sources.length === 1 ? 'source' : 'sources'}
+          label={text.collections.sourcesLabel(view.sources.length)}
         />
       </View>
       <View style={styles.row}>
         <Button
-          label="Review now"
+          label={text.collections.reviewNow}
           kind="primary"
           style={styles.grow}
           disabled={view.dueTodayCount === 0}
@@ -197,7 +203,7 @@ export function CollectionScreen() {
           }}
         />
         <Button
-          label="Add cards"
+          label={text.collections.addCards}
           style={styles.grow}
           onPress={() => {
             router.navigate('/create');
@@ -208,7 +214,7 @@ export function CollectionScreen() {
       <Link href={`/collection/${collection.id}/profile`} asChild>
         <Pressable accessibilityRole="button" style={[common.card, styles.linkRow]}>
           <View style={styles.grow}>
-            <Text style={common.heading}>Generation profile</Text>
+            <Text style={common.heading}>{text.collections.profile}</Text>
             <Text style={common.muted}>{profileSummary(collection.generationProfile)}</Text>
           </View>
           <Text style={styles.chevron}>›</Text>
@@ -216,17 +222,17 @@ export function CollectionScreen() {
       </Link>
 
       {notice !== null && <Status>{notice}</Status>}
-      <Issues title="This file was not imported. Nothing was changed:" issues={importIssues} />
+      <Issues title={text.common.importRefused} issues={importIssues} />
 
       {(view.sourceChangedCount > 0 || changedOnly) && (
         <View style={[common.card, styles.changed]}>
           <Text style={styles.changedText}>
             {view.sourceChangedCount === 0
-              ? 'No card is marked any more.'
-              : `${plural(view.sourceChangedCount, 'card quotes', 'cards quote')} text that was not on the page when it was captured again: check ${view.sourceChangedCount === 1 ? 'it' : 'them'}.`}
+              ? text.collections.noneMarked
+              : text.collections.changedCards(view.sourceChangedCount)}
           </Text>
           <Button
-            label={changedOnly ? 'Show all cards' : 'Show them'}
+            label={changedOnly ? text.collections.showAll : text.collections.showThem}
             kind="secondary"
             onPress={() => {
               setChangedOnly((only) => !only);
@@ -236,16 +242,14 @@ export function CollectionScreen() {
       )}
 
       <Field
-        label="Search cards"
-        placeholder="Words in the question, options or tags"
+        label={text.collections.search}
+        placeholder={text.collections.searchPlaceholder}
         value={query}
         onChangeText={setQuery}
         returnKeyType="search"
         autoCorrect={false}
       />
-      {query.trim() !== '' && (
-        <Status>{plural(view.cards.length, 'card matches', 'cards match')}</Status>
-      )}
+      {query.trim() !== '' && <Status>{text.collections.matches(view.cards.length)}</Status>}
     </View>
   );
 
@@ -253,13 +257,11 @@ export function CollectionScreen() {
     <View style={styles.footer}>
       {panel === 'export' ? (
         <View style={common.card}>
-          <Text style={common.heading}>Export JSON</Text>
+          <Text style={common.heading}>{text.collections.exportJson}</Text>
           <View style={styles.switchRow}>
-            <Text style={[common.body, styles.grow]}>
-              Include the review history, so the schedule comes along
-            </Text>
+            <Text style={[common.body, styles.grow]}>{text.collections.withReviews}</Text>
             <Switch
-              accessibilityLabel="Include the review history"
+              accessibilityLabel={text.collections.withReviewsLabel}
               value={withReviews}
               onValueChange={setWithReviews}
             />
@@ -267,14 +269,14 @@ export function CollectionScreen() {
           {action.error !== null && <Text style={styles.problem}>{action.error}</Text>}
           <View style={styles.row}>
             <Button
-              label="Export…"
+              label={text.collections.export}
               kind="primary"
               style={styles.grow}
               busy={action.busy}
               onPress={() => void exportFile()}
             />
             <Button
-              label="Cancel"
+              label={text.common.cancel}
               style={styles.grow}
               onPress={() => {
                 open('none');
@@ -285,7 +287,7 @@ export function CollectionScreen() {
       ) : (
         <View style={styles.row}>
           <Button
-            label="Export JSON"
+            label={text.collections.exportJson}
             style={styles.grow}
             onPress={() => {
               setNotice(null);
@@ -293,7 +295,7 @@ export function CollectionScreen() {
             }}
           />
           <Button
-            label="Import JSON"
+            label={text.collections.importJson}
             style={styles.grow}
             busy={action.busy}
             onPress={() => void importFile()}
@@ -314,7 +316,7 @@ export function CollectionScreen() {
           headerRight: () => (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Collection actions"
+              accessibilityLabel={text.collections.actions}
               onPress={() => {
                 open(panel === 'menu' ? 'none' : 'menu');
               }}
@@ -333,9 +335,7 @@ export function CollectionScreen() {
         ListHeaderComponent={header}
         ListEmptyComponent={
           <Text style={common.muted}>
-            {view.cardCount === 0
-              ? 'No cards yet. Add cards from a page or from text.'
-              : 'No card has all these words.'}
+            {view.cardCount === 0 ? text.collections.noCards : text.collections.noMatch}
           </Text>
         }
         ListFooterComponent={footer}
@@ -367,11 +367,12 @@ function Stat({
 }
 
 function CardRow({ collectionId, entry }: { collectionId: string; entry: CollectionCard }) {
+  const text = useT();
   return (
     <Link href={`/collection/${collectionId}/card/${entry.card.id}`} asChild>
       <Pressable
         accessibilityRole="button"
-        accessibilityHint="Opens the card editor"
+        accessibilityHint={text.collections.opensEditor}
         style={({ pressed }) => [styles.cardRow, pressed && { backgroundColor: COLORS.selected }]}
       >
         <View style={styles.grow}>
@@ -379,7 +380,9 @@ function CardRow({ collectionId, entry }: { collectionId: string; entry: Collect
             {entry.card.question}
           </Text>
           <Text style={common.muted}>{cardLine(entry)}</Text>
-          {entry.sourceChanged && <Text style={styles.changedChip}>Page changed</Text>}
+          {entry.sourceChanged && (
+            <Text style={styles.changedChip}>{text.collections.pageChanged}</Text>
+          )}
         </View>
         <Text style={styles.chevron}>›</Text>
       </Pressable>

@@ -1,6 +1,7 @@
 // What the review screen says, worked out from core's state. No React Native here, so it is
 // tested in Node.
 import type { OptionMark, ReviewState } from '@jade/core';
+import { t } from '../../i18n';
 
 /** "A", "B", … for the option at `index`. */
 export function optionLetter(index: number): string {
@@ -9,8 +10,8 @@ export function optionLetter(index: number): string {
 
 /** The word next to a marked option: colour is never the only signal. */
 export function markLabel(mark: OptionMark): string | null {
-  if (mark === 'correct') return 'Correct';
-  if (mark === 'wrong') return 'Your answer';
+  if (mark === 'correct') return t().review.markCorrect;
+  if (mark === 'wrong') return t().review.markYours;
   return null;
 }
 
@@ -25,16 +26,17 @@ export function outcomeText(state: ReviewState): string {
   if (state.phase !== 'answered' || !state.card) return '';
   const correctOptions = state.card.options.filter((option) => option.mark === 'correct');
   const correct = correctOptions.map((option) => option.text).join('; ');
-  const answerWord = correctOptions.length > 1 ? 'answers' : 'answer';
-  if (state.wasCorrect === true) return 'Correct.';
-  if (state.wasCorrect === false) return `Not correct. The correct ${answerWord}: ${correct}.`;
-  return `The correct ${answerWord}: ${correct}.`;
+  const several = correctOptions.length > 1;
+  const text = t().review;
+  if (state.wasCorrect === true) return text.correct;
+  if (state.wasCorrect === false) return text.notCorrect(correct, several);
+  return text.theCorrect(correct, several);
 }
 
 /** "Choose 2." under a question with several answers (F22), with how many are selected. */
 export function chooseText(answerCount: number, selected: number): string | null {
   if (answerCount <= 1) return null;
-  return `Choose ${String(answerCount)}. ${String(selected)} selected.`;
+  return t().review.choose(answerCount, selected);
 }
 
 /** Share of today's session done, from 0 to 1. */
@@ -45,19 +47,20 @@ export function progressOf(state: Pick<ReviewState, 'reviewed' | 'remaining'>): 
 
 /** "12 / 38 due" in the header: cards rated in this session over the session's total. */
 export function dueText(state: Pick<ReviewState, 'reviewed' | 'remaining'>): string {
-  return `${String(state.reviewed)} / ${String(state.reviewed + state.remaining)} due`;
+  return t().review.due(state.reviewed, state.reviewed + state.remaining);
 }
 
 /** The source line under the explanation, or null when there is nothing to show. */
 export function sourceText(source: { url: string | null; section: string } | null): string | null {
   if (!source) return null;
   const section = source.section.trim();
-  if (source.url === null) return section === '' ? null : `Source · ${section}`;
+  const text = t().review;
+  if (source.url === null) return section === '' ? null : text.source(section);
   let host = source.url;
   try {
     host = new URL(source.url).hostname;
   } catch {
     // Shown as it is stored.
   }
-  return section === '' ? `Source · ${host}` : `Source · ${section} · ${host}`;
+  return text.source(section === '' ? host : `${section} · ${host}`);
 }
