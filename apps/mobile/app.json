@@ -1,16 +1,22 @@
 {
   "expo": {
-    "name": "Jade Flashcards",
+    "name": "Jade StudyBoard",
     "slug": "jade-flashcards",
     "scheme": "jade",
     "version": "0.1.0",
+    "icon": "./assets/icon.png",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "platforms": ["android"],
     "android": {
       "package": "io.github.jguerradasilva.jadeflashcards",
       "predictiveBackGestureEnabled": false,
-      "allowBackup": true
+      "allowBackup": true,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-foreground.png",
+        "monochromeImage": "./assets/adaptive-monochrome.png",
+        "backgroundColor": "#141518"
+      }
     },
     "plugins": [
       "expo-router",

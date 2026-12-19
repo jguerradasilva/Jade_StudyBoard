@@ -3,9 +3,9 @@
 import { pick, type Locale } from '@jade/core';
 
 const en = {
-  cannotOpenTitle: 'Jade Flashcards cannot open your data',
+  cannotOpenTitle: 'Jade StudyBoard cannot open your data',
   dataTooNew:
-    'Your data was saved by a newer version of Jade Flashcards. Update the app and try again.',
+    'Your data was saved by a newer version of Jade StudyBoard. Update the app and try again.',
   databaseUnreadable: 'The database file could not be opened. Your data was not changed.',
   noKey: 'There is no API key on this computer.',
   enterAddress: 'Enter a web address, for example example.com/lesson.',
@@ -29,7 +29,7 @@ const en = {
   imageUnreadable: (why: string) => `Could not be read (${why}).`,
   syncFolderMissing:
     'The sync folder cannot be found. Check that the drive is connected, or choose the folder again.',
-  syncFolderDenied: 'Jade Flashcards may not read or write the sync folder. Check its permissions.',
+  syncFolderDenied: 'Jade StudyBoard may not read or write the sync folder. Check its permissions.',
   syncDiskFull: 'The disk of the sync folder is full.',
   syncFolderFailed: 'The sync folder could not be read or written.',
 };
@@ -37,9 +37,9 @@ const en = {
 export type MainMessages = typeof en;
 
 const ptBR: MainMessages = {
-  cannotOpenTitle: 'O Jade Flashcards não consegue abrir seus dados',
+  cannotOpenTitle: 'O Jade StudyBoard não consegue abrir seus dados',
   dataTooNew:
-    'Seus dados foram salvos por uma versão mais nova do Jade Flashcards. Atualize o app e tente de novo.',
+    'Seus dados foram salvos por uma versão mais nova do Jade StudyBoard. Atualize o app e tente de novo.',
   databaseUnreadable:
     'Não foi possível abrir o arquivo do banco de dados. Seus dados não foram alterados.',
   noKey: 'Não há chave da API neste computador.',
@@ -65,7 +65,7 @@ const ptBR: MainMessages = {
   syncFolderMissing:
     'A pasta de sincronização não foi encontrada. Confira se o disco está conectado ou escolha a pasta de novo.',
   syncFolderDenied:
-    'O Jade Flashcards não tem permissão para ler ou gravar a pasta de sincronização. Confira as permissões dela.',
+    'O Jade StudyBoard não tem permissão para ler ou gravar a pasta de sincronização. Confira as permissões dela.',
   syncDiskFull: 'O disco da pasta de sincronização está cheio.',
   syncFolderFailed: 'Não foi possível ler ou gravar a pasta de sincronização.',
 };

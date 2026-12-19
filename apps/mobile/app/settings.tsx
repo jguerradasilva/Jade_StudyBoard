@@ -34,7 +34,7 @@ export default function Settings() {
       {via === 'api' && <ModelSection />}
       <ReminderSection />
       <View style={common.card}>
-        <Text style={common.heading}>Jade Flashcards</Text>
+        <Text style={common.heading}>Jade StudyBoard</Text>
         <Text style={common.muted}>
           {text.settings.about(Constants.expoConfig?.version ?? text.settings.unknownVersion)}
         </Text>

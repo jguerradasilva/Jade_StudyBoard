@@ -38,7 +38,7 @@ async function chooseSyncFolder(launchedApp: LaunchedApp): Promise<Page> {
   const { app, page } = launchedApp;
   await answerFolderDialog(app, folder.path);
   await page
-    .getByRole('navigation', { name: 'Sections' })
+    .getByRole('navigation', { name: 'Areas' })
     .getByRole('button', { name: 'Settings' })
     .click();
   await page.getByRole('button', { name: 'Choose folder' }).click();

@@ -44,7 +44,7 @@ import { openDatabase, systemRandom, type OpenDatabase } from './database';
 import { createIpcDispatcher, createIpcHandlers, registerIpc, type IpcRegistrar } from './ipc';
 import type { KeyStorage, KeyVault } from './key-vault';
 
-const APP_INFO = { name: 'Jade Flashcards', version: '0.0.0', platform: 'linux' };
+const APP_INFO = { name: 'Jade StudyBoard', version: '0.0.0', platform: 'linux' };
 const KEY = 'sk-ant-api03-test-key-0123456789';
 const DEVICE_ID = 'dev_01JF0000000000000000000001';
 

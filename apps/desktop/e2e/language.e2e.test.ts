@@ -25,8 +25,11 @@ describe('the interface language', () => {
     expect(await page.evaluate(() => document.documentElement.lang)).toBe('pt-BR');
     await page.getByRole('button', { name: 'Configurar depois' }).click();
 
-    const sections = page.getByRole('navigation', { name: 'Seções' });
-    await sections.getByRole('button', { name: 'Configurações' }).click();
+    await page.getByRole('navigation', { name: 'Seções' }).waitFor();
+    await page
+      .getByRole('navigation', { name: 'Áreas' })
+      .getByRole('button', { name: 'Ajustes' })
+      .click();
     await page.getByRole('heading', { name: 'Configurações', level: 1 }).waitFor();
     await page.getByRole('combobox', { name: 'Idioma' }).selectOption('en');
 

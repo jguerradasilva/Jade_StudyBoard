@@ -360,7 +360,7 @@ function Stat({
       accessible
       accessibilityLabel={`${String(value)} ${label}`}
     >
-      <Text style={[styles.statValue, accent && { color: COLORS.primary }]}>{value}</Text>
+      <Text style={[styles.statValue, accent && { color: COLORS.accentText }]}>{value}</Text>
       <Text style={common.muted}>{label}</Text>
     </View>
   );

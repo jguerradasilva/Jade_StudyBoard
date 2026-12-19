@@ -265,7 +265,7 @@ const styles = StyleSheet.create({
   },
   scopeSelected: { backgroundColor: COLORS.selected, borderColor: COLORS.primary },
   scopeText: { fontSize: 14, color: COLORS.text },
-  scopeTextSelected: { color: COLORS.primary, fontWeight: '600' },
+  scopeTextSelected: { color: COLORS.accentText, fontWeight: '600' },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.small },
   tile: { flexBasis: '47%', flexGrow: 1, gap: 4 },
   tileValue: { fontSize: 26, fontWeight: '600', color: COLORS.text },

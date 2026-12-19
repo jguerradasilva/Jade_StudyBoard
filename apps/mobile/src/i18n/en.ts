@@ -29,9 +29,9 @@ export const en = {
     >,
   },
   database: {
-    cannotOpen: 'Jade Flashcards cannot open your data',
+    cannotOpen: 'Jade StudyBoard cannot open your data',
     tooNew:
-      'Your data was saved by a newer version of Jade Flashcards. Update the app and try again.',
+      'Your data was saved by a newer version of Jade StudyBoard. Update the app and try again.',
     failed: 'The database could not be opened. Your data was not changed.',
   },
   language: {
@@ -43,7 +43,7 @@ export const en = {
   apiKey: {
     setupTitle: 'Connect your Anthropic API key',
     setupLead:
-      'Jade Flashcards drafts cards with Claude using your own key. Reviewing needs no key.',
+      'Jade StudyBoard drafts cards with Claude using your own key. Reviewing needs no key.',
     setupSafety:
       'The key stays in this phone’s Keystore. It is not saved in your data, not included in backups, exports or the sync file, and is sent only to the Anthropic API.',
     verifyContinue: 'Verify & continue',
@@ -113,7 +113,7 @@ export const en = {
     reminderHint: '24-hour clock, for example 09:00 or 18:30.',
     reminderSet: 'Set',
     notificationsOff:
-      'Notifications are off for Jade Flashcards. Turn them on in the phone settings.',
+      'Notifications are off for Jade StudyBoard. Turn them on in the phone settings.',
     reminderOn: (time: string) => `Reminder set for ${time} on days with cards to study.`,
     reminderOff: 'Reminder off.',
     reminderChannel: 'Daily review',

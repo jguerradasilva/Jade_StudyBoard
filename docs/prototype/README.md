@@ -1,7 +1,7 @@
-# Prototype — Jade Flashcards MVP 1
+# Prototype — Jade StudyBoard MVP 1
 
 Same features on both platforms (decision D9, requirement F26); only the layout changes.
-Source canvas, page "Jade Flashcards — MVP 1" (private to the author):
+Source canvas, page "Jade StudyBoard — MVP 1" (private to the author):
 https://claude.ai/artifact/D3bX8jacuMoN7GYD9b5FWX
 
 ## Android — "Focus" layout (`android/`)
@@ -40,7 +40,8 @@ Text in square brackets (for example `[Lesson title]`) is a placeholder, not cop
 ## Visual language (both platforms)
 
 - Font: Inter. Background `#F6F6F3`, surfaces `#FFFFFF`, borders `#E3E3DE`, text `#15171C`, muted text `#5B616E`.
-- Primary actions `#1F5FD1`; selected nav item `#E8EFFC` with `#174AA6` text. Brand mark (logo square) jade `#0F7B6C`.
+- Since MVP 4 (ADR 025): primary actions jade `#00A86B` with deep ink text `#04261B`; jade as text `#007A4D`; selected item `#E3F5EE` with `#00704A` text. The frame (rail and side panel) is dark: `#141518` and `#1D1F23`. The logo is the heart in `docs/brand/`. The screens in this folder still show the blue of MVP 1.
+- Inside a card, green is the correct answer only: a picked option is ink `#15171C` on `#ECEEF2`, and the "Easy" rating is blue `#1F5FD1`.
 - Correct: a `#00A86B` border and check icon on `#EDF7F3`, with "Correct"; the text stays `#15171C`. Wrong `#B42318` on `#FDF1F0` with an X icon and "Your answer".
   Colour is never the only signal.
 - Warning `#B45309` on `#FDF6E9`.

@@ -5,6 +5,7 @@ import { call, messageOf } from './api';
 import type { SyncView } from '../../shared/ipc';
 import type { View } from './view';
 import { t } from './i18n';
+import { Wordmark } from './Logo';
 
 interface SidebarProps {
   view: View;
@@ -14,7 +15,7 @@ interface SidebarProps {
   sync: SyncView | null;
 }
 
-const SECTIONS = ['review', 'create', 'drafts', 'browser', 'stats', 'settings'] as const;
+const SECTIONS = ['review', 'create', 'drafts', 'stats'] as const;
 
 function NewCollection({ onCreated }: { onCreated: (id: string) => void }) {
   const [open, setOpen] = useState(false);
@@ -113,8 +114,7 @@ export function Sidebar({ view, summary, onNavigate, onCollectionCreated, sync }
   return (
     <aside className="sidebar">
       <div className="brand">
-        <span className="brand-mark" aria-hidden="true" />
-        <span className="brand-name">Jade Flashcards</span>
+        <Wordmark />
       </div>
 
       <nav aria-label={m.sections}>

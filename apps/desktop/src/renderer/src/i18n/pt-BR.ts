@@ -28,7 +28,6 @@ export const ptBR: DesktopMessages = {
     review: 'Revisar',
     create: 'Criar',
     drafts: 'Rascunhos',
-    browser: 'Navegador',
     stats: 'Estatísticas',
     settings: 'Configurações',
     toReview: 'cards para revisar hoje',
@@ -466,6 +465,15 @@ export const ptBR: DesktopMessages = {
       'Escolha Claude, ChatGPT ou Gemini acima e entre como em qualquer navegador. O app nunca lê esta página: você copia e cola.',
     relayPlaceholder: 'Cole aqui a resposta inteira do chat',
     relayDetails: 'Mostrar os passos',
+  },
+  rail: {
+    areas: 'Áreas',
+    board: 'Board',
+    cards: 'Cards',
+    browser: 'Navegador',
+    notebook: 'Caderno',
+    calendar: 'Calendário',
+    settings: 'Ajustes',
   },
   // @end
 };

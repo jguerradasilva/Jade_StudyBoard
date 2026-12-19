@@ -199,7 +199,7 @@ const styles = StyleSheet.create({
   },
   changedText: { color: COLORS.warning, fontSize: 15 },
   textButton: { minHeight: MIN_TOUCH_TARGET, justifyContent: 'center' },
-  link: { color: COLORS.primary, fontSize: 15, fontWeight: '600' },
+  link: { color: COLORS.accentText, fontSize: 15, fontWeight: '600' },
   row: { flexDirection: 'row', gap: SPACING.small },
   grow: { flex: 1 },
 });

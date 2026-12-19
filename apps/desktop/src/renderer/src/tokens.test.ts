@@ -9,7 +9,9 @@ describe('design token variables', () => {
   it('names each token as a CSS variable', () => {
     expect(designTokenVariables()).toMatchObject({
       '--background': '#F6F6F3',
-      '--selected-text': '#174AA6',
+      '--selected-text': '#00704A',
+      '--primary': '#00A86B',
+      '--chrome-deep': '#141518',
       '--warning-surface': '#FDF6E9',
       '--radius-small': '8px',
       '--font-family': 'Inter',

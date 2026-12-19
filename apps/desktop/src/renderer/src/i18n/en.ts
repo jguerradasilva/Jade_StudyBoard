@@ -28,7 +28,6 @@ export const en = {
     review: 'Review',
     create: 'Create',
     drafts: 'Drafts',
-    browser: 'Browser',
     stats: 'Stats',
     settings: 'Settings',
     toReview: 'cards to review today',
@@ -454,6 +453,15 @@ export const en = {
       'Pick Claude, ChatGPT or Gemini above and sign in as you would in any browser. The app never reads this page: you copy and paste.',
     relayPlaceholder: "Paste the chat's whole reply here",
     relayDetails: 'Show steps',
+  },
+  rail: {
+    areas: 'Areas',
+    board: 'Board',
+    cards: 'Cards',
+    browser: 'Browser',
+    notebook: 'Notebook',
+    calendar: 'Calendar',
+    settings: 'Settings',
   },
   // @end
 };

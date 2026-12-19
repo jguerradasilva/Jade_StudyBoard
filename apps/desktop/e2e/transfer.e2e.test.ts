@@ -156,7 +156,10 @@ describe('Export and import', () => {
     await page.getByRole('status').getByText('2 cards saved to Notes.').waitFor();
 
     const sections = page.getByRole('navigation', { name: 'Sections' });
-    await sections.getByRole('button', { name: 'Settings' }).click();
+    await page
+      .getByRole('navigation', { name: 'Areas' })
+      .getByRole('button', { name: 'Settings' })
+      .click();
     await expect.poll(() => page.getByLabel('Claude Sonnet 5.5 (default)').isChecked()).toBe(true);
     await page.getByLabel('Claude Opus 5.5').check();
     await expect.poll(() => page.getByLabel('At', { exact: true }).isDisabled()).toBe(true);
@@ -165,7 +168,10 @@ describe('Export and import', () => {
 
     // Kept in the main process: still there after leaving Settings.
     await sections.getByRole('button', { name: 'Review' }).click();
-    await sections.getByRole('button', { name: 'Settings' }).click();
+    await page
+      .getByRole('navigation', { name: 'Areas' })
+      .getByRole('button', { name: 'Settings' })
+      .click();
     await expect.poll(() => page.getByLabel('Claude Opus 5.5').isChecked()).toBe(true);
     await expect
       .poll(() => page.getByLabel('Remind me once a day when cards are waiting').isChecked())

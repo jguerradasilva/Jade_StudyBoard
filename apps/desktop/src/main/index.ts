@@ -69,6 +69,13 @@ const devServerUrl = app.isPackaged ? undefined : process.env['ELECTRON_RENDERER
 // app never looks at it.
 const claudeReplayFile = app.isPackaged ? undefined : process.env['JADE_E2E_CLAUDE_REPLAY'];
 
+// The data directory keeps the name the app had before it became Jade StudyBoard (ADR 025): a
+// directory named after the new product would start empty, without the cards and the key.
+// The end-to-end tests name their own directory.
+if (!app.commandLine.hasSwitch('user-data-dir')) {
+  app.setPath('userData', join(app.getPath('appData'), 'Jade Flashcards'));
+}
+
 let mainWindow: BrowserWindow | null = null;
 let database: OpenDatabase | null = null;
 let reminders: ReminderTimer | null = null;
@@ -142,7 +149,7 @@ function createWindow(): BrowserWindow {
     minWidth: 1024,
     minHeight: 640,
     show: false,
-    title: 'Jade Flashcards',
+    title: 'Jade StudyBoard',
     backgroundColor: COLORS.background,
     webPreferences: {
       preload: PRELOAD_FILE,

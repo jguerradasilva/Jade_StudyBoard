@@ -26,9 +26,9 @@ export const ptBR: MobileMessages = {
     tabs: { index: 'Revisar', create: 'Nova importação', collections: 'Coleções' },
   },
   database: {
-    cannotOpen: 'O Jade Flashcards não consegue abrir os seus dados',
+    cannotOpen: 'O Jade StudyBoard não consegue abrir os seus dados',
     tooNew:
-      'Os seus dados foram salvos por uma versão mais nova do Jade Flashcards. Atualize o app e tente de novo.',
+      'Os seus dados foram salvos por uma versão mais nova do Jade StudyBoard. Atualize o app e tente de novo.',
     failed: 'O banco de dados não pôde ser aberto. Os seus dados não foram alterados.',
   },
   language: {
@@ -40,7 +40,7 @@ export const ptBR: MobileMessages = {
   apiKey: {
     setupTitle: 'Conecte sua chave da API da Anthropic',
     setupLead:
-      'O Jade Flashcards cria cards com o Claude usando a sua própria chave. Revisar não precisa de chave.',
+      'O Jade StudyBoard cria cards com o Claude usando a sua própria chave. Revisar não precisa de chave.',
     setupSafety:
       'A chave fica no Keystore deste celular. Ela não é salva nos seus dados, não entra em backups, exportações nem no arquivo de sincronização, e só é enviada para a API da Anthropic.',
     verifyContinue: 'Verificar e continuar',
@@ -112,7 +112,7 @@ export const ptBR: MobileMessages = {
     reminderHint: 'Relógio de 24 horas, por exemplo 09:00 ou 18:30.',
     reminderSet: 'Definir',
     notificationsOff:
-      'As notificações estão desligadas para o Jade Flashcards. Ligue-as nas configurações do celular.',
+      'As notificações estão desligadas para o Jade StudyBoard. Ligue-as nas configurações do celular.',
     reminderOn: (time) => `Lembrete definido para as ${time} nos dias com cards para estudar.`,
     reminderOff: 'Lembrete desligado.',
     reminderChannel: 'Revisão diária',

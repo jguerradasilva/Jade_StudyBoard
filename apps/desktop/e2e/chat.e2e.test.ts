@@ -73,7 +73,7 @@ describe('the Claude chat mode', () => {
     launched = started;
     const { page, log } = started;
     await page
-      .getByRole('navigation', { name: 'Sections' })
+      .getByRole('navigation', { name: 'Areas' })
       .getByRole('button', { name: 'Settings' })
       .click();
     await page.getByLabel('Claude chat (copy and paste)').check();

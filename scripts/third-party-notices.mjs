@@ -71,6 +71,6 @@ if (!output) throw new Error('Usage: node scripts/third-party-notices.mjs <outpu
 mkdirSync(dirname(output), { recursive: true });
 writeFileSync(
   output,
-  `Jade Flashcards includes the following third-party software.\n\n${sections.join('\n')}`,
+  `Jade StudyBoard includes the following third-party software.\n\n${sections.join('\n')}`,
 );
 console.log(`Wrote ${String(sections.length)} notices to ${output}`);

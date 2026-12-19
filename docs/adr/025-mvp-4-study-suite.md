@@ -46,7 +46,7 @@ running while the user moves between areas. Settings stays where it is.
 - The application ids (`io.github.jguerradasilva.jadeflashcards`) and the URL scheme (`jade`)
   do **not** change: a new id is a new app to Windows, macOS and Android, which would orphan the
   data, the vault key and the installed copies of the testers. The desktop keeps its data
-  directory by name for the same reason.
+  directory by name for the same reason, and the Expo slug stays `jade-flashcards`.
 - Logo: the heart, traced from the drawing as a vector outline with no redrawing
   (`docs/brand/`). Its colour may change; its shape does not.
 - Colour: jade `#00A86B` is the brand and the primary colour. White on jade does not reach a
@@ -68,5 +68,7 @@ the generation profile in every request to a model.
   processor, the calendar has no invitations or recurrence, the notes have no rich text.
 - The brief, CLAUDE.md, the README and the prototype notes are updated to the new name and to
   the MVP 4 scope; D3 and the requirement list gain the entries of ADR 026 to 028.
+- On macOS and Linux the system keychain names its entry after the app, so the API key has to
+  be typed again once after the rename; Windows keeps it. The cards and the settings stay.
 - The repository is renamed last, when everything else is merged; GitHub redirects the old
   address.

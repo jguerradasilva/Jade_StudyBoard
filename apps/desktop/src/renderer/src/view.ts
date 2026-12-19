@@ -10,3 +10,11 @@ export type View =
   | { name: 'stats' }
   | { name: 'settings' }
   | { name: 'collection'; collectionId: string };
+
+/** The areas of the suite, one button each on the rail (ADR 025). */
+export type Area = 'cards' | 'browser' | 'settings';
+
+export function areaOf(view: View): Area {
+  if (view.name === 'browser' || view.name === 'settings') return view.name;
+  return 'cards';
+}

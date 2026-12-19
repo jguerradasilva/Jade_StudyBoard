@@ -79,7 +79,7 @@ describe('API key setup', () => {
     const { page } = await start();
     await page.getByRole('button', { name: 'Set up later' }).click();
     await page
-      .getByRole('navigation', { name: 'Sections' })
+      .getByRole('navigation', { name: 'Areas' })
       .getByRole('button', { name: 'Settings' })
       .click();
 

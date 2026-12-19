@@ -1,4 +1,4 @@
-# Releasing Jade Flashcards
+# Releasing Jade StudyBoard
 
 How a version gets to users (MVP 3, ADR 001, ADR 021). The steps marked **owner** need the
 owner's own accounts, which are never stored in this repository.
@@ -7,8 +7,8 @@ owner's own accounts, which are never stored in this repository.
 
 1. Set the version: push a tag such as `v0.2.0` from `main`.
 2. The `Release` workflow builds, on runners of each system:
-   - the Windows installer (`Jade-Flashcards-Setup-<version>-x64.exe`, NSIS, per user);
-   - the macOS disk image for Apple silicon (`Jade-Flashcards-<version>-arm64.dmg`).
+   - the Windows installer (`Jade-StudyBoard-Setup-<version>-x64.exe`, NSIS, per user);
+   - the macOS disk image for Apple silicon (`Jade-StudyBoard-<version>-arm64.dmg`).
 
    Each build is started once on its runner and must create its database before it is kept.
 3. Both files land in a **draft** GitHub release. **Owner:** install each one on a real machine,
@@ -42,7 +42,7 @@ The app is built with EAS (`apps/mobile/eas.json`):
 **Owner**, once:
 
 1. Create the app in the Google Play Console with the package
-   `io.github.jguerradasilva.jadeflashcards` and the name "Jade Flashcards".
+   `io.github.jguerradasilva.jadeflashcards` and the name "Jade StudyBoard".
 2. Let EAS create and keep the upload key (`eas credentials`), or upload your own.
 3. Fill in the store listing, the content rating and the target audience.
 4. Data safety form. Facts to declare: the app has no account, no analytics and no ads; it keeps

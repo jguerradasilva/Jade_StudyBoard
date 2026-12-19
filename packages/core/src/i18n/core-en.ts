@@ -69,7 +69,7 @@ export const coreEn = {
     problems: {
       'not-json': 'The sync file of this device is damaged, so nothing was synced or written.',
       'newer-version':
-        'The sync file was written by a newer version of Jade Flashcards. Update the app on this device to sync.',
+        'The sync file was written by a newer version of Jade StudyBoard. Update the app on this device to sync.',
       invalid: 'The sync file of this device is not valid, so nothing was synced or written.',
       'contains-api-key':
         'Something in your collections looks like an API key, so the sync file was not written.',

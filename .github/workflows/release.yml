@@ -38,7 +38,7 @@ jobs:
         working-directory: apps/desktop/dist/win-unpacked
         run: |
           $data = Join-Path $env:RUNNER_TEMP 'jade-smoke'
-          $app = Start-Process -FilePath '.\Jade Flashcards.exe' -ArgumentList "--user-data-dir=$data" -PassThru
+          $app = Start-Process -FilePath '.\Jade StudyBoard.exe' -ArgumentList "--user-data-dir=$data" -PassThru
           Start-Sleep -Seconds 25
           Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
           if (-not (Test-Path (Join-Path $data 'jade.db'))) { throw 'The app did not create its database.' }
@@ -72,12 +72,12 @@ jobs:
         working-directory: apps/desktop/dist/mac-arm64
         run: |
           data="$RUNNER_TEMP/jade-smoke"
-          "./Jade Flashcards.app/Contents/MacOS/Jade Flashcards" --user-data-dir="$data" &
+          "./Jade StudyBoard.app/Contents/MacOS/Jade StudyBoard" --user-data-dir="$data" &
           app=$!
           sleep 25
           kill "$app" || true
           test -f "$data/jade.db" || { echo 'The app did not create its database.'; exit 1; }
-          test -f './Jade Flashcards.app/Contents/Resources/THIRD_PARTY_NOTICES.txt' || { echo 'Licence notices are missing.'; exit 1; }
+          test -f './Jade StudyBoard.app/Contents/Resources/THIRD_PARTY_NOTICES.txt' || { echo 'Licence notices are missing.'; exit 1; }
       - uses: actions/upload-artifact@v4
         with:
           name: mac-disk-image
@@ -105,7 +105,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: >
           gh release create "$GITHUB_REF_NAME" installer/*.exe installer/*.dmg
-          --repo "$GITHUB_REPOSITORY" --draft --title "Jade Flashcards $GITHUB_REF_NAME"
+          --repo "$GITHUB_REPOSITORY" --draft --title "Jade StudyBoard $GITHUB_REF_NAME"
           --notes "Windows installer and macOS disk image (Apple silicon), not code-signed yet.
           On Windows, SmartScreen asks for confirmation. On macOS, open the app the first time with
           right-click, Open; see docs/release.md."
