@@ -267,6 +267,11 @@ function DraftCard({
       {!draft.excerptFound && (
         <Text style={styles.warning}>The excerpt was not found on the page: check this card.</Text>
       )}
+      {draft.similarTo !== null && (
+        <Text style={styles.warning}>
+          Asks almost the same as “{draft.similarTo.question}”. Keep it only if it adds something.
+        </Text>
+      )}
       <View style={styles.row}>
         <Button
           label={draft.decision === 'keep' ? 'Kept ✓' : 'Keep'}

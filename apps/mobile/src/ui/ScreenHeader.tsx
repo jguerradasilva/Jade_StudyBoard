@@ -4,14 +4,21 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { COLORS, MIN_TOUCH_TARGET, SPACING } from './theme';
 
-/** The way to Settings, at the top right of each main screen. */
+/** The ways to Stats and to Settings, at the top right of each main screen. */
 export function HeaderSettings() {
   return (
-    <Link href="/settings" asChild>
-      <Pressable accessibilityRole="button" accessibilityLabel="Settings" style={styles.settings}>
-        <Text style={styles.settingsText}>⚙</Text>
-      </Pressable>
-    </Link>
+    <View style={styles.links}>
+      <Link href="/stats" asChild>
+        <Pressable accessibilityRole="button" accessibilityLabel="Stats" style={styles.settings}>
+          <Text style={styles.statsText}>Stats</Text>
+        </Pressable>
+      </Link>
+      <Link href="/settings" asChild>
+        <Pressable accessibilityRole="button" accessibilityLabel="Settings" style={styles.settings}>
+          <Text style={styles.settingsText}>⚙</Text>
+        </Pressable>
+      </Link>
+    </View>
   );
 }
 
@@ -59,4 +66,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   settingsText: { fontSize: 20, color: COLORS.text },
+  statsText: { fontSize: 14, fontWeight: '600', color: COLORS.primary },
+  links: { flexDirection: 'row', alignItems: 'center' },
 });

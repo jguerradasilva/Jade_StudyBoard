@@ -32,6 +32,10 @@ export default function RootLayout() {
             options={{ headerShown: true, title: 'Settings', headerShadowVisible: false }}
           />
           <Stack.Screen
+            name="stats"
+            options={{ headerShown: true, title: 'Stats', headerShadowVisible: false }}
+          />
+          <Stack.Screen
             name="collection/[id]/index"
             options={{ headerShown: true, title: 'Collection', headerShadowVisible: false }}
           />
