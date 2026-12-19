@@ -46,6 +46,11 @@ describe.each(REFERENCE_CASES)('reference case "$name"', (reference) => {
       expect(card.options).toHaveLength(reference.settings.optionsPerCard);
       expect(card.correctOptionIds).toHaveLength(1);
     }
+    if (reference.expected.tagsDomains) {
+      // Tags are saved in lower case, domains included.
+      const domains = (reference.profile.examDomains ?? []).map((name) => name.toLowerCase());
+      for (const { card } of result.cards) expect(domains).toContain(card.tags[0]);
+    }
     const hidden = reference.expected.usesHiddenContent;
     if (hidden) {
       const answerSides = result.cards.map(({ card }) => {

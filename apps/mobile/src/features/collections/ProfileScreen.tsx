@@ -81,6 +81,17 @@ export function ProfileScreen() {
           }}
         />
 
+        <Field
+          label="Exam domains · one per line"
+          multiline
+          placeholder="As the exam guide names them. Each drafted card is tagged with its domain."
+          // Kept as typed, blank lines included; the save tidies it.
+          value={(form.examDomains ?? []).join('\n')}
+          onChangeText={(text) => {
+            change({ ...form, examDomains: text.split('\n') });
+          }}
+        />
+
         <View style={styles.section}>
           <View style={styles.sectionHeading}>
             <Text style={styles.label}>Reference questions · {form.referenceQuestions.length}</Text>

@@ -16,6 +16,8 @@ export interface ReferenceCase {
     minExcerptsFound: number;
     /** Text that must be on the answer side of at least one card: content that was hidden. */
     usesHiddenContent?: RegExp;
+    /** Every card's first tag is one of the profile's exam domains. */
+    tagsDomains?: boolean;
   };
 }
 
@@ -34,9 +36,15 @@ export const REFERENCE_CASES: ReferenceCase[] = [
       difficulty: 'exam',
       explanationLength: 'short',
       defaultOptionsPerCard: 4,
+      examDomains: ['Prompt caching and cost', 'Tool use and agents'],
     },
     settings: { cardCount: 3, optionsPerCard: 4 },
-    expected: { minCards: 3, minExcerptsFound: 1, usesHiddenContent: /five minutes/i },
+    expected: {
+      minCards: 3,
+      minExcerptsFound: 1,
+      usesHiddenContent: /five minutes/i,
+      tagsDomains: true,
+    },
   },
   {
     name: 'pasted-notes',

@@ -14,7 +14,7 @@
 import { index, integer, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
 import type { CapturedPage } from '../capture/capture';
-import type { DraftCard, Option } from '../schema/card';
+import type { DraftCard, DraftQuality, Option } from '../schema/card';
 import type { GenerationProfile } from '../schema/profile';
 import type { Rating } from '../schema/review';
 
@@ -154,6 +154,8 @@ export const drafts = sqliteTable(
       .references(() => captures.id),
     position: integer('position').notNull(),
     card: text('card', { mode: 'json' }).$type<DraftCard>().notNull(),
+    /** The verdict of the quality check, or null when it has not run since the last edit. */
+    quality: text('quality', { mode: 'json' }).$type<DraftQuality>(),
     decision: text('decision').$type<'undecided' | 'keep' | 'discard'>().notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),

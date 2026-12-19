@@ -23,6 +23,11 @@ export const generationProfileSchema = z.object({
   difficulty: z.enum(DIFFICULTIES),
   explanationLength: z.enum(EXPLANATION_LENGTHS),
   defaultOptionsPerCard: z.number().int().min(LIMITS.minOptions).max(LIMITS.maxOptions),
+  /**
+   * The domains of the exam guide, as written there (MVP 2). Each drafted card is tagged with the
+   * one it belongs to. Optional: collections made before it, and their files, have none.
+   */
+  examDomains: z.array(nonBlankString(LIMITS.maxTagLength)).max(LIMITS.maxExamDomains).optional(),
 });
 
 export type GenerationProfile = z.infer<typeof generationProfileSchema>;

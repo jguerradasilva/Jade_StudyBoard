@@ -11,6 +11,7 @@ import {
   type DraftResult,
 } from '../claude/draft';
 import type { ClaudeApi } from '../claude/api';
+import { checkDraftsQuality, type QualityResult } from '../claude/quality';
 import { ClaudeError, type ClaudeErrorKind } from '../claude/errors';
 import type { DraftImage, DraftScreenshot } from '../claude/prompts/index';
 import type { DbContext } from '../db/database';
@@ -19,9 +20,11 @@ import { getCollection } from '../db/repositories/collections';
 import {
   addDrafts,
   deleteCapture,
+  type StoredDraft,
   getCapture,
   listDrafts,
   saveCapture,
+  setDraftQuality,
 } from '../db/repositories/drafts';
 import { LIMITS } from '../schema/common';
 import type { DraftSettings } from '../schema/profile';
@@ -53,10 +56,16 @@ export interface DraftJob {
 }
 
 export type DraftRun = { ok: true; result: DraftResult } | DraftFailure;
+export type QualityRun = { ok: true; result: QualityResult } | DraftFailure;
 
 export interface Drafter {
   /** Runs a request. Throws `RecordNotFoundError` when the collection is gone. */
   run: (job: DraftJob) => Promise<DraftRun>;
+  /**
+   * Runs the quality check of a stored capture's drafts (MVP 2), one request at a time with the
+   * drafting requests. Throws `RecordNotFoundError` when the capture or its collection is gone.
+   */
+  review: (captureId: string, drafts: readonly StoredDraft[]) => Promise<QualityRun>;
   /** Stops the request that is running, if any. */
   cancel: () => void;
 }
@@ -76,22 +85,52 @@ export function createDrafter(services: {
   const { context, readKey, createClaudeApi } = services;
   let running: AbortController | null = null;
 
+  /** Runs one request with the key, unless another one is running. */
+  async function withKey<T>(
+    request: (api: ClaudeApi, signal: AbortSignal) => Promise<T>,
+  ): Promise<{ ok: true; result: T } | DraftFailure> {
+    if (running) return fail('busy', 'A draft request is already running.');
+    const controller = new AbortController();
+    running = controller;
+    try {
+      const key = await readKey();
+      if (key === null) {
+        return fail('missing-key', 'Add your Anthropic API key in Settings first.');
+      }
+      return { ok: true, result: await request(createClaudeApi(key), controller.signal) };
+    } catch (error) {
+      if (error instanceof ClaudeError) return fail(error.kind, error.message);
+      throw error;
+    } finally {
+      running = null;
+    }
+  }
+
   return {
+    review: async (captureId, drafts) => {
+      const capture = getCapture(context, captureId);
+      if (!capture) throw new RecordNotFoundError('captures', captureId);
+      const collection = getCollection(context, capture.collectionId);
+      if (!collection) throw new RecordNotFoundError('collections', capture.collectionId);
+      return withKey((api, signal) =>
+        checkDraftsQuality(api, {
+          capture: capture.payload,
+          // The generation profile of the collection goes in every request (F4).
+          profile: collection.generationProfile,
+          drafts: drafts.map((draft) => draft.card),
+          model: getDevicePreferences(context).draftModel,
+          signal,
+        }),
+      );
+    },
     cancel: () => {
       running?.abort();
     },
     run: async (job) => {
-      if (running) return fail('busy', 'A draft request is already running.');
       const collection = getCollection(context, job.collectionId);
       if (!collection) throw new RecordNotFoundError('collections', job.collectionId);
-      const controller = new AbortController();
-      running = controller;
-      try {
-        const key = await readKey();
-        if (key === null) {
-          return fail('missing-key', 'Add your Anthropic API key in Settings first.');
-        }
-        const result = await draftCards(createClaudeApi(key), {
+      const run = await withKey((api, signal) =>
+        draftCards(api, {
           capture: job.capture,
           // The generation profile of the collection goes in every request (F4).
           profile: collection.generationProfile,
@@ -101,18 +140,13 @@ export function createDrafter(services: {
           images: job.images.slice(0, MAX_DRAFT_IMAGES),
           screenshots: job.screenshots.slice(0, MAX_DRAFT_SCREENSHOTS),
           includeChrome: job.includeChrome,
-          signal: controller.signal,
-        });
-        if (result.cards.length === 0) {
-          return fail('no-cards', 'The answer had no usable cards. Try again.');
-        }
-        return { ok: true, result };
-      } catch (error) {
-        if (error instanceof ClaudeError) return fail(error.kind, error.message);
-        throw error;
-      } finally {
-        running = null;
+          signal,
+        }),
+      );
+      if (run.ok && run.result.cards.length === 0) {
+        return fail('no-cards', 'The answer had no usable cards. Try again.');
       }
+      return run;
     },
   };
 }
@@ -211,4 +245,41 @@ export async function regenerateDrafts(
     rejectedCount: run.result.rejected.length,
     fallbackUsed: run.result.fallbackUsed,
   };
+}
+
+export type QualityCheckResult =
+  | {
+      ok: true;
+      /** Drafts that got a verdict. */
+      checkedCount: number;
+      weakCount: number;
+    }
+  | DraftFailure;
+
+/**
+ * Runs the quality check on the drafts of a capture that are not discarded, and stores each
+ * verdict with its draft (MVP 2). The verdicts are advice; nothing is kept or discarded.
+ */
+export async function checkCaptureQuality(
+  context: DbContext,
+  drafter: Drafter,
+  captureId: string,
+): Promise<QualityCheckResult> {
+  const drafts = listDrafts(context, captureId).filter((draft) => draft.decision !== 'discard');
+  if (drafts.length === 0) return fail('no-cards', 'There are no drafts to check.');
+  const run = await drafter.review(captureId, drafts);
+  if (!run.ok) return run;
+  // A draft edited while the check ran is not the one that was judged.
+  const now = new Map(listDrafts(context, captureId).map((draft) => [draft.id, draft]));
+  let checkedCount = 0;
+  let weakCount = 0;
+  drafts.forEach((draft, index) => {
+    const verdict = run.result.verdicts[index];
+    const current = now.get(draft.id);
+    if (!verdict || !current || JSON.stringify(current.card) !== JSON.stringify(draft.card)) return;
+    setDraftQuality(context, draft.id, verdict);
+    checkedCount += 1;
+    if (verdict.verdict === 'weak') weakCount += 1;
+  });
+  return { ok: true, checkedCount, weakCount };
 }

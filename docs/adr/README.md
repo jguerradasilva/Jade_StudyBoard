@@ -37,3 +37,5 @@ First ADRs to write: 001 build strategy (D16, D17), 002 monorepo and core bounda
 | [012](012-android-capture-scope.md) | Android capture scope in MVP 1 | proposed |
 | [013](013-one-sync-file-per-device.md) | One sync file per device in a chosen folder | proposed |
 | [014](014-mvp-2-scope-order-and-local-checks.md) | MVP 2 scope, order and the checks that stay on the device | proposed |
+| [015](015-exam-domains-in-the-profile.md) | Exam domains in the generation profile, as card tags | proposed |
+| [016](016-quality-check-of-drafts.md) | Quality check of drafts, on demand | proposed |

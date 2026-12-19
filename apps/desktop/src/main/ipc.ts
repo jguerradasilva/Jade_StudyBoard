@@ -23,6 +23,7 @@ import {
   draftFromCapture,
   editCard,
   regenerateDrafts,
+  checkCaptureQuality,
   removeCollection,
   exportCollection,
   editGenerationProfile,
@@ -206,6 +207,10 @@ const profileInput = z.strictObject({
   difficulty: z.enum(DIFFICULTIES),
   explanationLength: z.enum(EXPLANATION_LENGTHS),
   defaultOptionsPerCard: z.number().int().min(0).max(100),
+  examDomains: z
+    .array(z.string().max(LIMITS.maxTagLength * 2))
+    .max(LIMITS.maxExamDomains * 2)
+    .optional(),
 });
 
 /** Local to this device: not part of the sync file. */
@@ -675,6 +680,14 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
         createDraftTriage({ context, captureId: input.captureId }).discardAll();
         await removeFiles(input.captureId);
         return null;
+      },
+    },
+    'drafts:checkQuality': {
+      input: z.strictObject({ captureId }),
+      run: async ({ captureId: id }) => {
+        const result = await checkCaptureQuality(context, drafter, id);
+        if (!result.ok) return result;
+        return { ...result, state: draftsOf(id) };
       },
     },
     'drafts:regenerate': {

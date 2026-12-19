@@ -28,6 +28,11 @@ export interface SaveDraftsResult {
   collectionId: string | null;
 }
 
+/** What the quality check (MVP 2) did. The verdicts are in `state`, on each draft. */
+export type QualityCheckOutcome =
+  | { ok: true; state: DraftsState; checkedCount: number; weakCount: number }
+  | { ok: false; kind: DraftFailureKind; message: string };
+
 export type RegenerateResult =
   | { ok: true; state: DraftsState; rejectedCount: number; fallbackUsed: boolean }
   | { ok: false; kind: DraftFailureKind; message: string };

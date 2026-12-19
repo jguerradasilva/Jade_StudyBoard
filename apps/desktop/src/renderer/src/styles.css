@@ -1465,3 +1465,8 @@ textarea {
   align-items: center;
   font-size: 13px;
 }
+
+.quality-problems {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}

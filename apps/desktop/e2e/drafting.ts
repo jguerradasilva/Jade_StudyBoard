@@ -34,23 +34,24 @@ export interface ReplayLog {
 
 /**
  * Starts the app with the stand-in for the Claude API, which gives `answers` in order (each one a
- * list of cards) and then answers as an API that is not available.
+ * list of cards, or `{ json }` for any other answer) and then answers as an API that is not
+ * available.
  */
 export async function startWithReplay(
   userDataPath: string,
   replayPath: string,
-  answers: unknown[][],
+  answers: (unknown[] | { json: unknown })[],
   options: { withKey: boolean },
 ) {
   const file = join(replayPath, 'answers.json');
   writeFileSync(
     file,
     JSON.stringify({
-      answers: answers.map((cards) => ({
+      answers: answers.map((answer) => ({
         model: 'claude-sonnet-5-5',
         stopReason: 'end_turn',
         refusalCategory: null,
-        text: JSON.stringify({ cards }),
+        text: JSON.stringify(Array.isArray(answer) ? { cards: answer } : answer.json),
         fallbackUsed: false,
         usage: {
           inputTokens: 1,
