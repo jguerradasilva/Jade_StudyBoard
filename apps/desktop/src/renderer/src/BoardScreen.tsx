@@ -305,7 +305,7 @@ function TodaySection({ today, links }: { today: BoardToday | null; links: Board
 
 interface BoardScreenProps extends BoardLinks {
   banner: ReactNode;
-  /** Goes up when a sync may have changed the notes or the day. */
+  /** Goes up when a sync or the end of a focus period may have changed the notes or the day. */
   dataVersion: number;
 }
 
