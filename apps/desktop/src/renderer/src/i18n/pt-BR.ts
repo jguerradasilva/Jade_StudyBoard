@@ -181,7 +181,7 @@ export const ptBR: DesktopMessages = {
       'Uma notificação do sistema, mostrada enquanto o app está aberto, mesmo minimizado.',
     transferTitle: 'Exportar e importar',
     transferLead:
-      'Uma coleção como arquivo JSON, com o seu perfil de geração. Uma importação sempre cria uma coleção nova.',
+      'Uma coleção como arquivo JSON, com o seu perfil de geração; como pacote zip com os arquivos quando os cards têm vídeo ou áudio. Uma importação sempre cria uma coleção nova.',
     exportForm: 'Exportar uma coleção',
     collection: 'Coleção',
     withReviews: 'Incluir o histórico de revisões',
@@ -317,8 +317,8 @@ export const ptBR: DesktopMessages = {
       `${count(cards, 'card', 'cards')} · ${String(due)} para hoje · ${count(sources, 'fonte', 'fontes')}`,
     review: (n) => `Revisar ${String(n)}`,
     addCards: 'Adicionar cards',
-    exportJson: 'Exportar JSON',
-    importJson: 'Importar JSON',
+    exportJson: 'Exportar',
+    importJson: 'Importar',
     moreActions: 'Mais ações',
     rename: 'Renomear',
     deleteCollection: 'Excluir coleção',
@@ -706,6 +706,40 @@ export const ptBR: DesktopMessages = {
     deleteBody: 'O texto e a tinta são removidos de todos os aparelhos que sincronizam.',
     deleteConfirm: 'Excluir a página',
     ink: (n: number) => (n === 0 ? 'Sem tinta' : `Tinta: ${count(n, 'traço', 'traços')}`),
+  },
+  media: {
+    types: { video: 'vídeo', audio: 'áudio' },
+    linkKinds: {
+      youtube: 'Vídeo do YouTube',
+      video: 'Vídeo na web',
+      audio: 'Áudio na web',
+    },
+    play: 'Reproduzir',
+    openInBrowser: 'Abrir no navegador',
+    cannotPlay: 'Este endereço não pode ser reproduzido.',
+    missing: (file) =>
+      `“${file}” ainda não está neste computador. Ele chega na próxima sincronização, ou num pacote de exportação que o tenha.`,
+    sides: {
+      question: 'Vídeo ou áudio com a pergunta',
+      explanation: 'Vídeo ou áudio com a explicação',
+    },
+    addFile: 'Adicionar arquivo…',
+    addLink: 'Adicionar link',
+    fileHint: 'mp4, webm, mp3, m4a, ogg ou wav, até 50 MB',
+    linkLabel: 'Endereço do vídeo ou do áudio',
+    linkHint:
+      'Um endereço do YouTube, ou um endereço https que termine em .mp4, .webm, .mp3, .m4a, .ogg ou .wav.',
+    saveLink: 'Adicionar',
+    remove: 'Remover',
+    chip: 'mídia',
+    exportedWith: (files, missing) =>
+      files === 0
+        ? ''
+        : ` ${count(files - missing, 'arquivo de mídia está', 'arquivos de mídia estão')} no pacote.`,
+    exportMissing: (n) =>
+      `${count(n, 'arquivo de mídia não está', 'arquivos de mídia não estão')} neste computador e ${n === 1 ? 'ficou' : 'ficaram'} de fora: os cards do pacote continuam citando ${n === 1 ? 'esse arquivo' : 'esses arquivos'}.`,
+    importMissing: (n) =>
+      `${count(n, 'arquivo de mídia não veio', 'arquivos de mídia não vieram')} com o arquivo importado. Os cards avisam no lugar onde o player estaria.`,
   },
   // @end
 };

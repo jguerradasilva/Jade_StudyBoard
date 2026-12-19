@@ -73,13 +73,20 @@ import {
   getDevicePreferences,
   getSetting,
   getWorkspaceSummary,
-  importCollection,
+  importCollectionFile,
+  attachMediaFile,
+  coreMessages,
+  linkPlayerOf,
+  MEDIA_LIMITS,
+  saveCardMedia,
+  writeCollectionPackage,
+  type CardMediaResult as CoreCardMediaResult,
+  type MediaStore,
   LIMITS,
   listCaptureParts,
   listCapturesWithDrafts,
   MAX_DRAFT_IMAGES,
   MAX_DRAFT_SCREENSHOTS,
-  MAX_IMPORT_FILE_BYTES,
   needsDomainConsent,
   parseApiKey,
   QUESTION_LENGTHS,
@@ -109,7 +116,6 @@ import {
   type RobotsInfo,
   draftViaLabels,
   getLocale,
-  importTooLargeIssue,
   interfaceLanguage,
   LOCALE_NAMES,
   LOCALES,
@@ -132,6 +138,7 @@ import {
   POMODORO_ACTIONS,
   type ApiKeyCheck,
   type AppInfo,
+  type CardMediaResult,
   type ExternalLink,
   ASSISTANT_SITES,
   type AssistantSite,
@@ -144,6 +151,7 @@ import {
 import type { CaptureOutcome, CollectionDetails } from '../shared/capture';
 import type { DraftsState } from '../shared/drafts';
 import type { CaptureFiles } from './capture/files';
+import type { LinkPlayerWindow } from './media-player';
 import type { UserFiles } from './user-files';
 import type { CaptureBrowser, PageCapture, StoredImage, WebPaneBrowser } from './capture/service';
 import { isWebUrl, toWebUrl } from '@jade/core';
@@ -195,6 +203,10 @@ export interface IpcServices {
   systemLocale: string;
   /** The Pomodoro timer of this computer (ADR 025). It outlives the window. */
   pomodoro: PomodoroTimer;
+  /** Where the video and audio files of the cards are kept (ADR 030). */
+  mediaStore: MediaStore;
+  /** The window that plays a media link, apart from the app. */
+  linkPlayer: LinkPlayerWindow;
 }
 
 /** A capture waiting in the main process for the user to keep or drop it. */
@@ -306,6 +318,7 @@ const MAX_ID_LENGTH = 64;
 const MAX_KEPT_PARTS = 1000;
 const captureId = z.string().max(MAX_ID_LENGTH);
 const recordId = z.string().min(1).max(MAX_ID_LENGTH);
+const mediaSide = z.enum(['question', 'explanation']);
 
 /** Longer than any address a browser accepts in practice. */
 const MAX_ADDRESS_LENGTH = 4096;
@@ -324,6 +337,7 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
   const { assistantBrowser } = services;
   const { captureFiles, thumbnailOf, reportError, deviceId, random, userFiles } = services;
   const { syncer, pickFolder, chat, writeClipboard, systemLocale, pomodoro } = services;
+  const { mediaStore, linkPlayer } = services;
   setLocale(interfaceLanguage(context, systemLocale));
 
   // The last capture, with its image bytes, until the user keeps or discards it. One at a time:
@@ -339,6 +353,12 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
   // One review at a time. The session holds the card on show and the order of its options; the
   // interface gets the answer and the explanation only in the state that follows an answer.
   let review: ReviewSession | null = null;
+  /** A change of media is a change of the card: a review that shows it starts again. */
+  const mediaSaved = (result: CoreCardMediaResult): CardMediaResult => {
+    if (!result.ok) return { status: 'refused', message: result.message };
+    review = null;
+    return { status: 'saved', card: result.card };
+  };
   const startReview = (collectionId: string | null): ReviewSession => {
     review = createReviewSession({
       context,
@@ -988,13 +1008,27 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
       input: z.strictObject({ id: z.string().max(MAX_ID_LENGTH), includeScheduling: z.boolean() }),
       run: async ({ id, includeScheduling }) => {
         const exported = exportCollection(context, { collectionId: id, includeScheduling });
-        const saved = await userFiles.save(exported.fileName, exported.text);
+        let missingMedia = 0;
+        const saved =
+          exported.mediaFiles.length === 0
+            ? await userFiles.save(exported.fileName, exported.text)
+            : await userFiles.savePackage(exported.fileName, async (sink) => {
+                const written = await writeCollectionPackage({
+                  text: exported.text,
+                  files: exported.mediaFiles,
+                  store: mediaStore,
+                  sink,
+                });
+                missingMedia = written.missing;
+              });
         return saved
           ? {
               saved: true,
               fileName: exported.fileName,
               cardCount: exported.cardCount,
               reviewCount: exported.reviewCount,
+              mediaCount: exported.mediaFiles.length,
+              missingMedia,
             }
           : { saved: false };
       },
@@ -1002,18 +1036,28 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
     'collections:import': {
       input: noInput,
       run: async () => {
-        const opened = await userFiles.openText(MAX_IMPORT_FILE_BYTES);
+        const opened = await userFiles.openImport();
         if (opened === null) return { status: 'cancelled' };
-        if (!opened.ok) {
-          return {
-            status: 'refused',
-            issues: [importTooLargeIssue()],
-          };
+        let result;
+        try {
+          result = await importCollectionFile(context, {
+            source: opened.source,
+            store: mediaStore,
+          });
+        } finally {
+          await opened.close();
         }
-        const result = importCollection(context, opened.text);
         if (!result.ok) return { status: 'refused', issues: result.issues };
         review = null;
-        return { status: 'imported', ...result };
+        return {
+          status: 'imported',
+          collectionId: result.collectionId,
+          name: result.name,
+          cardCount: result.cardCount,
+          reviewCount: result.reviewCount,
+          mediaCount: result.mediaFiles.length,
+          missingMedia: result.missingMedia,
+        };
       },
     },
     'cards:list': {
@@ -1055,6 +1099,74 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
       run: ({ cardId }) => {
         deleteCard(context, cardId);
         review = null;
+        return null;
+      },
+    },
+    'cards:attachMedia': {
+      input: z.strictObject({ cardId: recordId, side: mediaSide }),
+      run: async ({ cardId, side }) => {
+        if (!getCard(context, cardId)) throw new RecordNotFoundError('cards', cardId);
+        const picked = await userFiles.openMedia(MEDIA_LIMITS.maxFileBytes);
+        if (picked === null) return { status: 'cancelled' };
+        if (!picked.ok) {
+          return {
+            status: 'refused',
+            message: coreMessages().media.fileTooLarge(MEDIA_LIMITS.maxFileBytes / 1024 / 1024),
+          };
+        }
+        const attached = await attachMediaFile(mediaStore, picked);
+        if (!attached.ok) return { status: 'refused', message: attached.message };
+        return mediaSaved(
+          await saveCardMedia(context, mediaStore, { cardId, side, media: attached.media }),
+        );
+      },
+    },
+    'cards:setMediaLink': {
+      input: z.strictObject({
+        cardId: recordId,
+        side: mediaSide,
+        url: z.string().max(MAX_ADDRESS_LENGTH),
+      }),
+      run: async ({ cardId, side, url }) =>
+        mediaSaved(
+          await saveCardMedia(context, mediaStore, {
+            cardId,
+            side,
+            media: { kind: 'link', url: url.trim() },
+          }),
+        ),
+    },
+    'cards:removeMedia': {
+      input: z.strictObject({ cardId: recordId, side: mediaSide }),
+      run: async ({ cardId, side }) =>
+        mediaSaved(await saveCardMedia(context, mediaStore, { cardId, side, media: null })),
+    },
+    'media:play': {
+      input: z.strictObject({ url: z.string().max(MAX_ADDRESS_LENGTH) }),
+      run: ({ url }) => {
+        // Only what a card could hold is played: a YouTube video or a media file over HTTPS.
+        const player = linkPlayerOf(url);
+        if (!player) return { opened: false };
+        linkPlayer.play(
+          player.player === 'youtube'
+            ? { kind: 'youtube', url: player.embedUrl }
+            : { kind: 'remote', url: player.url },
+        );
+        return { opened: true };
+      },
+    },
+    'media:openInBrowser': {
+      input: z.strictObject({ url: z.string().max(MAX_ADDRESS_LENGTH) }),
+      run: async ({ url }) => {
+        if (!linkPlayerOf(url)) return { opened: false };
+        await openExternal(url);
+        return { opened: true };
+      },
+    },
+    'media:stop': {
+      input: noInput,
+      run: () => {
+        linkPlayer.close();
         return null;
       },
     },

@@ -2,6 +2,8 @@
 // as plain functions. src/main/index.ts applies them.
 import { extname, isAbsolute, relative, resolve } from 'node:path';
 
+import { MEDIA_PATH } from '../shared/media';
+
 /** The renderer is served from this scheme instead of `file:`, so it cannot read other files. */
 export const APP_SCHEME = 'jade';
 export const APP_HOST = 'app';
@@ -17,6 +19,8 @@ export const CONTENT_SECURITY_POLICY = [
   "style-src 'self'",
   "img-src 'self' data:",
   "font-src 'self'",
+  // The video and audio of the cards (ADR 030), served by the app itself at /media/.
+  "media-src 'self'",
   "connect-src 'none'",
   "base-uri 'none'",
   "form-action 'none'",
@@ -92,4 +96,36 @@ const CONTENT_TYPES: Record<string, string> = {
 
 export function contentTypeOf(file: string): string {
   return CONTENT_TYPES[extname(file).toLowerCase()] ?? 'application/octet-stream';
+}
+
+/** The name of the media file a URL path asks for, or null when the path is not under /media/. */
+export function mediaNameOf(pathname: string): string | null {
+  if (!pathname.startsWith(MEDIA_PATH)) return null;
+  const name = pathname.slice(MEDIA_PATH.length);
+  // What the name must look like is the store's business; here only that it is one segment.
+  return /^[A-Za-z0-9.]{1,100}$/.test(name) ? name : null;
+}
+
+export type ByteRange = { start: number; end: number } | 'unsatisfiable' | null;
+
+/**
+ * The part of a file a `Range` header asks for: one range, in bytes, as a player sends it when
+ * the user seeks. Null for no header or one this server does not read (the whole file is sent).
+ */
+export function parseByteRange(header: string | null, size: number): ByteRange {
+  if (header === null) return null;
+  const match = /^bytes=(\d{0,15})-(\d{0,15})$/.exec(header.trim());
+  if (!match) return null;
+  const [first, last] = [match[1] ?? '', match[2] ?? ''];
+  if (first === '' && last === '') return null;
+  if (first === '') {
+    // The last N bytes.
+    const length = Number(last);
+    if (length === 0 || size === 0) return 'unsatisfiable';
+    return { start: Math.max(0, size - length), end: size - 1 };
+  }
+  const start = Number(first);
+  if (start >= size) return 'unsatisfiable';
+  const end = last === '' ? size - 1 : Math.min(Number(last), size - 1);
+  return end < start ? 'unsatisfiable' : { start, end };
 }

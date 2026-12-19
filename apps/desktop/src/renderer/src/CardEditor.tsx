@@ -8,10 +8,12 @@ import {
   withSeveralAnswers,
   type CardForm,
   getLocale,
+  type Card,
   type CollectionCard,
 } from '@jade/core';
 import { useEffect, useId, useState } from 'react';
 
+import { MediaFields } from './CardMedia';
 import { CrossIcon, WarningIcon } from './icons';
 import { t } from './i18n';
 
@@ -31,6 +33,8 @@ interface CardEditorProps {
   onDelete: () => void;
   onOpenSource: () => void;
   onDismissSourceAlert: () => void;
+  /** The media of the card changed (ADR 030). It is stored already, apart from the form. */
+  onMediaSaved: (card: Card) => void;
 }
 
 export function CardEditor({
@@ -49,6 +53,7 @@ export function CardEditor({
   onDelete,
   onOpenSource,
   onDismissSourceAlert,
+  onMediaSaved,
 }: CardEditorProps) {
   const id = useId();
   // A card with several correct answers (F22) has check boxes; the usual card has one.
@@ -109,6 +114,12 @@ export function CardEditor({
             onChange={(event) => {
               onChange({ ...form, question: event.target.value });
             }}
+          />
+          <MediaFields
+            card={entry.card}
+            side="question"
+            disabled={disabled}
+            onSaved={onMediaSaved}
           />
         </div>
 
@@ -191,6 +202,12 @@ export function CardEditor({
             onChange={(event) => {
               onChange({ ...form, explanation: event.target.value });
             }}
+          />
+          <MediaFields
+            card={entry.card}
+            side="explanation"
+            disabled={disabled}
+            onSaved={onMediaSaved}
           />
         </div>
 

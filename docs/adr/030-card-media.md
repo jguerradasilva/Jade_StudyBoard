@@ -58,9 +58,13 @@ in place of the player.
   its window at `jade://app/media/<name>`, with byte ranges so the video can be sought; the
   content security policy allows media from the app itself and from nowhere else.
 - Links: a small player the user opens with a button. Nothing is requested from the site until
-  then. On the desktop the player is a separate view with its own in-memory session, no preload
-  and no permissions, the same isolation as the capture browser; the app window still makes no
-  network request. A YouTube link plays through the embed page of `youtube-nocookie.com`.
+  then. On the desktop the player is a small window of its own with an in-memory session, no
+  preload and no permission but full screen, the same isolation as the capture browser; it
+  shows the one address it was given, and it closes when the card leaves the screen. The app
+  window still makes no network request. A YouTube link plays through the embed page of
+  `youtube-nocookie.com`; the request names the app in its `Referer`, as that player asks of
+  apps that embed it. Next to Play there is always "Open in the browser", so a video the
+  embedded player refuses (its owner can forbid embedding) is one click away.
   On Android the link plays in a web view (YouTube) or in the system player (a file address).
 
 **Export and import (F17).** A collection whose cards have no media file is exported as the

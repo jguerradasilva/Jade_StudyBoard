@@ -25,7 +25,7 @@ interface SettingsScreenProps extends ApiKeyProps {
   collections: readonly { id: string; name: string }[];
   sync: ReturnType<typeof useSync>;
   /** A collection was imported: the app shows it. */
-  onImported: (collectionId: string) => void;
+  onImported: (collectionId: string, missingMedia: number) => void;
 }
 
 type TestResult = { ok: true } | { ok: false; message: string };
@@ -453,7 +453,9 @@ function TransferSection({
           result.cardCount,
           withReviews ? result.reviewCount : null,
           result.fileName,
-        ),
+        ) +
+          t().media.exportedWith(result.mediaCount, result.missingMedia) +
+          (result.missingMedia > 0 ? ` ${t().media.exportMissing(result.missingMedia)}` : ''),
       );
     } catch (caught) {
       setProblem(messageOf(caught));
@@ -470,7 +472,7 @@ function TransferSection({
     try {
       const result = await call('collections:import', null);
       if (result.status === 'refused') setIssues(result.issues);
-      if (result.status === 'imported') onImported(result.collectionId);
+      if (result.status === 'imported') onImported(result.collectionId, result.missingMedia);
     } catch (caught) {
       setProblem(messageOf(caught));
     } finally {

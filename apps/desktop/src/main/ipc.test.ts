@@ -15,6 +15,7 @@ import {
   createCollection,
   getCapture,
   getCard,
+  listCards,
   getCollection,
   getDomainConsent,
   getWorkspaceSummary,
@@ -28,6 +29,8 @@ import {
   type CapturedPage,
   type CardEditResult,
   createFolderSyncer,
+  createMemoryMediaStore,
+  MAX_IMPORT_FILE_BYTES,
   type ClaudeApi,
   type CollectionCardsView,
   type ExamState,
@@ -213,12 +216,20 @@ function setup(
   const opened: string[] = [];
   /** The dialogs: what the user would pick, and what was written. */
   const userFiles = {
-    /** The text in the file the user picks to import. Null: the dialog is cancelled. */
-    toOpen: null as string | null,
+    /** The file the user picks to import, as text or bytes. Null: the dialog is cancelled. */
+    toOpen: null as string | Uint8Array | null,
     tooLarge: false,
     cancelSave: false,
     written: [] as { name: string; text: string }[],
+    /** The packages written (ADR 030). */
+    packages: [] as { name: string; bytes: Uint8Array }[],
+    /** How many opened files were closed again. */
+    closed: 0,
+    /** The video or audio file the user picks for a card. Null: the dialog is cancelled. */
+    media: null as { name: string; bytes: Uint8Array } | null,
   };
+  const mediaStore = createMemoryMediaStore();
+  const player = { played: [] as { kind: string; url: string }[], closed: 0 };
   /** The sync folders on disk, by path, and what the folder dialog answers. */
   const syncFolders = Object.assign(new Map<string, Map<string, string>>(), {
     picked: null as string | null,
@@ -257,10 +268,49 @@ function setup(
         userFiles.written.push({ name, text });
         return Promise.resolve(true);
       },
-      openText: () => {
-        if (userFiles.tooLarge) return Promise.resolve({ ok: false, reason: 'too-large' });
-        const text = userFiles.toOpen;
-        return Promise.resolve(text === null ? null : { ok: true, text });
+      savePackage: async (name, write) => {
+        if (userFiles.cancelSave) return false;
+        const chunks: Uint8Array[] = [];
+        await write((chunk) => {
+          chunks.push(chunk.slice());
+          return Promise.resolve();
+        });
+        userFiles.packages.push({ name, bytes: Buffer.concat(chunks) });
+        return true;
+      },
+      openImport: () => {
+        const picked = userFiles.toOpen;
+        if (picked === null) return Promise.resolve(null);
+        const bytes = typeof picked === 'string' ? new TextEncoder().encode(picked) : picked;
+        const size = userFiles.tooLarge ? MAX_IMPORT_FILE_BYTES + 1 : bytes.length;
+        return Promise.resolve({
+          source: {
+            size,
+            read: (offset: number, length: number) =>
+              Promise.resolve(bytes.subarray(offset, offset + length)),
+          },
+          close: () => {
+            userFiles.closed += 1;
+            return Promise.resolve();
+          },
+        });
+      },
+      openMedia: (maxBytes) => {
+        const picked = userFiles.media;
+        if (picked === null) return Promise.resolve(null);
+        if (picked.bytes.length > maxBytes || userFiles.tooLarge) {
+          return Promise.resolve({ ok: false, reason: 'too-large' });
+        }
+        return Promise.resolve({ ok: true, ...picked });
+      },
+    },
+    mediaStore,
+    linkPlayer: {
+      play: (target) => {
+        player.played.push(target);
+      },
+      close: () => {
+        player.closed += 1;
       },
     },
     captureFiles: {
@@ -319,6 +369,8 @@ function setup(
     handlers,
     files,
     userFiles,
+    mediaStore,
+    player,
     vault: state,
     otherVaults: { openai: others.openai.state, gemini: others.gemini.state },
     listed,
@@ -2060,6 +2112,8 @@ describe('collection and card calls', () => {
       fileName: expect.stringMatching(/^caching-\d{4}-\d{2}-\d{2}\.json$/) as unknown,
       cardCount: 3,
       reviewCount: 0,
+      mediaCount: 0,
+      missingMedia: 0,
     });
     expect(
       await call('collections:export', { id: collection.id, includeScheduling: true }),
@@ -2130,6 +2184,179 @@ describe('collection and card calls', () => {
     expect(
       (await call<{ collections: unknown[] }>('workspace:summary', null)).collections,
     ).toHaveLength(2);
+  });
+
+  // Starts as an MP3 file does; nothing plays it.
+  const clip = (seed: number) =>
+    Uint8Array.from([0x49, 0x44, 0x33, 4, 0, 0, 0, 0, 0, 0, 0, 0, seed, 1, 2, 3, 4, 5, 6, 7]);
+  const YOUTUBE = 'https://youtu.be/dQw4w9WgXcQ';
+
+  it('puts a file or a link on a card, and takes it away (ADR 030)', async () => {
+    const { call, dispatch, cards, userFiles, mediaStore, context } = collected();
+    const [card] = cards;
+    if (!card) throw new Error('expected a card');
+    type Saved = { status: string; card: { media: { question: unknown; explanation: unknown } } };
+
+    expect(await call('cards:attachMedia', { cardId: card.id, side: 'question' })).toEqual({
+      status: 'cancelled',
+    });
+
+    userFiles.media = { name: 'word.mp3', bytes: clip(1) };
+    const attached = await call<Saved>('cards:attachMedia', { cardId: card.id, side: 'question' });
+    expect(attached).toMatchObject({
+      status: 'saved',
+      card: {
+        media: {
+          question: { kind: 'file', format: 'mp3', name: 'word.mp3', bytes: 20 },
+          explanation: null,
+        },
+      },
+    });
+    expect(mediaStore.size()).toBe(1);
+
+    const linked = await call<Saved>('cards:setMediaLink', {
+      cardId: card.id,
+      side: 'explanation',
+      url: `  ${YOUTUBE} `,
+    });
+    expect(linked.card.media.explanation).toEqual({ kind: 'link', url: YOUTUBE });
+    expect(getCard(context, card.id)?.media).toEqual(linked.card.media);
+
+    const removed = await call<Saved>('cards:removeMedia', { cardId: card.id, side: 'question' });
+    expect(removed.card.media).toEqual({
+      question: null,
+      explanation: linked.card.media.explanation,
+    });
+
+    // The renderer names a card and a side, never a file.
+    expect(
+      await dispatch('cards:attachMedia', {
+        cardId: card.id,
+        side: 'question',
+        path: '/etc/passwd',
+      }),
+    ).toMatchObject({ ok: false, code: 'invalid-input' });
+    expect(await dispatch('cards:attachMedia', { cardId: card.id, side: 'front' })).toMatchObject({
+      ok: false,
+      code: 'invalid-input',
+    });
+    expect(
+      await dispatch('cards:attachMedia', { cardId: 'card_missing', side: 'question' }),
+    ).toMatchObject({ ok: false, code: 'not-found' });
+  });
+
+  it('refuses a file that is not media, one that is too large, and a link it cannot play', async () => {
+    const { call, cards, userFiles, mediaStore, context } = collected();
+    const [card] = cards;
+    if (!card) throw new Error('expected a card');
+
+    userFiles.media = { name: 'page.mp3', bytes: new TextEncoder().encode('<html></html>') };
+    expect(await call('cards:attachMedia', { cardId: card.id, side: 'question' })).toEqual({
+      status: 'refused',
+      message: expect.stringContaining('.mp3') as unknown,
+    });
+    userFiles.media = { name: 'film.mp3', bytes: clip(1) };
+    userFiles.tooLarge = true;
+    expect(await call('cards:attachMedia', { cardId: card.id, side: 'question' })).toEqual({
+      status: 'refused',
+      message: expect.stringContaining('50 MB') as unknown,
+    });
+    expect(
+      await call('cards:setMediaLink', {
+        cardId: card.id,
+        side: 'question',
+        url: 'https://example.com/lesson',
+      }),
+    ).toEqual({ status: 'refused', message: expect.stringContaining('YouTube') as unknown });
+    expect(
+      await call('cards:setMediaLink', { cardId: 'card_missing', side: 'question', url: YOUTUBE }),
+    ).toMatchObject({ status: 'refused' });
+    expect(mediaStore.size()).toBe(0);
+    expect(getCard(context, card.id)?.media).toEqual({ question: null, explanation: null });
+  });
+
+  it('plays a link in the player window, and only an address a card could hold', async () => {
+    const { call, player, opened } = collected();
+    expect(await call('media:play', { url: `${YOUTUBE}?t=30` })).toEqual({ opened: true });
+    expect(await call('media:play', { url: 'https://cdn.example/a.mp3' })).toEqual({
+      opened: true,
+    });
+    expect(player.played).toEqual([
+      {
+        kind: 'youtube',
+        url: 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?rel=0&playsinline=1&start=30',
+      },
+      { kind: 'remote', url: 'https://cdn.example/a.mp3' },
+    ]);
+    for (const url of ['https://example.com/', 'file:///etc/passwd', 'http://cdn.example/a.mp3']) {
+      expect(await call('media:play', { url })).toEqual({ opened: false });
+      expect(await call('media:openInBrowser', { url })).toEqual({ opened: false });
+    }
+    expect(player.played).toHaveLength(2);
+
+    expect(await call('media:openInBrowser', { url: YOUTUBE })).toEqual({ opened: true });
+    expect(opened).toEqual([YOUTUBE]);
+    await call('media:stop', null);
+    expect(player.closed).toBe(1);
+  });
+
+  it('exports cards with media as a package and imports it on another computer', async () => {
+    const { call, cards, collection, userFiles } = collected();
+    const [first, second] = cards;
+    if (!first || !second) throw new Error('expected cards');
+    userFiles.media = { name: 'word.mp3', bytes: clip(1) };
+    await call('cards:attachMedia', { cardId: first.id, side: 'question' });
+    await call('cards:attachMedia', { cardId: second.id, side: 'explanation' });
+    await call('cards:setMediaLink', { cardId: second.id, side: 'question', url: YOUTUBE });
+
+    expect(
+      await call('collections:export', { id: collection.id, includeScheduling: false }),
+    ).toEqual({
+      saved: true,
+      fileName: expect.stringMatching(/^caching-\d{4}-\d{2}-\d{2}\.zip$/) as unknown,
+      cardCount: 3,
+      reviewCount: 0,
+      mediaCount: 1,
+      missingMedia: 0,
+    });
+    expect(userFiles.written).toEqual([]);
+    const [written] = userFiles.packages;
+    if (!written) throw new Error('no package was written');
+
+    userFiles.cancelSave = true;
+    expect(
+      await call('collections:export', { id: collection.id, includeScheduling: false }),
+    ).toEqual({ saved: false });
+    database?.close();
+
+    // Another computer: an empty database and an empty media directory.
+    const other = collected();
+    other.userFiles.toOpen = written.bytes;
+    const imported = await other.call<{ status: string; collectionId: string }>(
+      'collections:import',
+      null,
+    );
+    expect(imported).toMatchObject({
+      status: 'imported',
+      name: 'Caching (imported)',
+      cardCount: 3,
+      mediaCount: 1,
+      missingMedia: 0,
+    });
+    expect(other.userFiles.closed).toBe(1);
+    expect(other.mediaStore.size()).toBe(1);
+    const media = listCards(other.context, imported.collectionId).map((card) => card.media);
+    expect(media[0]).toMatchObject({ question: { kind: 'file', name: 'word.mp3' } });
+    expect(media[1]).toMatchObject({
+      question: { kind: 'link', url: YOUTUBE },
+      explanation: { kind: 'file', name: 'word.mp3' },
+    });
+    expect(media[2]).toEqual({ question: null, explanation: null });
+
+    // The file is closed again when the import fails, too.
+    other.userFiles.toOpen = new TextEncoder().encode('PK not a package');
+    expect(await other.call('collections:import', null)).toMatchObject({ status: 'refused' });
+    expect(other.userFiles.closed).toBe(2);
   });
 
   it('deletes a collection with its cards, and the drafts that were waiting for it', async () => {

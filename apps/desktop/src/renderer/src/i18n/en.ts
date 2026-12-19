@@ -175,7 +175,7 @@ export const en = {
     reminderHint: 'A system notification, shown while the app is open, minimized included.',
     transferTitle: 'Export and import',
     transferLead:
-      'A collection as a JSON file, with its generation profile. An import always adds a new collection.',
+      'A collection as a JSON file, with its generation profile; as a zip package with the files when its cards have video or audio. An import always adds a new collection.',
     exportForm: 'Export a collection',
     collection: 'Collection',
     withReviews: 'Include the review history',
@@ -313,8 +313,8 @@ export const en = {
       `${count(cards, 'card', 'cards')} · ${String(due)} due today · ${count(sources, 'source', 'sources')}`,
     review: (n: number) => `Review ${String(n)}`,
     addCards: 'Add cards',
-    exportJson: 'Export JSON',
-    importJson: 'Import JSON',
+    exportJson: 'Export',
+    importJson: 'Import',
     moreActions: 'More actions',
     rename: 'Rename',
     deleteCollection: 'Delete collection',
@@ -694,6 +694,40 @@ export const en = {
     deleteBody: 'Its text and its ink are removed from every device that syncs.',
     deleteConfirm: 'Delete the page',
     ink: (n: number) => (n === 0 ? 'No ink' : `Ink: ${count(n, 'stroke', 'strokes')}`),
+  },
+  media: {
+    types: { video: 'video', audio: 'audio' },
+    linkKinds: {
+      youtube: 'YouTube video',
+      video: 'Video on the web',
+      audio: 'Audio on the web',
+    },
+    play: 'Play',
+    openInBrowser: 'Open in the browser',
+    cannotPlay: 'This address cannot be played.',
+    missing: (file: string) =>
+      `“${file}” is not on this computer yet. It comes with the next sync, or with an export package that has it.`,
+    sides: {
+      question: 'Video or audio with the question',
+      explanation: 'Video or audio with the explanation',
+    },
+    addFile: 'Add a file…',
+    addLink: 'Add a link',
+    fileHint: 'mp4, webm, mp3, m4a, ogg or wav, up to 50 MB',
+    linkLabel: 'Address of the video or audio',
+    linkHint:
+      'A YouTube address, or an https address that ends in .mp4, .webm, .mp3, .m4a, .ogg or .wav.',
+    saveLink: 'Add',
+    remove: 'Remove',
+    chip: 'media',
+    exportedWith: (files: number, missing: number) =>
+      files === 0
+        ? ''
+        : ` ${count(files - missing, 'media file is', 'media files are')} in the package.`,
+    exportMissing: (n: number) =>
+      `${count(n, 'media file is', 'media files are')} not on this computer and went without: the cards in the package still name ${n === 1 ? 'it' : 'them'}.`,
+    importMissing: (n: number) =>
+      `${count(n, 'media file', 'media files')} did not come with the imported file. The cards say so where the player would be.`,
   },
   // @end
 };

@@ -3163,3 +3163,82 @@ div.review-option {
 .ink-stroke.pink {
   stroke: var(--ink-pink);
 }
+
+/* Video and audio on a card (ADR 030). */
+.card-media {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.media-video {
+  display: block;
+  width: 100%;
+  max-height: 320px;
+  background: var(--text);
+  border-radius: var(--radius-small);
+}
+
+.media-audio {
+  display: block;
+  width: 100%;
+  height: 40px;
+}
+
+.media-link {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+}
+
+.media-link-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.media-link-kind {
+  font-weight: 600;
+}
+
+.media-missing {
+  padding: 10px 12px;
+  font-size: 13px;
+  color: var(--muted);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-small);
+}
+
+.media-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 13px;
+}
+
+.media-add,
+.media-current {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+}
+
+.media-current {
+  overflow-wrap: anywhere;
+}
+
+.media-link-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}

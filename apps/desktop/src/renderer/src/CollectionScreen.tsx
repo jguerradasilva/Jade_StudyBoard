@@ -5,6 +5,7 @@
 import {
   contentOf,
   formOf,
+  hasMedia,
   type CardForm,
   type CollectionCard,
   type CollectionCardsView,
@@ -40,7 +41,12 @@ interface CollectionScreenProps {
   onAddCards: () => void;
   onDeleted: () => void;
   /** A file was imported as a new collection: show it. */
-  onImported: (collectionId: string) => void;
+  onImported: (collectionId: string, missingMedia: number) => void;
+  /**
+   * This collection was just imported and this many of its media files did not come with the
+   * file (ADR 030). Zero: nothing to say.
+   */
+  missingMedia: number;
 }
 
 /** The labels of the card states, in the active language. */
@@ -92,6 +98,7 @@ function CardTable({
               >
                 {entry.card.question}
               </button>
+              {hasMedia(entry.card.media) && <span className="chip">{t().media.chip}</span>}
               {entry.sourceChanged && <span className="chip chip-warning">{m.pageChanged}</span>}
             </td>
             <td className="muted source-column">
@@ -126,6 +133,7 @@ export function CollectionScreen({
   onAddCards,
   onDeleted,
   onImported,
+  missingMedia,
 }: CollectionScreenProps) {
   const [details, setDetails] = useState<CollectionDetails | null>(null);
   const [missing, setMissing] = useState(false);
@@ -154,6 +162,8 @@ export function CollectionScreen({
   const [importIssues, setImportIssues] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
+  /** How many media files the last export had to leave out: said where it can be seen. */
+  const [exportGap, setExportGap] = useState(0);
   const restored = useRef(false);
   const ids = useId();
 
@@ -326,8 +336,9 @@ export function CollectionScreen({
           result.cardCount,
           withReviews ? result.reviewCount : null,
           result.fileName,
-        ),
+        ) + t().media.exportedWith(result.mediaCount, result.missingMedia),
       );
+      setExportGap(result.missingMedia);
     } catch (caught) {
       setMenuError(messageOf(caught));
     } finally {
@@ -341,7 +352,7 @@ export function CollectionScreen({
     try {
       const result = await call('collections:import', null);
       if (result.status === 'refused') setImportIssues(result.issues);
-      if (result.status === 'imported') onImported(result.collectionId);
+      if (result.status === 'imported') onImported(result.collectionId, result.missingMedia);
     } catch (caught) {
       setImportIssues([messageOf(caught)]);
     } finally {
@@ -397,6 +408,16 @@ export function CollectionScreen({
         {error && (
           <p className="banner warning" role="alert">
             {error}
+          </p>
+        )}
+        {missingMedia > 0 && (
+          <p className="banner warning" role="note">
+            {t().media.importMissing(missingMedia)}
+          </p>
+        )}
+        {exportGap > 0 && (
+          <p className="banner warning" role="note">
+            {t().media.exportMissing(exportGap)}
           </p>
         )}
         <header className="drafts-header">
@@ -730,6 +751,14 @@ export function CollectionScreen({
             onDelete={() => void deleteCard()}
             onOpenSource={openSource}
             onDismissSourceAlert={() => void dismissSourceAlert()}
+            onMediaSaved={(card) => {
+              // Only the media changed: what is being typed in the form stays as it is.
+              setSelected({
+                ...selected,
+                card: { ...selected.card, media: card.media, updatedAt: card.updatedAt },
+              });
+              setRevision((count) => count + 1);
+            }}
           />
         ) : (
           <ProfileEditor

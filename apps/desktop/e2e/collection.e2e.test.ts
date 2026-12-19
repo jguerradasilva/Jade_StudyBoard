@@ -101,7 +101,7 @@ describe('Collection screen', () => {
     // A row opens the editor in the place of the profile.
     await rows(page).first().getByRole('button', { name: FIRST }).click();
     await editor(page).getByText('Not reviewed yet').waitFor();
-    expect(await editor(page).getByLabel('Question').inputValue()).toBe(FIRST);
+    expect(await editor(page).getByRole('textbox', { name: 'Question' }).inputValue()).toBe(FIRST);
     expect(await editor(page).getByLabel('Option 1 is correct').isChecked()).toBe(true);
     await editor(page).getByText('From pasted text: there is no page to open.').waitFor();
     expect(await editor(page).getByRole('button', { name: 'Save changes' }).isDisabled()).toBe(
@@ -119,7 +119,9 @@ describe('Collection screen', () => {
       .waitFor();
 
     await editor(page).getByLabel('Option 2', { exact: true }).fill('Sixty minutes, fixed');
-    await editor(page).getByLabel('Question').fill('How long does an entry stay cached?');
+    await editor(page)
+      .getByRole('textbox', { name: 'Question' })
+      .fill('How long does an entry stay cached?');
     await editor(page).getByRole('button', { name: '+ Add option (max 5)' }).click();
     await editor(page).getByLabel('Option 5', { exact: true }).fill('A week');
     expect(
@@ -136,14 +138,16 @@ describe('Collection screen', () => {
     await expect.poll(() => questions(page)).toEqual(['How long does an entry stay cached?']);
 
     // An edit that was not stored survives a visit to another section.
-    await editor(page).getByLabel('Explanation').fill('Five minutes, and a read renews it.');
+    await editor(page)
+      .getByRole('textbox', { name: 'Explanation' })
+      .fill('Five minutes, and a read renews it.');
     await page
       .getByRole('navigation', { name: 'Areas' })
       .getByRole('button', { name: 'Settings' })
       .click();
     await page.getByRole('heading', { level: 1, name: 'Settings' }).waitFor();
     await openCollection(page, 'Notes');
-    expect(await editor(page).getByLabel('Explanation').inputValue()).toBe(
+    expect(await editor(page).getByRole('textbox', { name: 'Explanation' }).inputValue()).toBe(
       'Five minutes, and a read renews it.',
     );
 
@@ -157,17 +161,19 @@ describe('Collection screen', () => {
     await page.getByRole('status').getByText('1 card saved to Other.').waitFor();
     await openCollection(page, 'Other');
     await rows(page).first().getByRole('button', { name: THIRD }).click();
-    await editor(page).getByLabel('Question').fill('What starts the five minutes again?');
+    await editor(page)
+      .getByRole('textbox', { name: 'Question' })
+      .fill('What starts the five minutes again?');
     await openCollection(page, 'Notes');
-    expect(await editor(page).getByLabel('Explanation').inputValue()).toBe(
+    expect(await editor(page).getByRole('textbox', { name: 'Explanation' }).inputValue()).toBe(
       'Five minutes, and a read renews it.',
     );
     await openCollection(page, 'Other');
-    expect(await editor(page).getByLabel('Question').inputValue()).toBe(
+    expect(await editor(page).getByRole('textbox', { name: 'Question' }).inputValue()).toBe(
       'What starts the five minutes again?',
     );
     await editor(page).getByRole('button', { name: 'Revert' }).click();
-    expect(await editor(page).getByLabel('Question').inputValue()).toBe(THIRD);
+    expect(await editor(page).getByRole('textbox', { name: 'Question' }).inputValue()).toBe(THIRD);
 
     await openCollection(page, 'Notes');
     await editor(page).getByRole('button', { name: 'Save changes' }).click();
@@ -187,7 +193,7 @@ describe('Collection screen', () => {
     expect(await editor(page).getByLabel('Option 2', { exact: true }).inputValue()).toBe(
       'Sixty minutes, fixed',
     );
-    expect(await editor(page).getByLabel('Explanation').inputValue()).toBe(
+    expect(await editor(page).getByRole('textbox', { name: 'Explanation' }).inputValue()).toBe(
       'Five minutes, and a read renews it.',
     );
 
