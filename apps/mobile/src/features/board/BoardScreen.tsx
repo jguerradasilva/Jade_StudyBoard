@@ -31,6 +31,9 @@ export function BoardScreen() {
       <ScreenHeader title={text.board.title} />
       <ScrollView contentContainerStyle={common.content}>
         <Text style={common.muted}>{text.board.lead}</Text>
+        <Tool href="/notes" title={text.board.notes} detail={text.board.notesDetail} />
+        <Tool href="/calendar" title={text.board.calendar} detail={text.board.calendarDetail} />
+        <Tool href="/pomodoro" title={text.board.pomodoro} detail={text.board.pomodoroDetail} />
         <Tool href="/exam" title={text.board.exam} detail={text.board.examDetail} />
         <Tool href="/stats" title={text.board.stats} detail={text.board.statsDetail} />
       </ScrollView>

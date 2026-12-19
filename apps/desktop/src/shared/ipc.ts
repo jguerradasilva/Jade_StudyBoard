@@ -2,6 +2,8 @@
 // calls and nothing else: it has no access to the database, to the file system, to the API key or
 // to the Claude API. Each call is checked again in the main process (see src/main/ipc.ts).
 import type {
+  CalendarEvent,
+  CalendarMonth,
   CaptureSummary,
   CardEditResult,
   ClaudeErrorKind,
@@ -11,10 +13,16 @@ import type {
   ExamSetupCollection,
   ExamState,
   ExamSummary,
+  EventForm,
+  EventFormErrors,
   FsrsState,
   GenerationProfile,
+  NoteColor,
+  PomodoroSettings,
+  PomodoroState,
   Rating,
   ReviewState,
+  StickyNote,
   StudyStats,
   CollectionReadiness,
   SyncStatus,
@@ -346,7 +354,34 @@ export interface IpcContract {
   'exam:act': { input: ExamAction; output: ExamState | null };
   /** Drops the simulation: one that is running leaves no result. */
   'exam:close': { input: null; output: null };
+  /** The Pomodoro timer (ADR 025). It runs in the main process, whatever the window shows. */
+  'pomodoro:state': { input: null; output: PomodoroState };
+  'pomodoro:act': { input: { type: PomodoroAction }; output: PomodoroState };
+  /** New lengths, kept on this computer. */
+  'pomodoro:saveSettings': { input: PomodoroSettings; output: PomodoroState };
+  /** The sticky notes of the board, first to last. Every change answers with the new board. */
+  'notes:list': { input: null; output: StickyNote[] };
+  /** A new note, placed first. `id` is the note that was made. */
+  'notes:create': { input: { color: NoteColor }; output: { id: string; notes: StickyNote[] } };
+  'notes:update': {
+    input: { id: string; text?: string; color?: NoteColor };
+    output: StickyNote[];
+  };
+  /** `toIndex`: the place among the other notes, from 0. */
+  'notes:move': { input: { id: string; toIndex: number }; output: StickyNote[] };
+  'notes:delete': { input: { id: string }; output: StickyNote[] };
+  /** A month of the calendar with what each day holds. Null: the month that contains today. */
+  'calendar:month': { input: { year: number; month: number } | null; output: CalendarMonth };
+  /** Adds an entry (`id` null) or changes one. The form is checked in the main process. */
+  'calendar:saveEvent': {
+    input: { id: string | null; form: EventForm };
+    output: { ok: true; event: CalendarEvent } | { ok: false; errors: EventFormErrors };
+  };
+  'calendar:deleteEvent': { input: { id: string }; output: null };
 }
+
+export const POMODORO_ACTIONS = ['start', 'pause', 'reset', 'skip'] as const;
+export type PomodoroAction = (typeof POMODORO_ACTIONS)[number];
 
 export type IpcChannel = keyof IpcContract;
 export type IpcInput<C extends IpcChannel> = IpcContract[C]['input'];
@@ -427,6 +462,17 @@ const CHANNELS: Record<IpcChannel, true> = {
   'exam:start': true,
   'exam:act': true,
   'exam:close': true,
+  'pomodoro:state': true,
+  'pomodoro:act': true,
+  'pomodoro:saveSettings': true,
+  'notes:list': true,
+  'notes:create': true,
+  'notes:update': true,
+  'notes:move': true,
+  'notes:delete': true,
+  'calendar:month': true,
+  'calendar:saveEvent': true,
+  'calendar:deleteEvent': true,
 };
 
 export const IPC_CHANNELS = Object.keys(CHANNELS) as IpcChannel[];
@@ -457,6 +503,8 @@ export interface IpcEvents {
   'sync:changed': SyncView;
   /** A prompt waits to be copied to the Claude chat, or none does any more (ADR 022). */
   'chat:prompt': { id: number; text: string; leftOutImages: number } | null;
+  /** The Pomodoro timer moved: a second passed, a phase ended, the user acted. */
+  'pomodoro:changed': PomodoroState;
 }
 
 export type IpcEvent = keyof IpcEvents;
@@ -467,6 +515,7 @@ const EVENTS: Record<IpcEvent, true> = {
   'reminder:clicked': true,
   'sync:changed': true,
   'chat:prompt': true,
+  'pomodoro:changed': true,
 };
 
 export function isIpcEvent(value: unknown): value is IpcEvent {

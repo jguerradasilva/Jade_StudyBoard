@@ -5,7 +5,7 @@ import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 
 import type { DbContext } from '../db/database';
 import { cards, cardState, reviewLogs } from '../db/schema';
-import { endOfLocalDay } from '../scheduling/day';
+import { endOfLocalDay, localDateOf } from '../scheduling/day';
 
 const MINUTE_MS = 60_000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
@@ -33,11 +33,6 @@ export interface StudyStats {
    * of them were not rated Again. `rate` is null when there are none.
    */
   retention: { remembered: number; reviewed: number; rate: number | null };
-}
-
-function localDateOf(instant: Date, timezoneOffsetMinutes?: number): string {
-  const offset = timezoneOffsetMinutes ?? instant.getTimezoneOffset();
-  return new Date(instant.getTime() - offset * MINUTE_MS).toISOString().slice(0, 10);
 }
 
 /** Statistics of one collection, or of all collections with `collectionId` null. */

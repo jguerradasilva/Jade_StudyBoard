@@ -6,6 +6,7 @@ import {
   COLORS,
   createChatRelayQueue,
   createFolderSyncer,
+  createPomodoroTimer,
   createSdkClaudeApi,
   DatabaseTooNewError,
   MAX_DEVICE_NAME_LENGTH,
@@ -41,6 +42,7 @@ import { readOrCreateDeviceId } from './device';
 import { systemKeyCipher } from './electron-cipher';
 import { createIpcDispatcher, createIpcHandlers, registerIpc } from './ipc';
 import { createKeyVault } from './key-vault';
+import { createPomodoroRunner, type PomodoroRunner } from './pomodoro';
 import { createReminderTimer, type ReminderTimer } from './reminder';
 import { createReplayClaudeApi } from './replay-claude';
 import { createSyncAccess, describeSyncError } from './sync-access';
@@ -88,6 +90,7 @@ if (keychainNamedAfterApp) app.setName(LEGACY_NAME);
 let mainWindow: BrowserWindow | null = null;
 let database: OpenDatabase | null = null;
 let reminders: ReminderTimer | null = null;
+let pomodoro: PomodoroRunner | null = null;
 let syncer: FolderSyncer | null = null;
 // Held so the click handler lives as long as the notification.
 const shownReminders = new Set<Notification>();
@@ -244,6 +247,7 @@ function start(): void {
   const sendToWindow = <E extends IpcEvent>(event: E, payload: IpcEvents[E]) => {
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(event, payload);
   };
+  const pomodoroTimer = createPomodoroTimer({ context, deviceId });
   const folderSyncer = createFolderSyncer({
     context,
     device: {
@@ -258,6 +262,8 @@ function start(): void {
     },
     onSynced: () => {
       sendToWindow('sync:changed', folderSyncer.status());
+      // Focus periods of another device count towards today.
+      pomodoroTimer.refresh();
     },
   });
   syncer = folderSyncer;
@@ -272,6 +278,7 @@ function start(): void {
     syncer: folderSyncer,
     chat,
     systemLocale: app.getLocale(),
+    pomodoro: pomodoroTimer,
     writeClipboard: (text) => {
       void clipboard.writeText(text);
     },
@@ -346,6 +353,33 @@ function start(): void {
   });
   reminders.start();
 
+  // The Pomodoro timer counts in this process, so it goes on while the window is minimized.
+  pomodoro = createPomodoroRunner({
+    timer: pomodoroTimer,
+    notify: ({ title, body }) => {
+      if (!Notification.isSupported()) return;
+      const notification = new Notification({ title, body });
+      notification.on('click', () => {
+        if (!mainWindow || mainWindow.isDestroyed()) mainWindow = createWindow();
+        if (mainWindow.isMinimized()) mainWindow.restore();
+        mainWindow.focus();
+        shownReminders.delete(notification);
+      });
+      shownReminders.add(notification);
+      notification.on('close', () => {
+        shownReminders.delete(notification);
+      });
+      notification.show();
+    },
+    onState: (state) => {
+      sendToWindow('pomodoro:changed', state);
+    },
+    reportError: (what, error) => {
+      console.error(`Problem while ${what}: ${errorText(error)}`);
+    },
+  });
+  pomodoro.start();
+
   // Sync when the app opens (F25).
   void folderSyncer.run();
 }
@@ -400,6 +434,7 @@ if (!app.requestSingleInstanceLock()) {
   });
   app.on('will-quit', () => {
     reminders?.stop();
+    pomodoro?.stop();
     shownReminders.clear();
     database?.close();
     database = null;

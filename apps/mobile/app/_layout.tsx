@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { DatabaseProvider } from '../src/db/DatabaseProvider';
 import { KeyGate } from '../src/features/api-key/KeyGate';
 import { ChatPromptSheet } from '../src/features/chat/ChatPromptSheet';
+import { usePomodoroRunner } from '../src/features/pomodoro/usePomodoroRunner';
 import { useReminderSchedule } from '../src/features/settings/useReminderSchedule';
 import { useSyncInBackground } from '../src/features/settings/useSyncInBackground';
 import { COLORS } from '../src/ui/theme';
@@ -13,6 +14,7 @@ import { useT } from '../src/i18n';
 function Background() {
   useReminderSchedule();
   useSyncInBackground();
+  usePomodoroRunner();
   return null;
 }
 
@@ -37,6 +39,18 @@ export default function RootLayout() {
           />
           {/* The simulation draws its own top bar, with the clock (ADR 027). */}
           <Stack.Screen name="exam" />
+          <Stack.Screen
+            name="pomodoro"
+            options={{ headerShown: true, title: text.nav.pomodoro, headerShadowVisible: false }}
+          />
+          <Stack.Screen
+            name="notes"
+            options={{ headerShown: true, title: text.nav.notes, headerShadowVisible: false }}
+          />
+          <Stack.Screen
+            name="calendar"
+            options={{ headerShown: true, title: text.nav.calendar, headerShadowVisible: false }}
+          />
           <Stack.Screen
             name="stats"
             options={{ headerShown: true, title: text.nav.stats, headerShadowVisible: false }}

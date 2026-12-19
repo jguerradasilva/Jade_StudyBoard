@@ -51,9 +51,24 @@ export const COLORS = {
   onChromeSelected: '#7BE3B9',
   /** An error message on the dark frame. */
   onChromeWrong: '#FF9D94',
+  /** The paper of the sticky notes. Ink (`text`) on any of them is above 12:1. */
+  noteYellow: '#FFF1A8',
+  noteGreen: '#D3F1DF',
+  noteBlue: '#D9E9FB',
+  notePink: '#FBD9E5',
+  noteGray: '#E8EAEE',
 } as const;
 
 export type ColorToken = keyof typeof COLORS;
+
+/** The paper of each colour a sticky note can have (ADR 026). */
+export const NOTE_PAPER = {
+  yellow: 'noteYellow',
+  green: 'noteGreen',
+  blue: 'noteBlue',
+  pink: 'notePink',
+  gray: 'noteGray',
+} as const satisfies Record<string, ColorToken>;
 
 /** Corner radii, in density-independent pixels. */
 export const RADII = { small: 8, medium: 12, large: 16 } as const;

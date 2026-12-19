@@ -167,4 +167,33 @@ export const corePtBR: CoreMessages = {
     screenshot: 'Captura de tela',
     menus: 'Menus e rodapé',
   },
+  study: {
+    pomodoro: {
+      phases: { focus: 'Foco', shortBreak: 'Pausa curta', longBreak: 'Pausa longa' },
+      finished: {
+        focus: { title: 'Período de foco concluído', body: 'Hora de uma pausa.' },
+        shortBreak: { title: 'A pausa acabou', body: 'Pronto para o próximo período de foco?' },
+        longBreak: { title: 'A pausa longa acabou', body: 'Pronto para uma nova rodada?' },
+      },
+    },
+    noteColors: {
+      yellow: 'Amarelo',
+      green: 'Verde',
+      blue: 'Azul',
+      pink: 'Rosa',
+      gray: 'Cinza',
+    },
+    eventKinds: { study: 'Sessão de estudo', exam: 'Prova', other: 'Outro' },
+    eventForm: {
+      titleRequired: 'Dê um título ao compromisso.',
+      titleTooLong: 'O título é longo demais.',
+      dateInvalid: 'Escolha uma data.',
+      timeInvalid: 'Use um horário como 09:30.',
+      durationInvalid: 'Use uma duração de 5 minutos a 24 horas.',
+      durationNeedsTime: 'Defina um horário de início para dar uma duração ao compromisso.',
+      notesTooLong: 'As anotações são longas demais.',
+    },
+    noteGone: 'Esta nota não existe mais.',
+    eventGone: 'Este compromisso não existe mais.',
+  },
 };

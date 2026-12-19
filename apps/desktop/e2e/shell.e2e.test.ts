@@ -40,7 +40,15 @@ describe('desktop shell', () => {
       'Stats',
     ]);
     const areas = page.getByRole('navigation', { name: 'Areas' }).getByRole('button');
-    expect(await areas.allTextContents()).toEqual(['Cards', 'Browser', 'Settings']);
+    // The Pomodoro timer sits on the rail, between the areas and Settings.
+    expect(await areas.allTextContents()).toEqual([
+      'Board',
+      'Cards',
+      'Browser',
+      'Calendar',
+      '25:00',
+      'Settings',
+    ]);
     await page.getByRole('heading', { level: 1, name: 'Review' }).waitFor();
     await page.getByText('There are no cards yet.').waitFor();
     await page.getByText('Sync is not set up').waitFor();

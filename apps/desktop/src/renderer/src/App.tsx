@@ -8,7 +8,10 @@ import { BrowserScreen, type BrowserLayout } from './BrowserScreen';
 import { ChatPromptDialog, useChatPrompt } from './ChatPromptDialog';
 import { CreateScreen } from './CreateScreen';
 import { DraftsScreen, type UnsavedDraftEdit } from './DraftsScreen';
+import { BoardScreen } from './BoardScreen';
+import { CalendarScreen } from './CalendarScreen';
 import { ExamScreen } from './ExamScreen';
+import { PomodoroWidget } from './PomodoroWidget';
 import { ReviewScreen } from './ReviewScreen';
 import { SettingsScreen } from './SettingsScreen';
 import { StatsScreen } from './StatsScreen';
@@ -79,9 +82,14 @@ export function App() {
     setChatDocked(false);
   }, [chatPromptId]);
   const apiKey = useApiKeyStatus();
+  /** Goes up after each sync: the board and the calendar read their records again. */
+  const [dataVersion, setDataVersion] = useState(0);
+  // The panel of the Pomodoro timer opens over the work area.
+  const [pomodoroOpen, setPomodoroOpen] = useState(false);
   const syncState = useSync(
     useCallback(() => {
       void refresh();
+      setDataVersion((version) => version + 1);
     }, [refresh]),
   );
   // Outlives the Drafts screen, which is taken down while another section is on show.
@@ -141,12 +149,14 @@ export function App() {
     if (next === area) return;
     // Cards opens where the user left it.
     if (next === 'cards') setView(lastCardsView.current);
+    else if (next === 'board') setView({ name: 'board' });
     else if (next === 'browser') setView({ name: 'browser' });
+    else if (next === 'calendar') setView({ name: 'calendar' });
     else setView({ name: 'settings' });
   };
   const relayOnShow = chatPrompt !== null && chatDocked && view.name === 'browser';
   // A dialog of this page would sit under the web views of the browsers, so they step aside.
-  const dialogOnShow = chatPrompt !== null && !relayOnShow;
+  const dialogOnShow = (chatPrompt !== null && !relayOnShow) || pomodoroOpen;
 
   return (
     <div className="workspace">
@@ -172,7 +182,11 @@ export function App() {
           }
         />
       )}
-      {!examFocus && <Rail area={area} onOpen={openArea} />}
+      {!examFocus && (
+        <Rail area={area} onOpen={openArea}>
+          <PomodoroWidget open={pomodoroOpen} onOpenChange={setPomodoroOpen} />
+        </Rail>
+      )}
       {/* Settings keeps the panel: the sync line and the way back to the cards stay in view. */}
       {!examFocus && (area === 'cards' || area === 'settings') && (
         <Sidebar
@@ -288,6 +302,18 @@ export function App() {
         />
       )}
       {view.name === 'stats' && <StatsScreen collections={summary.collections} />}
+      {view.name === 'board' && <BoardScreen banner={banner} dataVersion={dataVersion} />}
+      {view.name === 'calendar' && (
+        <CalendarScreen
+          banner={banner}
+          collections={summary.collections}
+          dataVersion={dataVersion}
+          onReview={() => {
+            setReviewRun((run) => run + 1);
+            setView({ name: 'review' });
+          }}
+        />
+      )}
       {view.name === 'settings' && (
         <SettingsArea banner={banner}>
           <SettingsScreen

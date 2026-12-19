@@ -18,3 +18,12 @@ export function endOfLocalDay(now: Date, timezoneOffsetMinutes?: number): Date {
   const nextLocalMidnight = (Math.floor(localMs / DAY_MS) + 1) * DAY_MS;
   return new Date(nextLocalMidnight + offsetMs);
 }
+
+/**
+ * The local calendar day that contains `instant`, as `YYYY-MM-DD`. `timezoneOffsetMinutes` has
+ * the meaning of `Date.prototype.getTimezoneOffset`; without it the device's time zone is used.
+ */
+export function localDateOf(instant: Date, timezoneOffsetMinutes?: number): string {
+  const offset = timezoneOffsetMinutes ?? instant.getTimezoneOffset();
+  return new Date(instant.getTime() - offset * MINUTE_MS).toISOString().slice(0, 10);
+}

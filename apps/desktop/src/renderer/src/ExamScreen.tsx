@@ -16,6 +16,7 @@ import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 
 
 import type { ExamAction, ExamSetupView } from '../../shared/ipc';
 import { call, messageOf } from './api';
+import { ConfirmDialog } from './ConfirmDialog';
 import { focusOnMount } from './focus';
 import { CheckIcon, CrossIcon, FlagIcon, TimerIcon } from './icons';
 import { t } from './i18n';
@@ -38,50 +39,6 @@ function whenOf(at: string): string {
 }
 
 /** A question to confirm, over everything else. Escape answers no. */
-function ConfirmDialog({
-  title,
-  body,
-  confirm,
-  cancel,
-  onConfirm,
-  onCancel,
-}: {
-  title: string;
-  body: ReactNode;
-  confirm: string;
-  cancel: string;
-  onConfirm: () => void;
-  onCancel: () => void;
-}) {
-  const titleId = useId();
-  return (
-    <div className="dialog-backdrop">
-      <div
-        className="dialog exam-dialog"
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') onCancel();
-          // The keys of the question behind must not reach it.
-          event.stopPropagation();
-        }}
-      >
-        <h2 id={titleId}>{title}</h2>
-        {body}
-        <div className="form-actions">
-          <button type="button" className="button primary" onClick={onConfirm}>
-            {confirm}
-          </button>
-          <button type="button" className="button" autoFocus onClick={onCancel}>
-            {cancel}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function PassChip({ passed }: { passed: boolean | null }) {
   if (passed === null) return null;
   return (
@@ -170,11 +127,15 @@ function ExamSetup({
         <p className="muted">{m.lead}</p>
       </header>
       {setup.collections.length === 0 ? (
-        <div className="empty-state">
-          <p>{m.noCards}</p>
-          <button type="button" className="button primary" onClick={onOpenCreate}>
-            {t().review.goCreate}
-          </button>
+        <div className="exam-setup">
+          <div className="empty-state">
+            <p>{m.noCards}</p>
+            <button type="button" className="button primary" onClick={onOpenCreate}>
+              {t().review.goCreate}
+            </button>
+          </div>
+          {/* Past results outlive the cards they were taken on. */}
+          {setup.history.length > 0 && <ExamHistory history={setup.history} />}
         </div>
       ) : (
         <div className="exam-setup">

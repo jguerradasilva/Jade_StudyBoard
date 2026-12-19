@@ -16,6 +16,22 @@ import {
   listExamResults,
   STUDY_LIMITS,
   type ExamSession,
+  createNote,
+  deleteNote,
+  listNotes,
+  moveNote,
+  updateNote,
+  NOTE_COLORS,
+  MAX_NOTE_LENGTH,
+  currentMonth,
+  getCalendarMonth,
+  readEventForm,
+  createEvent,
+  updateEvent,
+  deleteEvent,
+  EVENT_KINDS,
+  pomodoroSettingsSchema,
+  type PomodoroTimer,
   deleteCard,
   createCollection,
   DEFAULT_CARDS_PER_IMPORT,
@@ -95,6 +111,7 @@ import {
   EXTERNAL_LINKS,
   IPC_CHANNELS,
   isIpcChannel,
+  POMODORO_ACTIONS,
   type ApiKeyCheck,
   type AppInfo,
   type ExternalLink,
@@ -155,6 +172,8 @@ export interface IpcServices {
   writeClipboard: (text: string) => void;
   /** The language tag of the system, for the interface when the user chose none (ADR 023). */
   systemLocale: string;
+  /** The Pomodoro timer of this computer (ADR 025). It outlives the window. */
+  pomodoro: PomodoroTimer;
 }
 
 /** A capture waiting in the main process for the user to keep or drop it. */
@@ -265,6 +284,7 @@ const MAX_ID_LENGTH = 64;
 /** More parts than a capture can have: a few text parts, frames and images. */
 const MAX_KEPT_PARTS = 1000;
 const captureId = z.string().max(MAX_ID_LENGTH);
+const recordId = z.string().min(1).max(MAX_ID_LENGTH);
 
 /** Longer than any address a browser accepts in practice. */
 const MAX_ADDRESS_LENGTH = 4096;
@@ -281,7 +301,7 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
   const { context, appInfo, keyVault, createClaudeApi, openExternal, captureBrowser } = services;
   const { assistantBrowser } = services;
   const { captureFiles, thumbnailOf, reportError, deviceId, random, userFiles } = services;
-  const { syncer, pickFolder, chat, writeClipboard, systemLocale } = services;
+  const { syncer, pickFolder, chat, writeClipboard, systemLocale, pomodoro } = services;
   setLocale(interfaceLanguage(context, systemLocale));
 
   // The last capture, with its image bytes, until the user keeps or discards it. One at a time:
@@ -1086,6 +1106,100 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
       input: noInput,
       run: () => {
         exam = null;
+        return null;
+      },
+    },
+    'pomodoro:state': {
+      input: noInput,
+      run: () => {
+        pomodoro.tick();
+        return pomodoro.getState();
+      },
+    },
+    'pomodoro:act': {
+      input: z.strictObject({ type: z.enum(POMODORO_ACTIONS) }),
+      run: ({ type }) => {
+        pomodoro[type]();
+        return pomodoro.getState();
+      },
+    },
+    'pomodoro:saveSettings': {
+      input: pomodoroSettingsSchema,
+      run: (settings) => {
+        pomodoro.saveSettings(settings);
+        return pomodoro.getState();
+      },
+    },
+    'notes:list': { input: noInput, run: () => listNotes(context) },
+    'notes:create': {
+      input: z.strictObject({ color: z.enum(NOTE_COLORS) }),
+      run: ({ color }) => {
+        const { id } = createNote(context, { color });
+        return { id, notes: listNotes(context) };
+      },
+    },
+    'notes:update': {
+      input: z.strictObject({
+        id: recordId,
+        text: z.string().max(MAX_NOTE_LENGTH).optional(),
+        color: z.enum(NOTE_COLORS).optional(),
+      }),
+      run: ({ id, text, color }) => {
+        updateNote(context, id, {
+          ...(text === undefined ? {} : { text }),
+          ...(color === undefined ? {} : { color }),
+        });
+        return listNotes(context);
+      },
+    },
+    'notes:move': {
+      input: z.strictObject({ id: recordId, toIndex: z.number().int().min(0).max(100_000) }),
+      run: ({ id, toIndex }) => moveNote(context, id, toIndex),
+    },
+    'notes:delete': {
+      input: z.strictObject({ id: recordId }),
+      run: ({ id }) => {
+        deleteNote(context, id);
+        return listNotes(context);
+      },
+    },
+    'calendar:month': {
+      input: z
+        .strictObject({
+          year: z.number().int().min(1970).max(2200),
+          month: z.number().int().min(1).max(12),
+        })
+        .nullable(),
+      run: (month) => getCalendarMonth(context, month ?? currentMonth(context)),
+    },
+    'calendar:saveEvent': {
+      input: z.strictObject({
+        id: recordId.nullable(),
+        // Text as typed: core reads it and says what is wrong with each field.
+        form: z.strictObject({
+          title: z.string().max(1000),
+          date: z.string().max(20),
+          time: z.string().max(20),
+          duration: z.string().max(20),
+          kind: z.enum(EVENT_KINDS),
+          notes: z.string().max(10_000),
+          collectionId: recordId.nullable(),
+        }),
+      }),
+      run: ({ id, form }) => {
+        const read = readEventForm(form);
+        if (!read.ok) return read;
+        return {
+          ok: true as const,
+          event:
+            id === null ? createEvent(context, read.data) : updateEvent(context, id, read.data),
+        };
+      },
+    },
+    'calendar:deleteEvent': {
+      input: z.strictObject({ id: recordId }),
+      run: ({ id }) => {
+        deleteEvent(context, id);
         return null;
       },
     },
