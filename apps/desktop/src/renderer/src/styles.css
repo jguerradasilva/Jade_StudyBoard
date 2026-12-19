@@ -1498,3 +1498,43 @@ textarea {
   margin: 0;
   padding-left: 18px;
 }
+
+.domain-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.domain-table th,
+.domain-table td {
+  padding: 6px 8px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+
+.domain-table thead th {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.domain-ready {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.domain-track {
+  width: 120px;
+  height: 8px;
+  overflow: hidden;
+  background: var(--border);
+  border-radius: 4px;
+}
+
+.domain-fill {
+  display: block;
+  height: 100%;
+  background: var(--primary);
+  border-radius: 4px;
+}

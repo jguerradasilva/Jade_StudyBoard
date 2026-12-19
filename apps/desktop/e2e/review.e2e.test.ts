@@ -151,6 +151,11 @@ describe('Review screen', () => {
     expect(
       await page.locator('.stats-table tbody tr').last().locator('td').last().textContent(),
     ).toBe('2');
+    // Readiness by exam domain needs one collection whose profile lists domains (MVP 3).
+    await page
+      .getByRole('combobox', { name: 'Collection', exact: true })
+      .selectOption({ label: 'Notes' });
+    await page.getByText(/Add the domains of the exam guide/).waitFor();
 
     // The reviews carry the id of this device, kept in a file outside the database.
     const device = JSON.parse(readFileSync(join(userData.path, 'device.json'), 'utf8')) as {

@@ -12,6 +12,7 @@ import type {
   Rating,
   ReviewState,
   StudyStats,
+  CollectionReadiness,
   SyncStatus,
   TutorAnswer,
   WorkspaceSummary,
@@ -134,6 +135,8 @@ export interface IpcContract {
   'preferences:setReminder': { input: ReminderPreference; output: PreferencesView };
   /** Study statistics of one collection, or of all with null (MVP 2). */
   'stats:get': { input: { collectionId: string | null }; output: StudyStats };
+  /** Readiness and coverage by the exam domains of the collection's profile (MVP 3). */
+  'stats:readiness': { input: { collectionId: string }; output: CollectionReadiness };
   'sync:status': { input: null; output: SyncView };
   /** Syncs with the folder now. A call while a sync runs waits for that one. */
   'sync:now': { input: null; output: SyncView };
@@ -268,6 +271,7 @@ const CHANNELS: Record<IpcChannel, true> = {
   'preferences:setModel': true,
   'preferences:setReminder': true,
   'stats:get': true,
+  'stats:readiness': true,
   'sync:status': true,
   'sync:now': true,
   'sync:chooseFolder': true,

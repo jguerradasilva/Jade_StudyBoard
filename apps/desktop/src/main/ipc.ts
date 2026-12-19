@@ -58,6 +58,7 @@ import {
   setReminder,
   setSyncFolder,
   getStudyStats,
+  getCollectionReadiness,
   setSetting,
   validateApiKey,
   type CaptureExtras,
@@ -383,6 +384,10 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
     'stats:get': {
       input: z.strictObject({ collectionId: z.string().max(MAX_ID_LENGTH).nullable() }),
       run: ({ collectionId }) => getStudyStats(context, { collectionId }),
+    },
+    'stats:readiness': {
+      input: z.strictObject({ collectionId: z.string().max(MAX_ID_LENGTH) }),
+      run: ({ collectionId }) => getCollectionReadiness(context, collectionId),
     },
     'sync:status': {
       input: noInput,

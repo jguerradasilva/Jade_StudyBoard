@@ -15,3 +15,4 @@ export * from './sync-folder';
 export * from './stats';
 export * from './duplicates';
 export * from './tutor';
+export * from './readiness';

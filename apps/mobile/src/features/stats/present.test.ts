@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { barHeights, cardsText, percent, reviewsText, shortDate } from './present';
+import {
+  barHeights,
+  cardsText,
+  domainCardsText,
+  percent,
+  readinessText,
+  reviewsText,
+  shortDate,
+} from './present';
 
 describe('stats words', () => {
   it('formats rates, days and counts', () => {
@@ -19,5 +27,29 @@ describe('stats words', () => {
     const day = (reviews: number) => ({ date: '2026-12-19', reviews });
     expect(barHeights([day(0), day(2), day(4)])).toEqual([0, 0.5, 1]);
     expect(barHeights([day(0), day(0)])).toEqual([0, 0]);
+  });
+});
+
+describe('readiness words', () => {
+  it('sums up the domains and each domain', () => {
+    expect(
+      readinessText({
+        domains: [],
+        outsideDomains: 1,
+        coverage: { covered: 2, total: 3 },
+        overall: 0.424,
+      }),
+    ).toBe('Ready: 42% · 2 of 3 domains have cards · 1 card in no domain');
+    expect(
+      readinessText({
+        domains: [],
+        outsideDomains: 0,
+        coverage: { covered: 0, total: 2 },
+        overall: null,
+      }),
+    ).toBe('Ready: — · 0 of 2 domains have cards');
+    expect(domainCardsText({ name: 'Tools', cards: 1, studied: 0, readiness: 0 })).toBe(
+      '1 card, 0 studied',
+    );
   });
 });
