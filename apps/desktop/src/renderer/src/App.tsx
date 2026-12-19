@@ -88,6 +88,17 @@ export function App() {
   const apiKey = useApiKeyStatus();
   /** Goes up after each sync: the board and the calendar read their records again. */
   const [dataVersion, setDataVersion] = useState(0);
+  /** Goes up when a focus period ends: the Board and the calendar count its minutes. */
+  const [focusVersion, setFocusVersion] = useState(0);
+  useEffect(() => {
+    let finished: number | null = null;
+    return window.jade.on('pomodoro:changed', (state) => {
+      if (finished !== null && state.finishedCount !== finished) {
+        setFocusVersion((version) => version + 1);
+      }
+      finished = state.finishedCount;
+    });
+  }, []);
   // The panel of the Pomodoro timer opens over the work area.
   const [pomodoroOpen, setPomodoroOpen] = useState(false);
   // The notebook opens on the page it was left on.
@@ -318,7 +329,7 @@ export function App() {
       {view.name === 'board' && (
         <BoardScreen
           banner={banner}
-          dataVersion={dataVersion}
+          dataVersion={dataVersion + focusVersion}
           onReview={() => {
             setReviewRun((run) => run + 1);
             setView({ name: 'review' });
@@ -350,7 +361,7 @@ export function App() {
         <CalendarScreen
           banner={banner}
           collections={summary.collections}
-          dataVersion={dataVersion}
+          dataVersion={dataVersion + focusVersion}
           onReview={() => {
             setReviewRun((run) => run + 1);
             setView({ name: 'review' });

@@ -306,7 +306,7 @@ function DayCell({
 interface CalendarScreenProps {
   banner: ReactNode;
   collections: readonly { id: string; name: string }[];
-  /** Goes up when a sync may have changed the entries. */
+  /** Goes up when a sync or the end of a focus period may have changed what the days hold. */
   dataVersion: number;
   onReview: () => void;
 }

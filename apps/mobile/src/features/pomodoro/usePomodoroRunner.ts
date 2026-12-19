@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { Alert, AppState } from 'react-native';
 
 import { useAppData } from '../../db/DatabaseProvider';
-import { onDataChanged } from '../../db/changes';
+import { notifyDataChanged, onDataChanged } from '../../db/changes';
 import { t } from '../../i18n';
 import { cancelPomodoroNotice, schedulePomodoroNotice } from '../../platform/pomodoro';
 
@@ -44,11 +44,16 @@ export function usePomodoroRunner(): void {
           );
         }
       }
-      if (state.finishedCount > finished && state.lastFinished && announce) {
-        const notice = pomodoroNotice(state.lastFinished);
-        Alert.alert(notice.title, notice.body, [{ text: t().pomodoro.ok }]);
-      }
+      const ended = state.finishedCount > finished;
       finished = state.finishedCount;
+      if (ended) {
+        if (state.lastFinished && announce) {
+          const notice = pomodoroNotice(state.lastFinished);
+          Alert.alert(notice.title, notice.body, [{ text: t().pomodoro.ok }]);
+        }
+        // A focus period was logged: the Board and the calendar on show count it.
+        notifyDataChanged();
+      }
     };
 
     const stop = pomodoro.subscribe(follow);
