@@ -323,7 +323,8 @@ function ScopePicker({
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close">
-        <View style={[common.card, styles.sheet]}>
+        {/* Touches on the sheet stay on the sheet: only the backdrop closes it. */}
+        <View style={[common.card, styles.sheet]} onStartShouldSetResponder={() => true}>
           <Text style={common.heading} accessibilityRole="header">
             Review
           </Text>
