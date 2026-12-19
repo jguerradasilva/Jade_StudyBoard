@@ -7,6 +7,10 @@ import type {
   ClaudeErrorKind,
   CollectionCardsView,
   DraftCard,
+  ExamSettings,
+  ExamSetupCollection,
+  ExamState,
+  ExamSummary,
   FsrsState,
   GenerationProfile,
   Rating,
@@ -40,6 +44,25 @@ import type {
   RegenerateResult,
   SaveDraftsResult,
 } from './drafts';
+
+export interface ExamSetupView {
+  collections: ExamSetupCollection[];
+  /** Newest first. */
+  history: ExamSummary[];
+  /** The simulation in progress or just finished, after a reload of the window. */
+  current: ExamState | null;
+}
+
+export type ExamAction =
+  | { type: 'select'; optionId: string }
+  | { type: 'flag' }
+  | { type: 'next' }
+  | { type: 'previous' }
+  | { type: 'goTo'; index: number }
+  | { type: 'overview'; open: boolean }
+  /** The clock of the window says the time is over. */
+  | { type: 'tick' }
+  | { type: 'finish' };
 
 export interface CardListInput {
   collectionId: string;
@@ -312,6 +335,17 @@ export interface IpcContract {
   'review:tutor': { input: null; output: TutorAnswer };
   /** Adds the contrast card the tutor offered for the card on show to its collection. */
   'review:addContrast': { input: null; output: { added: boolean } };
+  /**
+   * What the exam simulation can be made of (ADR 027), the finished simulations, and the one
+   * that is running, if any: the session lives in the main process.
+   */
+  'exam:setup': { input: null; output: ExamSetupView };
+  /** Starts a simulation. Null when the chosen collections have no cards. */
+  'exam:start': { input: ExamSettings; output: ExamState | null };
+  /** One action on the running simulation. Null when none is running. */
+  'exam:act': { input: ExamAction; output: ExamState | null };
+  /** Drops the simulation: one that is running leaves no result. */
+  'exam:close': { input: null; output: null };
 }
 
 export type IpcChannel = keyof IpcContract;
@@ -389,6 +423,10 @@ const CHANNELS: Record<IpcChannel, true> = {
   'review:openSource': true,
   'review:tutor': true,
   'review:addContrast': true,
+  'exam:setup': true,
+  'exam:start': true,
+  'exam:act': true,
+  'exam:close': true,
 };
 
 export const IPC_CHANNELS = Object.keys(CHANNELS) as IpcChannel[];

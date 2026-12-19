@@ -9,6 +9,7 @@ import { LIMITS, nonBlankString, timestampSchema } from '../schema/common';
 import { findApiKeyLikeText } from '../schema/export';
 import { deviceIdSchema, sourceIdSchema } from '../schema/ids';
 import { reviewLogSchema } from '../schema/review';
+import { studyItemSchema, studyLogSchema } from '../schema/study';
 import { schedulingParamsSchema } from '../scheduling/params';
 import { sourceSchema } from '../schema/card';
 
@@ -54,6 +55,9 @@ const snapshotShape = {
   reviewLogs: z.array(reviewLogSchema),
   devices: z.array(syncDeviceSchema),
   schedulingParams: syncedSchedulingParamsSchema.nullable(),
+  // The study records of MVP 4 (ADR 026). A file written before them has neither list.
+  studyItems: z.array(studyItemSchema).default([]),
+  studyLogs: z.array(studyLogSchema).default([]),
 };
 
 /**
@@ -68,6 +72,8 @@ interface WithIds {
   cards: { id: string; collectionId: string; sourceId: string | null }[];
   reviewLogs: { id: string; cardId: string }[];
   devices: { id: string }[];
+  studyItems: { id: string }[];
+  studyLogs: { id: string }[];
 }
 
 /** Ids are unique per kind and every reference points at a record in the same file. */
@@ -88,6 +94,9 @@ function checkReferences(file: WithIds, context: z.RefinementCtx): void {
   const cardIds = idsOf('cards');
   idsOf('reviewLogs');
   idsOf('devices');
+  // A study record names a collection or a card without depending on it (ADR 026).
+  idsOf('studyItems');
+  idsOf('studyLogs');
 
   file.cards.forEach((card, index) => {
     if (!collectionIds.has(card.collectionId)) {
@@ -128,6 +137,8 @@ export const EMPTY_SNAPSHOT: SyncSnapshot = {
   reviewLogs: [],
   devices: [],
   schedulingParams: null,
+  studyItems: [],
+  studyLogs: [],
 };
 
 export type SyncFileProblem =
@@ -230,5 +241,7 @@ export function snapshotOf(file: SyncFile): SyncSnapshot {
     reviewLogs: file.reviewLogs,
     devices: file.devices,
     schedulingParams: file.schedulingParams,
+    studyItems: file.studyItems,
+    studyLogs: file.studyLogs,
   };
 }

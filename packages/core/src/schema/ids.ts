@@ -9,6 +9,8 @@ export const ID_PREFIXES = {
   source: 'src',
   capture: 'cap',
   draft: 'draft',
+  studyItem: 'item',
+  studyLog: 'log',
 } as const;
 
 export type IdKind = keyof typeof ID_PREFIXES;
@@ -30,3 +32,5 @@ export const deviceIdSchema = idSchema('device');
 export const sourceIdSchema = idSchema('source');
 export const captureIdSchema = idSchema('capture');
 export const draftIdSchema = idSchema('draft');
+export const studyItemIdSchema = idSchema('studyItem');
+export const studyLogIdSchema = idSchema('studyLog');

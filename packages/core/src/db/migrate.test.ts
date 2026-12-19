@@ -27,6 +27,8 @@ describe('migrations', () => {
       'settings',
       'source_alerts',
       'sources',
+      'study_items',
+      'study_logs',
     ]);
     expect(migrate(context.db, clock)).toEqual([]);
     expect(

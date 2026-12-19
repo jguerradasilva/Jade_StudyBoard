@@ -61,6 +61,10 @@ export function StopIcon() {
   return <StrokeIcon path="M4.5 4.5l7 7M11.5 4.5l-7 7" />;
 }
 
+export function FlagIcon() {
+  return <StrokeIcon path="M4 14V2.500M4 3h7.500l-1.500 2.750L11.500 8.500H4" />;
+}
+
 export function CrossIcon() {
   return <StrokeIcon path="M4 4l8 8M12 4l-8 8" />;
 }

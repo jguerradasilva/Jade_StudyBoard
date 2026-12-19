@@ -45,7 +45,7 @@ function mergeById<T extends { id: string }>(
 }
 
 const byUpdatedAt = (record: { updatedAt: string }) => record.updatedAt;
-// A review log never changes, so two logs with one id are the same log. Should they differ, the
+// A log never changes, so two logs with one id are the same log. Should they differ, the
 // content decides.
 const noStamp = () => '';
 
@@ -61,7 +61,8 @@ function mergeParams(
  * Merges two snapshots:
  * - collections (with their profiles), sources, cards and devices: the last writer wins per
  *   record, deletion included;
- * - review logs: union by id;
+ * - review logs and study logs: union by id;
+ * - study items (notes, events, notebook pages): the last writer wins per record;
  * - scheduling parameters: the last writer wins.
  * The records of the result are sorted by id.
  */
@@ -73,6 +74,8 @@ export function mergeSnapshots(a: SyncSnapshot, b: SyncSnapshot): SyncSnapshot {
     reviewLogs: mergeById(a.reviewLogs, b.reviewLogs, noStamp),
     devices: mergeById(a.devices, b.devices, byUpdatedAt),
     schedulingParams: mergeParams(a.schedulingParams, b.schedulingParams),
+    studyItems: mergeById(a.studyItems, b.studyItems, byUpdatedAt),
+    studyLogs: mergeById(a.studyLogs, b.studyLogs, noStamp),
   };
 }
 
@@ -81,7 +84,8 @@ export function snapshotsEqual(a: SyncSnapshot, b: SyncSnapshot): boolean {
   return stableStringify(mergeSnapshots(a, a)) === stableStringify(mergeSnapshots(b, b));
 }
 
-export type SyncedKind = 'collections' | 'sources' | 'cards' | 'reviewLogs' | 'devices';
+export type SyncedKind =
+  'collections' | 'sources' | 'cards' | 'reviewLogs' | 'devices' | 'studyItems' | 'studyLogs';
 export type SyncCounts = Record<SyncedKind, number>;
 
 export const SYNCED_KINDS: readonly SyncedKind[] = [
@@ -90,7 +94,19 @@ export const SYNCED_KINDS: readonly SyncedKind[] = [
   'cards',
   'reviewLogs',
   'devices',
+  'studyItems',
+  'studyLogs',
 ];
+
+export const NO_CHANGES: SyncCounts = {
+  collections: 0,
+  sources: 0,
+  cards: 0,
+  reviewLogs: 0,
+  devices: 0,
+  studyItems: 0,
+  studyLogs: 0,
+};
 
 /** The records of `to` that `from` does not have, or has in another version. */
 export function recordsToApply<T extends { id: string }>(
@@ -109,5 +125,7 @@ export function countChanges(from: SyncSnapshot, to: SyncSnapshot): SyncCounts {
     cards: recordsToApply(from.cards, to.cards).length,
     reviewLogs: recordsToApply(from.reviewLogs, to.reviewLogs).length,
     devices: recordsToApply(from.devices, to.devices).length,
+    studyItems: recordsToApply(from.studyItems, to.studyItems).length,
+    studyLogs: recordsToApply(from.studyLogs, to.studyLogs).length,
   };
 }

@@ -20,6 +20,7 @@ import {
   clipboard,
   dialog,
   ipcMain,
+  Menu,
   Notification,
   protocol,
   session,
@@ -72,9 +73,17 @@ const claudeReplayFile = app.isPackaged ? undefined : process.env['JADE_E2E_CLAU
 // The data directory keeps the name the app had before it became Jade StudyBoard (ADR 025): a
 // directory named after the new product would start empty, without the cards and the key.
 // The end-to-end tests name their own directory.
+const LEGACY_NAME = 'Jade Flashcards';
+const PRODUCT_NAME = app.getName();
 if (!app.commandLine.hasSwitch('user-data-dir')) {
-  app.setPath('userData', join(app.getPath('appData'), 'Jade Flashcards'));
+  app.setPath('userData', join(app.getPath('appData'), LEGACY_NAME));
 }
+// macOS and Linux name the keychain entry of the API key after the app, and read that name once,
+// before the app is ready: under the new name a key stored before the rename could not be
+// decrypted. So the app starts under its old name and takes the new one in `start`. Windows
+// ties the key to the user account, not to a name.
+const keychainNamedAfterApp = process.platform === 'darwin' || process.platform === 'linux';
+if (keychainNamedAfterApp) app.setName(LEGACY_NAME);
 
 let mainWindow: BrowserWindow | null = null;
 let database: OpenDatabase | null = null;
@@ -195,6 +204,21 @@ function errorText(error: unknown): string {
 }
 
 function start(): void {
+  if (keychainNamedAfterApp) {
+    app.setName(PRODUCT_NAME);
+    // The menu of macOS was built with the old name in "About" and "Quit": build it again.
+    if (process.platform === 'darwin') {
+      Menu.setApplicationMenu(
+        Menu.buildFromTemplate([
+          { role: 'appMenu' },
+          { role: 'fileMenu' },
+          { role: 'editMenu' },
+          { role: 'viewMenu' },
+          { role: 'windowMenu' },
+        ]),
+      );
+    }
+  }
   // Until the data is open, the system language; then the one chosen on this computer.
   setLocale(resolveLocale(app.getLocale()));
   try {

@@ -22,6 +22,7 @@ import {
   createFolderSyncer,
   type ClaudeApi,
   type CollectionCardsView,
+  type ExamState,
   type MessageResponse,
   type ReviewState,
   setLocale,
@@ -36,6 +37,7 @@ import {
   EXTERNAL_LINKS,
   IPC_CHANNELS,
   type CardListInput,
+  type ExamSetupView,
   type ProfileSaveResult,
 } from '../shared/ipc';
 import type { CaptureFileSet } from './capture/files';
@@ -2191,6 +2193,118 @@ describe('review calls', () => {
       ['review:rate', { rating: 'Perfect' }],
       ['review:rate', { rating: 'Good', cardId: 'card_1' }],
       ['review:reveal', {}],
+    ] as const) {
+      expect(await dispatch(channel, input)).toMatchObject({ ok: false, code: 'invalid-input' });
+    }
+  });
+});
+
+describe('exam calls', () => {
+  function question(text: string) {
+    return {
+      question: text,
+      options: [
+        { id: 'a', text: 'Tools' },
+        { id: 'b', text: 'System prompt' },
+        { id: 'c', text: 'Messages' },
+        { id: 'd', text: 'Images' },
+      ],
+      correctOptionIds: ['a'],
+      explanation: 'Tools are rendered first.',
+      source: { url: null, section: 'Caching', excerpt: 'Tools first.' },
+      tags: ['caching'],
+    };
+  }
+
+  function examining() {
+    const test = setup();
+    const dispatch = createIpcDispatcher(test.handlers);
+    const collection = createCollection(test.context, { name: 'Caching' });
+    const empty = createCollection(test.context, { name: 'Empty' });
+    const cards = createCards(test.context, collection.id, [
+      question('First?'),
+      question('Second?'),
+    ]);
+    const call = async <Value>(channel: string, input: unknown): Promise<Value> => {
+      const answered = await dispatch(channel, input);
+      if (!answered.ok) throw new Error(`${answered.code}: ${answered.message}`);
+      return answered.value as Value;
+    };
+    const settings = (collectionIds: string[]) => ({
+      collectionIds,
+      questionCount: 5,
+      timeLimitMinutes: 10,
+      passPercent: 50,
+    });
+    return { ...test, dispatch, call, collection, empty, cards, settings };
+  }
+
+  it('offers the collections, and starts nothing when they have no cards', async () => {
+    const { call, collection, empty, settings } = examining();
+    const before = await call<ExamSetupView>('exam:setup', null);
+    expect(before).toMatchObject({ history: [], current: null });
+    expect(before.collections.find((entry) => entry.id === collection.id)).toMatchObject({
+      name: 'Caching',
+      cards: 2,
+    });
+    expect(await call('exam:start', settings([empty.id]))).toBeNull();
+    // With no simulation, an action answers nothing instead of failing.
+    expect(await call('exam:act', { type: 'next' })).toBeNull();
+  });
+
+  it('keeps the answers in the main process until the simulation ends', async () => {
+    const { call, context, collection, cards, settings } = examining();
+    const started = await call<ExamState>('exam:start', settings([collection.id]));
+    // Asked for five, the collection has two.
+    expect(started).toMatchObject({ phase: 'running', index: 0, answered: 0, result: null });
+    expect(started.questions).toHaveLength(2);
+    expect(JSON.stringify(started)).not.toContain('correctOptionIds');
+    expect(JSON.stringify(started)).not.toContain('Tools are rendered first.');
+    // A reload finds the simulation still running.
+    expect((await call<ExamSetupView>('exam:setup', null)).current?.phase).toBe('running');
+
+    const chosen = await call<ExamState>('exam:act', { type: 'select', optionId: 'a' });
+    expect(chosen).toMatchObject({ phase: 'running', answered: 1 });
+    await call('exam:act', { type: 'flag' });
+    expect(await call('exam:act', { type: 'next' })).toMatchObject({ index: 1 });
+    expect(await call('exam:act', { type: 'overview', open: true })).toMatchObject({
+      overview: true,
+    });
+    expect(await call('exam:act', { type: 'goTo', index: 0 })).toMatchObject({
+      index: 0,
+      overview: false,
+    });
+
+    const finished = await call<ExamState>('exam:act', { type: 'finish' });
+    expect(finished.phase).toBe('finished');
+    expect(finished.result).toMatchObject({ total: 2, correct: 1, passed: true });
+    // A simulation is practice: it leaves the schedule alone and records one study session.
+    expect(cards.flatMap((card) => listReviewLogs(context, card.id))).toEqual([]);
+    const after = await call<ExamSetupView>('exam:setup', null);
+    expect(after.history).toHaveLength(1);
+    expect(after.history[0]).toMatchObject({ total: 2, correct: 1 });
+
+    expect(await call('exam:close', null)).toBeNull();
+    expect((await call<ExamSetupView>('exam:setup', null)).current).toBeNull();
+  });
+
+  it('refuses malformed exam input', async () => {
+    const { dispatch, collection, settings } = examining();
+    const valid = settings([collection.id]);
+    for (const [channel, input] of [
+      ['exam:setup', {}],
+      ['exam:start', {}],
+      ['exam:start', { ...valid, collectionIds: [] }],
+      ['exam:start', { ...valid, questionCount: 0 }],
+      ['exam:start', { ...valid, questionCount: 201 }],
+      ['exam:start', { ...valid, timeLimitMinutes: 0 }],
+      ['exam:start', { ...valid, passPercent: 101 }],
+      ['exam:start', { ...valid, shuffle: false }],
+      ['exam:act', { type: 'reveal' }],
+      ['exam:act', { type: 'select', optionId: 'x'.repeat(9) }],
+      ['exam:act', { type: 'goTo', index: -1 }],
+      ['exam:act', { type: 'overview' }],
+      ['exam:close', {}],
     ] as const) {
       expect(await dispatch(channel, input)).toMatchObject({ ok: false, code: 'invalid-input' });
     }

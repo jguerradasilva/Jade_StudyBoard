@@ -61,7 +61,7 @@ const styles = StyleSheet.create({
   },
   tab: {
     minHeight: MIN_TOUCH_TARGET,
-    minWidth: 96,
+    minWidth: 72,
     alignItems: 'center',
     justifyContent: 'center',
   },

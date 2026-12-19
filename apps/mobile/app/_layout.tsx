@@ -35,6 +35,8 @@ export default function RootLayout() {
             name="settings"
             options={{ headerShown: true, title: text.nav.settings, headerShadowVisible: false }}
           />
+          {/* The simulation draws its own top bar, with the clock (ADR 027). */}
+          <Stack.Screen name="exam" />
           <Stack.Screen
             name="stats"
             options={{ headerShown: true, title: text.nav.stats, headerShadowVisible: false }}

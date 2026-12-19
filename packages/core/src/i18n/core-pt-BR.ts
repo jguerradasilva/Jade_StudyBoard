@@ -97,6 +97,8 @@ export const corePtBR: CoreMessages = {
       cards: ['card', 'cards'],
       reviewLogs: ['revisão', 'revisões'],
       devices: ['aparelho', 'aparelhos'],
+      studyItems: ['anotação de estudo', 'anotações de estudo'],
+      studyLogs: ['sessão de estudo', 'sessões de estudo'],
     },
   },
   profile: {

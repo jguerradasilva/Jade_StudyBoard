@@ -1,6 +1,6 @@
 # 025. MVP 4: Jade StudyBoard, a study suite around the cards
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-19
 - Brief reference: roadmap (MVP 4 is new), D3, D4, D11; fixed rules of CLAUDE.md
 
@@ -68,7 +68,10 @@ the generation profile in every request to a model.
   processor, the calendar has no invitations or recurrence, the notes have no rich text.
 - The brief, CLAUDE.md, the README and the prototype notes are updated to the new name and to
   the MVP 4 scope; D3 and the requirement list gain the entries of ADR 026 to 028.
-- On macOS and Linux the system keychain names its entry after the app, so the API key has to
-  be typed again once after the rename; Windows keeps it. The cards and the settings stay.
+- On macOS and Linux the system keychain names its entry after the app. The app therefore
+  starts under its old name, which is when the keychain reads it, and takes the new one once it
+  is ready, so the stored API key stays readable. Windows ties the key to the user account.
+  This path is not tested on a Mac: if it fails there, the key is typed again once; the cards
+  and the settings stay either way.
 - The repository is renamed last, when everything else is merged; GitHub redirects the old
   address.

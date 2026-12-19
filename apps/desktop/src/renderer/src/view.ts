@@ -2,6 +2,8 @@
 export type View =
   /** `collectionId`: review that collection only. Without it, everything due today. */
   | { name: 'review'; collectionId?: string }
+  /** The exam simulation (ADR 027). */
+  | { name: 'exam' }
   /** `collectionId`: the collection the new cards are for, already chosen. */
   | { name: 'create'; collectionId?: string }
   | { name: 'drafts' }

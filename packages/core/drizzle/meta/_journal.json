@@ -29,6 +29,20 @@
       "when": 1797695185252,
       "tag": "0003_source_alerts",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1797714157822,
+      "tag": "0004_study_records",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1797714158461,
+      "tag": "0005_study_logs_append_only",
+      "breakpoints": true
     }
   ]
 }

@@ -32,6 +32,23 @@ export interface CollectionReadiness {
   overall: number | null;
 }
 
+/**
+ * Finds the exam domain of a card among the domains of a profile: the first one, in the order of
+ * the profile, that one of the card's tags names (ADR 015, ADR 018). Gives its position, or
+ * undefined when no tag names a domain.
+ */
+export function createDomainFinder(
+  names: readonly string[],
+): (tags: readonly string[]) => number | undefined {
+  const byKey = new Map(names.map((name, index) => [name.trim().toLowerCase(), index]));
+  return (tags) => {
+    const indexes = tags
+      .map((tag) => byKey.get(tag.trim().toLowerCase()))
+      .filter((found) => found !== undefined);
+    return indexes.length === 0 ? undefined : Math.min(...indexes);
+  };
+}
+
 /** Readiness of one collection by the exam domains of its generation profile. */
 export function getCollectionReadiness(
   context: DbContext,
@@ -40,7 +57,7 @@ export function getCollectionReadiness(
   const collection = getCollection(context, collectionId);
   if (!collection) throw new RecordNotFoundError('collections', collectionId);
   const names = collection.generationProfile.examDomains ?? [];
-  const byKey = new Map(names.map((name, index) => [name.trim().toLowerCase(), index]));
+  const domainOf = createDomainFinder(names);
 
   const rows = context.db
     .select({
@@ -58,11 +75,7 @@ export function getCollectionReadiness(
   const sums = names.map(() => ({ cards: 0, studied: 0, recall: 0 }));
   let outsideDomains = 0;
   for (const row of rows) {
-    // The first domain in the order of the profile, whatever the order of the tags.
-    const indexes = row.tags
-      .map((tag) => byKey.get(tag.trim().toLowerCase()))
-      .filter((found) => found !== undefined);
-    const index = indexes.length === 0 ? undefined : Math.min(...indexes);
+    const index = domainOf(row.tags);
     const sum = index === undefined ? undefined : sums[index];
     if (!sum) {
       outsideDomains += 1;
