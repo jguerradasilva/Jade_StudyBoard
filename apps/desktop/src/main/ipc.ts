@@ -12,7 +12,6 @@ import {
   createDraftTriage,
   createReviewSession,
   deleteCard,
-  deleteCollection,
   createCollection,
   DEFAULT_CARDS_PER_IMPORT,
   deleteCapture,
@@ -23,6 +22,7 @@ import {
   domainOf,
   DRAFT_DECISIONS,
   editCard,
+  removeCollection,
   exportCollection,
   editGenerationProfile,
   endOfLocalDay,
@@ -713,14 +713,9 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
     'collections:delete': {
       input: z.strictObject({ id: z.string().max(MAX_ID_LENGTH) }),
       run: async ({ id }) => {
-        deleteCollection(context, id);
+        const orphans = removeCollection(context, id);
         review = null;
-        // Drafts that were waiting to become cards of this collection have nowhere to go.
-        for (const capture of listCapturesWithDrafts(context)) {
-          if (capture.collectionId !== id) continue;
-          deleteCapture(context, capture.id);
-          await removeFiles(capture.id);
-        }
+        for (const captureId of orphans) await removeFiles(captureId);
         return null;
       },
     },
@@ -783,13 +778,7 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
     'cards:update': {
       input: z.strictObject({ cardId: z.string().max(MAX_ID_LENGTH), content: cardInput }),
       run: ({ cardId, content }) => {
-        const stored = getCard(context, cardId);
-        if (!stored) throw new RecordNotFoundError('cards', cardId);
-        // Where the card came from is a fact of the capture: an edit cannot move it.
-        const result = editCard(context, cardId, {
-          ...content,
-          source: { ...content.source, url: stored.source.url },
-        });
+        const result = editCard(context, cardId, content);
         // A review that had this card on show would go on with the old text.
         if (result.ok) review = null;
         return result;

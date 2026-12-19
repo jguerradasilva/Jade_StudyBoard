@@ -3,9 +3,14 @@
 // with their problems in words. Both apps show this.
 import type { DbContext } from '../db/database';
 import { getCard, listCards, updateCard } from '../db/repositories/cards';
-import { getCollection, updateGenerationProfile } from '../db/repositories/collections';
+import {
+  deleteCollection,
+  getCollection,
+  updateGenerationProfile,
+} from '../db/repositories/collections';
+import { deleteCapture, listCapturesWithDrafts } from '../db/repositories/drafts';
 import { listCardSchedules } from '../scheduling/reviews';
-import { cardContentSchema, type Card, type CardContent } from '../schema/card';
+import { cardContentSchema, type Card, type CardContent, type DraftCard } from '../schema/card';
 import type { Collection } from '../schema/collection';
 import { generationProfileSchema, type GenerationProfile } from '../schema/profile';
 import type { FsrsState } from '../scheduling/scheduler';
@@ -159,11 +164,17 @@ export function getCollectionCards(
 
 export type CardEditResult = { ok: true; card: Card } | { ok: false; issues: string[] };
 
-/** Replaces the content of a saved card (F16), or says in words which rule of a card it broke. */
-export function editCard(context: DbContext, cardId: string, content: CardContent): CardEditResult {
-  if (!getCard(context, cardId))
-    return { ok: false, issues: ['This card does not exist any more.'] };
-  const parsed = cardContentSchema.safeParse(content);
+/**
+ * Replaces the content of a saved card (F16), or says in words which rule of a card it broke.
+ * Where the card came from is a fact of the capture: an edit keeps the page address it had.
+ */
+export function editCard(context: DbContext, cardId: string, content: DraftCard): CardEditResult {
+  const stored = getCard(context, cardId);
+  if (!stored) return { ok: false, issues: ['This card does not exist any more.'] };
+  const parsed = cardContentSchema.safeParse({
+    ...content,
+    source: { ...content.source, url: stored.source.url },
+  } satisfies CardContent);
   if (!parsed.success) return { ok: false, issues: describeIssues(parsed.error) };
   return { ok: true, card: updateCard(context, cardId, parsed.data) };
 }
@@ -183,4 +194,17 @@ export function editGenerationProfile(
   const parsed = generationProfileSchema.safeParse(profile);
   if (!parsed.success) return { ok: false, issues: describeIssues(parsed.error) };
   return { ok: true, collection: updateGenerationProfile(context, collectionId, parsed.data) };
+}
+
+/**
+ * Deletes a collection (F2) and the captures whose drafts were waiting to become its cards: they
+ * have nowhere to go. Returns the ids of those captures, whose files the app removes.
+ */
+export function removeCollection(context: DbContext, collectionId: string): string[] {
+  const orphans = listCapturesWithDrafts(context)
+    .filter((capture) => capture.collectionId === collectionId)
+    .map((capture) => capture.id);
+  deleteCollection(context, collectionId);
+  for (const captureId of orphans) deleteCapture(context, captureId);
+  return orphans;
 }

@@ -1,38 +1,19 @@
 // The generation profile of a collection (F3, screen D5): what is sent with every draft request
 // for it. The rules of a profile are core's: a save that breaks one comes back with the reason.
-import type { GenerationProfile } from '@jade/core';
+import {
+  choicesOf,
+  DIFFICULTY_LABELS,
+  EXPLANATION_LENGTH_LABELS,
+  languageChoices,
+  QUESTION_LENGTH_LABELS,
+  tidyProfile,
+  type GenerationProfile,
+} from '@jade/core';
 import { useId, useState } from 'react';
 
 import type { CollectionDetails } from '../../shared/capture';
 import { call, messageOf } from './api';
 import { CrossIcon, WarningIcon } from './icons';
-
-const LANGUAGES: [tag: string, name: string][] = [
-  ['en', 'English'],
-  ['pt-BR', 'Portuguese (Brazil)'],
-  ['pt-PT', 'Portuguese (Portugal)'],
-  ['es', 'Spanish'],
-  ['fr', 'French'],
-  ['de', 'German'],
-  ['it', 'Italian'],
-  ['ja', 'Japanese'],
-];
-
-// Records, so that the compiler asks for a label when core gains a value.
-const QUESTION_LENGTHS: Record<GenerationProfile['questionLength'], string> = {
-  short: 'Short',
-  medium: 'Medium',
-  long: 'Long',
-};
-const DIFFICULTIES: Record<GenerationProfile['difficulty'], string> = {
-  foundational: 'Foundational',
-  exam: 'Exam',
-  hard: 'Hard',
-};
-const EXPLANATION_LENGTHS: Record<GenerationProfile['explanationLength'], string> = {
-  short: 'Short',
-  detailed: 'Detailed',
-};
 
 /** One choice out of a few, side by side. */
 export function Segmented<Value extends string | number>({
@@ -72,10 +53,6 @@ export function Segmented<Value extends string | number>({
   );
 }
 
-function entriesOf<Key extends string>(labels: Record<Key, string>): [Key, string][] {
-  return Object.entries(labels) as [Key, string][];
-}
-
 interface ProfileEditorProps {
   details: CollectionDetails;
   /** How many options a card may have. */
@@ -112,15 +89,10 @@ export function ProfileEditor({
     setSaving(true);
     setIssues([]);
     try {
-      const profile = {
-        ...form,
-        styleInstructions: form.styleInstructions.trim(),
-        // An entry left empty was not meant to be a question.
-        referenceQuestions: form.referenceQuestions
-          .map((question) => question.trim())
-          .filter((question) => question !== ''),
-      };
-      const result = await call('collections:updateProfile', { id: details.id, profile });
+      const result = await call('collections:updateProfile', {
+        id: details.id,
+        profile: tidyProfile(form),
+      });
       if (!result.ok) {
         setIssues(result.issues);
         return;
@@ -137,9 +109,7 @@ export function ProfileEditor({
     }
   };
 
-  const languages = LANGUAGES.some(([tag]) => tag === form.questionLanguage)
-    ? LANGUAGES
-    : [...LANGUAGES, [form.questionLanguage, form.questionLanguage] satisfies [string, string]];
+  const languages = languageChoices(form.questionLanguage);
   const optionCounts = Array.from(
     { length: optionRange.max - optionRange.min + 1 },
     (_, index): [number, string] => [optionRange.min + index, String(optionRange.min + index)],
@@ -263,7 +233,7 @@ export function ProfileEditor({
         <Segmented
           legend="Question length"
           value={form.questionLength}
-          choices={entriesOf(QUESTION_LENGTHS)}
+          choices={choicesOf(QUESTION_LENGTH_LABELS)}
           disabled={saving}
           onChange={(questionLength) => {
             change({ ...form, questionLength });
@@ -272,7 +242,7 @@ export function ProfileEditor({
         <Segmented
           legend="Difficulty"
           value={form.difficulty}
-          choices={entriesOf(DIFFICULTIES)}
+          choices={choicesOf(DIFFICULTY_LABELS)}
           disabled={saving}
           onChange={(difficulty) => {
             change({ ...form, difficulty });
@@ -281,7 +251,7 @@ export function ProfileEditor({
         <Segmented
           legend="Explanation"
           value={form.explanationLength}
-          choices={entriesOf(EXPLANATION_LENGTHS)}
+          choices={choicesOf(EXPLANATION_LENGTH_LABELS)}
           disabled={saving}
           onChange={(explanationLength) => {
             change({ ...form, explanationLength });

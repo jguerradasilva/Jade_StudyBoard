@@ -1,20 +1,16 @@
 // The editor of a saved card (F16, screen D6): question, options with the correct one, the
 // explanation, where it came from (F12) and its tags. The rules of a card are core's: a save
 // that breaks one comes back with the reason, and the card stays as it was.
-import type { CollectionCard } from '@jade/core';
+import {
+  addOption,
+  markCorrect,
+  removeOption,
+  type CardForm,
+  type CollectionCard,
+} from '@jade/core';
 import { useId } from 'react';
 
-import type { CardForm } from './cardForm';
 import { CrossIcon } from './icons';
-
-/** An id no option of the card has: the first free letter, as the drafts use them. */
-function freeOptionId(options: readonly { id: string }[]): string {
-  const taken = new Set(options.map((option) => option.id));
-  for (const letter of 'abcdefghijklmnopqrstuvwxyz') {
-    if (!taken.has(letter)) return letter;
-  }
-  return `o${String(options.length + 1)}`;
-}
 
 interface CardEditorProps {
   entry: CollectionCard;
@@ -53,15 +49,6 @@ export function CardEditor({
   // A card with several correct answers keeps check boxes; the usual card has one.
   const several = entry.card.correctOptionIds.length > 1;
   const url = entry.card.source.url;
-
-  const markCorrect = (optionId: string, checked: boolean) => {
-    if (!several) {
-      onChange({ ...form, correctOptionIds: [optionId] });
-      return;
-    }
-    const others = form.correctOptionIds.filter((value) => value !== optionId);
-    onChange({ ...form, correctOptionIds: checked ? [...others, optionId] : others });
-  };
 
   return (
     <form
@@ -118,7 +105,7 @@ export function CardEditor({
                 checked={form.correctOptionIds.includes(option.id)}
                 disabled={disabled}
                 onChange={(event) => {
-                  markCorrect(option.id, event.target.checked);
+                  onChange(markCorrect(form, option.id, event.target.checked, several));
                 }}
               />
               <input
@@ -142,11 +129,7 @@ export function CardEditor({
                 aria-label={`Remove option ${String(index + 1)}`}
                 disabled={disabled || form.options.length <= optionRange.min}
                 onClick={() => {
-                  onChange({
-                    ...form,
-                    options: form.options.filter((value) => value.id !== option.id),
-                    correctOptionIds: form.correctOptionIds.filter((value) => value !== option.id),
-                  });
+                  onChange(removeOption(form, option.id));
                 }}
               >
                 <CrossIcon />
@@ -158,10 +141,7 @@ export function CardEditor({
             className="text-link"
             disabled={disabled || form.options.length >= optionRange.max}
             onClick={() => {
-              onChange({
-                ...form,
-                options: [...form.options, { id: freeOptionId(form.options), text: '' }],
-              });
+              onChange(addOption(form));
             }}
           >
             + Add option (max {optionRange.max})

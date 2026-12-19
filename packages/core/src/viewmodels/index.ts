@@ -8,3 +8,5 @@ export * from './store';
 export * from './workspace';
 export * from './collection-transfer';
 export * from './preferences';
+export * from './card-form';
+export * from './profile-form';

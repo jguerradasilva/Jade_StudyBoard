@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
+import { captureFromText } from '../capture/capture';
 import { createCards, deleteCard, getCard } from '../db/repositories/cards';
+import { addDrafts, listCapturesWithDrafts, saveCapture } from '../db/repositories/drafts';
 import { createCollection, deleteCollection, getCollection } from '../db/repositories/collections';
 import { endOfLocalDay } from '../scheduling/day';
 import { rateCard } from '../scheduling/reviews';
@@ -15,6 +17,7 @@ import {
   editGenerationProfile,
   filterCollectionCards,
   getCollectionCards,
+  removeCollection,
 } from './collection-cards';
 
 function content(question: string, changes: Partial<CardContent> = {}): CardContent {
@@ -214,6 +217,21 @@ describe('editCard', () => {
     expect(getCard(context, card.id)).toEqual(card);
   });
 
+  it('keeps the page address the card came from', () => {
+    const { context, cards } = setup();
+    const card = cards[0];
+    if (!card) throw new Error('expected a card');
+    const edit = content('Moved?', {
+      source: { url: 'https://elsewhere.example/', section: 'New', excerpt: 'New.' },
+    });
+    expect(editCard(context, card.id, edit)).toMatchObject({ ok: true });
+    expect(getCard(context, card.id)?.source).toEqual({
+      url: card.source.url,
+      section: 'New',
+      excerpt: 'New.',
+    });
+  });
+
   it('refuses a card that was deleted', () => {
     const { context, cards } = setup();
     deleteCard(context, cards[0]?.id ?? '');
@@ -260,5 +278,26 @@ describe('editGenerationProfile', () => {
       ok: false,
       issues: ['This collection does not exist any more.'],
     });
+  });
+});
+
+describe('removeCollection', () => {
+  it('deletes the collection and the captures whose drafts were waiting for it', () => {
+    const { context, collection } = setup();
+    const other = createCollection(context, { name: 'Other' });
+    const captured = captureFromText({
+      text: 'Tools are rendered first.',
+      capturedAt: '2026-12-18T09:00:00.000Z',
+    });
+    if (!captured.ok) throw new Error(captured.error);
+    const draft = { ...content('Drafted?'), source: { section: 'S', excerpt: 'Tools.' } };
+    const mine = saveCapture(context, { collectionId: collection.id, capture: captured.capture });
+    const theirs = saveCapture(context, { collectionId: other.id, capture: captured.capture });
+    addDrafts(context, mine.id, [draft]);
+    addDrafts(context, theirs.id, [draft]);
+
+    expect(removeCollection(context, collection.id)).toEqual([mine.id]);
+    expect(getCollection(context, collection.id)).toBeNull();
+    expect(listCapturesWithDrafts(context).map((capture) => capture.id)).toEqual([theirs.id]);
   });
 });
