@@ -164,6 +164,8 @@ export function createReviewSession(options: ReviewSessionOptions): ReviewSessio
   }
 
   const store = createStore<ReviewState>(show());
+  /** When the shown card was answered: its intervals are described from then (ADR 023). */
+  let answeredAt = context.clock.now();
 
   /** Marks the card shown and moves on to the rating. `chosen` is empty when nothing was chosen. */
   function answer(chosen: readonly string[]): void {
@@ -172,6 +174,7 @@ export function createReviewSession(options: ReviewSessionOptions): ReviewSessio
     if (state.phase !== 'question' || !state.card || !card) return;
     const correct = new Set(card.correctOptionIds);
     const now = context.clock.now();
+    answeredAt = now;
     let ratings: RatingChoice[];
     try {
       ratings = previewRatings(context, card.id).map((preview) => ({
@@ -260,7 +263,16 @@ export function createReviewSession(options: ReviewSessionOptions): ReviewSessio
       // card is shown again, so the answer is graded against what it says now.
       const stored = current ? getCard(context, current.id) : null;
       if (current && state.phase !== 'done' && stored?.updatedAt === current.updatedAt) {
-        store.set({ ...state, remaining: queue().length });
+        // The intervals are words of the active language: describe them again, as it may have
+        // changed while the card was on screen.
+        store.set({
+          ...state,
+          remaining: queue().length,
+          ratings: state.ratings.map((choice) => ({
+            ...choice,
+            interval: describeInterval(answeredAt, choice.due),
+          })),
+        });
         return;
       }
       store.set(show(undefined, state.phase === 'done' ? undefined : stored?.id));
