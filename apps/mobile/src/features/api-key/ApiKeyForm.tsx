@@ -15,6 +15,7 @@ import { createClaudeApi } from '../../platform/claude';
 import { keyVault } from '../../platform/key-vault';
 import { COLORS, common, MIN_TOUCH_TARGET, RADII, SPACING } from '../../ui/theme';
 import { saveKey } from './key-check';
+import { useT } from '../../i18n';
 
 const CREATE_KEY_URL = 'https://console.anthropic.com/settings/keys';
 
@@ -27,6 +28,7 @@ export function ApiKeyForm({
   onSaved: () => void;
   onCancel?: () => void;
 }) {
+  const text = useT();
   const [input, setInput] = useState('');
   const [checking, setChecking] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -44,7 +46,7 @@ export function ApiKeyForm({
         setProblem(result.message);
       }
     } catch {
-      setProblem('The key could not be stored on this phone.');
+      setProblem(text.apiKey.cannotStore);
     } finally {
       setChecking(false);
     }
@@ -53,7 +55,7 @@ export function ApiKeyForm({
   return (
     <View style={styles.form}>
       <TextInput
-        accessibilityLabel="Anthropic API key"
+        accessibilityLabel={text.apiKey.fieldLabel}
         placeholder="sk-ant-…"
         placeholderTextColor={COLORS.muted}
         value={input}
@@ -83,7 +85,7 @@ export function ApiKeyForm({
         ]}
       >
         {checking ? (
-          <ActivityIndicator color={COLORS.onPrimary} accessibilityLabel="Checking the key" />
+          <ActivityIndicator color={COLORS.onPrimary} accessibilityLabel={text.apiKey.checking} />
         ) : (
           <Text style={styles.primaryText}>{submitLabel}</Text>
         )}
@@ -97,7 +99,7 @@ export function ApiKeyForm({
           onPress={onCancel}
           style={styles.secondary}
         >
-          <Text style={common.body}>Cancel</Text>
+          <Text style={common.body}>{text.common.cancel}</Text>
         </Pressable>
       )}
       <Pressable
@@ -105,7 +107,7 @@ export function ApiKeyForm({
         onPress={() => void Linking.openURL(CREATE_KEY_URL)}
         style={styles.secondary}
       >
-        <Text style={styles.link}>Create a key in the Anthropic Console</Text>
+        <Text style={styles.link}>{text.apiKey.createKey}</Text>
       </Pressable>
     </View>
   );

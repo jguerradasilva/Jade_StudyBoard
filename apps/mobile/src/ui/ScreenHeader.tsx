@@ -3,18 +3,28 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { COLORS, MIN_TOUCH_TARGET, SPACING } from './theme';
+import { useT } from '../i18n';
 
 /** The ways to Stats and to Settings, at the top right of each main screen. */
 export function HeaderSettings() {
+  const text = useT();
   return (
     <View style={styles.links}>
       <Link href="/stats" asChild>
-        <Pressable accessibilityRole="button" accessibilityLabel="Stats" style={styles.settings}>
-          <Text style={styles.statsText}>Stats</Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={text.nav.stats}
+          style={styles.settings}
+        >
+          <Text style={styles.statsText}>{text.nav.stats}</Text>
         </Pressable>
       </Link>
       <Link href="/settings" asChild>
-        <Pressable accessibilityRole="button" accessibilityLabel="Settings" style={styles.settings}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={text.nav.settings}
+          style={styles.settings}
+        >
           <Text style={styles.settingsText}>⚙</Text>
         </Pressable>
       </Link>

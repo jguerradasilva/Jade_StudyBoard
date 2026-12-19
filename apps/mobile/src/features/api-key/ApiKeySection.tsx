@@ -8,8 +8,10 @@ import { COLORS, common, MIN_TOUCH_TARGET, RADII, SPACING } from '../../ui/theme
 import { ApiKeyForm } from './ApiKeyForm';
 import { testStoredKey, type KeyResult } from './key-check';
 import { useHasApiKey } from './useApiKey';
+import { useT } from '../../i18n';
 
 export function ApiKeySection() {
+  const text = useT();
   const { hasKey, refresh } = useHasApiKey();
   const [replacing, setReplacing] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -28,16 +30,12 @@ export function ApiKeySection() {
   return (
     <View style={common.card}>
       <Text style={common.heading} accessibilityRole="header">
-        Anthropic API key
+        {text.apiKey.title}
       </Text>
-      <Text style={common.muted}>
-        {hasKey === true
-          ? 'Stored in the Android Keystore on this phone. Not in backups.'
-          : 'No API key on this phone yet. Drafting cards needs one.'}
-      </Text>
+      <Text style={common.muted}>{hasKey === true ? text.apiKey.stored : text.apiKey.missing}</Text>
       {replacing ? (
         <ApiKeyForm
-          submitLabel="Verify & save"
+          submitLabel={text.apiKey.verifySave}
           onCancel={() => {
             setReplacing(false);
           }}
@@ -57,9 +55,9 @@ export function ApiKeySection() {
               style={styles.button}
             >
               {testing ? (
-                <ActivityIndicator color={COLORS.text} accessibilityLabel="Testing the key" />
+                <ActivityIndicator color={COLORS.text} accessibilityLabel={text.apiKey.testing} />
               ) : (
-                <Text style={common.body}>Test key</Text>
+                <Text style={common.body}>{text.apiKey.test}</Text>
               )}
             </Pressable>
           )}
@@ -71,7 +69,9 @@ export function ApiKeySection() {
             }}
             style={styles.button}
           >
-            <Text style={common.body}>{hasKey === true ? 'Replace key' : 'Add key'}</Text>
+            <Text style={common.body}>
+              {hasKey === true ? text.apiKey.replace : text.apiKey.add}
+            </Text>
           </Pressable>
         </View>
       )}
@@ -80,7 +80,7 @@ export function ApiKeySection() {
           style={{ color: result.ok ? COLORS.correct : COLORS.wrong, fontSize: 14 }}
           accessibilityLiveRegion="polite"
         >
-          {result.ok ? '✓ The key works.' : result.message}
+          {result.ok ? text.apiKey.works : result.message}
         </Text>
       )}
     </View>

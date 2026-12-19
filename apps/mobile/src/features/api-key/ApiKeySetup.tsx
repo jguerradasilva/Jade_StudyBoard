@@ -5,6 +5,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '../../ui/controls';
 import { common, MIN_TOUCH_TARGET } from '../../ui/theme';
 import { ApiKeyForm } from './ApiKeyForm';
+import { useT } from '../../i18n';
+import { LanguageSection } from '../settings/PreferencesSections';
 
 export function ApiKeySetup({
   onDone,
@@ -17,38 +19,32 @@ export function ApiKeySetup({
   onUseChat: () => void;
 }) {
   const insets = useSafeAreaInsets();
+  const text = useT();
   return (
     <ScrollView
       style={common.screen}
       contentContainerStyle={[common.content, { paddingTop: insets.top + 32 }]}
       keyboardShouldPersistTaps="handled"
     >
+      <LanguageSection />
       <Text style={common.title} accessibilityRole="header">
-        Connect your Anthropic API key
+        {text.apiKey.setupTitle}
       </Text>
-      <Text style={common.body}>
-        Jade Flashcards drafts cards with Claude using your own key. Reviewing needs no key.
-      </Text>
+      <Text style={common.body}>{text.apiKey.setupLead}</Text>
       <View style={common.card}>
-        <Text style={common.muted}>
-          The key stays in this phone's Keystore. It is not saved in your data, not included in
-          backups, exports or the sync file, and is sent only to the Anthropic API.
-        </Text>
-        <ApiKeyForm submitLabel="Verify & continue" onSaved={onDone} />
+        <Text style={common.muted}>{text.apiKey.setupSafety}</Text>
+        <ApiKeyForm submitLabel={text.apiKey.verifyContinue} onSaved={onDone} />
       </View>
       <View style={common.card}>
-        <Text style={common.muted}>
-          No API key? Use your Claude subscription instead: Jade gives you a prompt to share with
-          the Claude app, and you paste Claude&apos;s answer back.
-        </Text>
-        <Button label="Use the Claude chat instead" onPress={onUseChat} />
+        <Text style={common.muted}>{text.apiKey.noKeyHint}</Text>
+        <Button label={text.apiKey.useChat} onPress={onUseChat} />
       </View>
       <Pressable
         accessibilityRole="button"
         onPress={onLater}
         style={{ minHeight: MIN_TOUCH_TARGET, alignItems: 'center', justifyContent: 'center' }}
       >
-        <Text style={common.body}>Later</Text>
+        <Text style={common.body}>{text.common.later}</Text>
       </Pressable>
     </ScrollView>
   );

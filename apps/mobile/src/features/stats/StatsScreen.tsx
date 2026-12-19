@@ -22,10 +22,12 @@ import {
   reviewsText,
   shortDate,
 } from './present';
+import { useT } from '../../i18n';
 
 const CHART_HEIGHT = 140;
 
 export function StatsScreen() {
+  const text = useT();
   const { value: summary } = useCoreQuery(readSummary);
   const [collectionId, setCollectionId] = useState<string | null>(null);
   const read = useCallback(
@@ -41,7 +43,7 @@ export function StatsScreen() {
   const { value: readiness } = useCoreQuery(readReadiness);
 
   const scopes = [
-    { id: null, name: 'All collections' },
+    { id: null, name: text.stats.allCollections },
     ...summary.collections.map((entry) => ({ id: entry.id, name: entry.name })),
   ];
 
@@ -52,7 +54,7 @@ export function StatsScreen() {
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.scopes}
         accessibilityRole="radiogroup"
-        accessibilityLabel="Collection"
+        accessibilityLabel={text.stats.collection}
       >
         {scopes.map((scope) => {
           const selected = scope.id === collectionId;
@@ -75,18 +77,22 @@ export function StatsScreen() {
       </ScrollView>
 
       <View style={styles.tiles}>
-        <Tile value={String(stats.dueToday)} label="due today" />
-        <Tile value={String(stats.reviewsToday)} label="reviewed today" />
-        <Tile value={String(stats.streakDays)} label="days in a row" />
+        <Tile value={String(stats.dueToday)} label={text.stats.dueToday} />
+        <Tile value={String(stats.reviewsToday)} label={text.stats.reviewedToday} />
+        <Tile value={String(stats.streakDays)} label={text.stats.streak} />
         <Tile
           value={percent(stats.retention.rate)}
-          label={`remembered (${String(stats.retention.remembered)} of ${String(stats.retention.reviewed)}, ${String(stats.activity.length)} days)`}
+          label={text.stats.remembered(
+            stats.retention.remembered,
+            stats.retention.reviewed,
+            stats.activity.length,
+          )}
         />
       </View>
 
       <View style={common.card}>
         <Text style={common.heading} accessibilityRole="header">
-          Cards
+          {text.stats.cardsTitle}
         </Text>
         <Text style={common.body}>{cardsText(stats.cards)}</Text>
       </View>
@@ -100,16 +106,14 @@ export function StatsScreen() {
 
 /** Readiness by exam domain (MVP 3), the same numbers as on the desktop. */
 function DomainReadinessView({ readiness }: { readiness: CollectionReadiness }) {
+  const text = useT();
   if (readiness.domains.length === 0) {
     return (
       <View style={common.card}>
         <Text style={common.heading} accessibilityRole="header">
-          Exam domains
+          {text.stats.domainsTitle}
         </Text>
-        <Text style={common.muted}>
-          Add the domains of the exam guide to this collection&apos;s profile to see how ready you
-          are in each one.
-        </Text>
+        <Text style={common.muted}>{text.stats.domainsEmpty}</Text>
       </View>
     );
   }
@@ -117,7 +121,7 @@ function DomainReadinessView({ readiness }: { readiness: CollectionReadiness }) 
   return (
     <View style={common.card}>
       <Text style={common.heading} accessibilityRole="header">
-        Exam domains
+        {text.stats.domainsTitle}
       </Text>
       <Text style={common.body}>{readinessText(readiness)}</Text>
       {readiness.domains.map((domain) => (
@@ -125,7 +129,11 @@ function DomainReadinessView({ readiness }: { readiness: CollectionReadiness }) 
           key={domain.name}
           style={styles.domain}
           accessible
-          accessibilityLabel={`${domain.name}: ${percent(domain.readiness)} ready, ${domainCardsText(domain)}`}
+          accessibilityLabel={text.stats.domainLabel(
+            domain.name,
+            percent(domain.readiness),
+            domainCardsText(domain),
+          )}
         >
           <View style={styles.domainHead}>
             <Text style={[common.body, styles.grow]}>{domain.name}</Text>
@@ -144,7 +152,7 @@ function DomainReadinessView({ readiness }: { readiness: CollectionReadiness }) 
       ))}
       {gaps.length > 0 && (
         <Text style={common.muted}>
-          No cards yet: {gaps.map((domain) => domain.name).join(', ')}.
+          {text.stats.gaps(gaps.map((domain) => domain.name).join(', '))}
         </Text>
       )}
     </View>
@@ -162,6 +170,7 @@ function Tile({ value, label }: { value: string; label: string }) {
 
 /** Reviews per day, one bar a day. A tap on a day shows its number; the table has them all. */
 function ActivityChart({ activity }: { activity: StudyStats['activity'] }) {
+  const text = useT();
   const [showTable, setShowTable] = useState(false);
   const [picked, setPicked] = useState<number | null>(null);
   const heights = barHeights(activity);
@@ -171,10 +180,10 @@ function ActivityChart({ activity }: { activity: StudyStats['activity'] }) {
     <View style={common.card}>
       <View style={styles.headingRow}>
         <Text style={[common.heading, styles.grow]} accessibilityRole="header">
-          Reviews, last {activity.length} days
+          {text.stats.lastDays(activity.length)}
         </Text>
         <Button
-          label={showTable ? 'Show chart' : 'Show table'}
+          label={showTable ? text.stats.showChart : text.stats.showTable}
           onPress={() => {
             setShowTable((shown) => !shown);
           }}
@@ -182,14 +191,14 @@ function ActivityChart({ activity }: { activity: StudyStats['activity'] }) {
       </View>
       <Text style={common.muted}>
         {pickedDay === undefined
-          ? `${reviewsText(total)} in all.`
-          : `${shortDate(pickedDay.date)}: ${reviewsText(pickedDay.reviews)}.`}
+          ? text.stats.inAll(reviewsText(total))
+          : text.stats.dayReviews(shortDate(pickedDay.date), reviewsText(pickedDay.reviews))}
       </Text>
       {showTable ? (
         <View>
           <View style={[styles.tableRow, styles.tableHead]}>
-            <Text style={[styles.tableCell, styles.bold]}>Day</Text>
-            <Text style={[styles.tableNumber, styles.bold]}>Reviews</Text>
+            <Text style={[styles.tableCell, styles.bold]}>{text.stats.day}</Text>
+            <Text style={[styles.tableNumber, styles.bold]}>{text.stats.reviewsColumn}</Text>
           </View>
           {activity.map((day) => (
             <View key={day.date} style={styles.tableRow}>
@@ -204,7 +213,7 @@ function ActivityChart({ activity }: { activity: StudyStats['activity'] }) {
             style={styles.plot}
             accessible
             accessibilityRole="image"
-            accessibilityLabel={`Reviews per day, ${String(total)} in all. Show the table for each day.`}
+            accessibilityLabel={text.stats.chartLabel(total)}
           >
             {activity.map((day, index) => {
               const height = heights[index] ?? 0;
@@ -231,7 +240,7 @@ function ActivityChart({ activity }: { activity: StudyStats['activity'] }) {
           </View>
           <View style={styles.axis}>
             <Text style={styles.axisText}>{shortDate(activity[0]?.date ?? '')}</Text>
-            <Text style={styles.axisText}>Today</Text>
+            <Text style={styles.axisText}>{text.stats.today}</Text>
           </View>
         </View>
       )}

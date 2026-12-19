@@ -6,6 +6,9 @@ import {
   type ChatRelayQueue,
   createFolderSyncer,
   DatabaseTooNewError,
+  interfaceLanguage,
+  resolveLocale,
+  setLocale,
   type DbContext,
   type Drafter,
   type FolderSyncer,
@@ -19,6 +22,7 @@ import { keyVault } from '../platform/key-vault';
 import { describeSyncError, syncAccess } from '../platform/sync-folder';
 import { notifyDataChanged } from './changes';
 import { openAppDatabase } from './open';
+import { systemLanguageTag, t, useT } from '../i18n';
 
 export interface AppData {
   context: DbContext;
@@ -37,8 +41,11 @@ const DatabaseContext = createContext<AppData | null>(null);
 type Opened = { ok: true; data: AppData } | { ok: false; message: string };
 
 function open(): Opened {
+  const systemTag = systemLanguageTag();
+  setLocale(resolveLocale(systemTag));
   try {
     const { context } = openAppDatabase();
+    setLocale(interfaceLanguage(context, systemTag));
     const deviceId = readOrCreateDeviceId(() => context.ids.next('device'));
     const chat = createChatRelayQueue();
     const drafter = createDrafter({
@@ -58,18 +65,15 @@ function open(): Opened {
   } catch (error) {
     return {
       ok: false,
-      message:
-        error instanceof DatabaseTooNewError
-          ? 'Your data was saved by a newer version of Jade Flashcards. Update the app and try again.'
-          : 'The database could not be opened. Your data was not changed.',
+      message: error instanceof DatabaseTooNewError ? t().database.tooNew : t().database.failed,
     };
   }
 }
 
 export function DatabaseProvider({ children }: { children: ReactNode }) {
   const [opened] = useState(open);
-  if (!opened.ok)
-    return <Message title="Jade Flashcards cannot open your data" body={opened.message} />;
+  const text = useT();
+  if (!opened.ok) return <Message title={text.database.cannotOpen} body={opened.message} />;
   return <DatabaseContext.Provider value={opened.data}>{children}</DatabaseContext.Provider>;
 }
 

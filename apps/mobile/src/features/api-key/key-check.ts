@@ -3,6 +3,7 @@
 import { parseApiKey, validateApiKey, type ClaudeApi } from '@jade/core';
 
 import type { KeyVault } from '../../platform/key-vault';
+import { t } from '../../i18n';
 
 export type KeyResult = { ok: true } | { ok: false; message: string };
 
@@ -24,7 +25,7 @@ export async function saveKey(input: string, services: KeyServices): Promise<Key
 /** Checks the stored key with the API. */
 export async function testStoredKey(services: KeyServices): Promise<KeyResult> {
   const key = await services.vault.read();
-  if (key === null) return { ok: false, message: 'There is no API key on this phone.' };
+  if (key === null) return { ok: false, message: t().apiKey.noKeyStored };
   const check = await validateApiKey(services.createClaudeApi(key));
   return check.ok ? { ok: true } : { ok: false, message: check.error.message };
 }

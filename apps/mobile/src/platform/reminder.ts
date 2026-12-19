@@ -11,6 +11,7 @@ import {
   scheduleNotificationAsync,
   setNotificationChannelAsync,
 } from 'expo-notifications';
+import { t } from '../i18n';
 
 const CHANNEL = 'daily-review';
 const identifier = (day: number) => `daily-review-${String(day)}`;
@@ -20,7 +21,7 @@ const OLD_IDENTIFIER = 'daily-review';
 /** Asks for permission to post notifications. True when the phone allows them. */
 export async function allowNotifications(): Promise<boolean> {
   await setNotificationChannelAsync(CHANNEL, {
-    name: 'Daily review',
+    name: t().settings.reminderChannel,
     importance: AndroidImportance.DEFAULT,
   });
   const current = await getPermissionsAsync();

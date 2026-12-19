@@ -20,6 +20,7 @@ import { Message } from '../../ui/Message';
 import { Button, Field, Issues, Segmented, Status } from '../../ui/controls';
 import { COLORS, common, MIN_TOUCH_TARGET, RADII, SPACING } from '../../ui/theme';
 import { useConfirmLeave } from '../../ui/useConfirmLeave';
+import { useT } from '../../i18n';
 
 const OPTION_COUNTS = Array.from(
   { length: LIMITS.maxOptions - LIMITS.minOptions + 1 },
@@ -28,6 +29,7 @@ const OPTION_COUNTS = Array.from(
 
 export function ProfileScreen() {
   const context = useDatabase();
+  const say = useT();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [stored, setStored] = useState(() => getCollection(context, id));
   const [form, setForm] = useState<GenerationProfile | null>(
@@ -43,7 +45,7 @@ export function ProfileScreen() {
   useConfirmLeave(dirty, 'profile');
 
   if (stored === null || form === null) {
-    return <Message title="This collection is gone" body="It was deleted. Go back to the list." />;
+    return <Message title={say.collections.goneTitle} body={say.collections.goneBody} />;
   }
 
   const change = (next: GenerationProfile) => {
@@ -65,14 +67,14 @@ export function ProfileScreen() {
 
   return (
     <View style={common.screen}>
-      <Stack.Screen options={{ title: 'Generation profile' }} />
+      <Stack.Screen options={{ title: say.nav.profile }} />
       <ScrollView contentContainerStyle={common.content} keyboardShouldPersistTaps="handled">
-        <Text style={common.muted}>Sent with every draft request for {stored.name}.</Text>
+        <Text style={common.muted}>{say.profile.lead(stored.name)}</Text>
 
         <Field
-          label="Question style"
+          label={say.profile.style}
           multiline
-          placeholder="For example: scenario questions, one paragraph of context, only one clearly correct option."
+          placeholder={say.profile.stylePlaceholder}
           value={form.styleInstructions}
           onChangeText={(styleInstructions) => {
             change({ ...form, styleInstructions });
@@ -80,9 +82,9 @@ export function ProfileScreen() {
         />
 
         <Field
-          label="Exam domains · one per line"
+          label={say.profile.domains}
           multiline
-          placeholder="As the exam guide names them. Each drafted card is tagged with its domain."
+          placeholder={say.profile.domainsPlaceholder}
           // Kept as typed, blank lines included; the save tidies it.
           value={(form.examDomains ?? []).join('\n')}
           onChangeText={(text) => {
@@ -92,23 +94,25 @@ export function ProfileScreen() {
 
         <View style={styles.section}>
           <View style={styles.sectionHeading}>
-            <Text style={styles.label}>Reference questions · {form.referenceQuestions.length}</Text>
+            <Text style={styles.label}>
+              {say.profile.references(form.referenceQuestions.length)}
+            </Text>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Add a reference question"
+              accessibilityLabel={say.profile.addReference}
               onPress={() => {
                 change({ ...form, referenceQuestions: [...form.referenceQuestions, ''] });
               }}
               style={styles.textButton}
             >
-              <Text style={styles.link}>+ Add</Text>
+              <Text style={styles.link}>{say.profile.add}</Text>
             </Pressable>
           </View>
           {form.referenceQuestions.map((question, index) => (
             // The position is the identity: entries have no id and may repeat while typing.
             <View key={index} style={styles.reference}>
               <Field
-                label={`Reference question ${String(index + 1)}`}
+                label={say.profile.reference(index + 1)}
                 multiline
                 value={question}
                 onChangeText={(text) => {
@@ -122,7 +126,7 @@ export function ProfileScreen() {
               />
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={`Remove reference question ${String(index + 1)}`}
+                accessibilityLabel={say.profile.removeReference(index + 1)}
                 onPress={() => {
                   change({
                     ...form,
@@ -131,19 +135,17 @@ export function ProfileScreen() {
                 }}
                 style={styles.textButton}
               >
-                <Text style={styles.remove}>Remove</Text>
+                <Text style={styles.remove}>{say.profile.remove}</Text>
               </Pressable>
             </View>
           ))}
           <View style={styles.warning}>
-            <Text style={common.body}>
-              ⚠ Public practice questions or your own only. Never real exam questions.
-            </Text>
+            <Text style={common.body}>{say.profile.referenceWarning}</Text>
           </View>
         </View>
 
         <Segmented
-          legend="Question language"
+          legend={say.profile.questionLanguage}
           value={form.questionLanguage}
           choices={languageChoices(form.questionLanguage)}
           onChange={(questionLanguage) => {
@@ -151,7 +153,7 @@ export function ProfileScreen() {
           }}
         />
         <Segmented
-          legend="Default options"
+          legend={say.profile.defaultOptions}
           value={form.defaultOptionsPerCard}
           choices={OPTION_COUNTS}
           onChange={(defaultOptionsPerCard) => {
@@ -159,7 +161,7 @@ export function ProfileScreen() {
           }}
         />
         <Segmented
-          legend="Kind of question"
+          legend={say.profile.kind}
           value={form.questionStyle ?? 'direct'}
           choices={choicesOf(profileLabels().questionStyle)}
           onChange={(questionStyle) => {
@@ -167,7 +169,7 @@ export function ProfileScreen() {
           }}
         />
         <Segmented
-          legend="Question length"
+          legend={say.profile.length}
           value={form.questionLength}
           choices={choicesOf(profileLabels().questionLength)}
           onChange={(questionLength) => {
@@ -175,7 +177,7 @@ export function ProfileScreen() {
           }}
         />
         <Segmented
-          legend="Difficulty"
+          legend={say.profile.difficulty}
           value={form.difficulty}
           choices={choicesOf(profileLabels().difficulty)}
           onChange={(difficulty) => {
@@ -183,7 +185,7 @@ export function ProfileScreen() {
           }}
         />
         <Segmented
-          legend="Explanation"
+          legend={say.profile.explanation}
           value={form.explanationLength}
           choices={choicesOf(profileLabels().explanationLength)}
           onChange={(explanationLength) => {
@@ -191,11 +193,11 @@ export function ProfileScreen() {
           }}
         />
 
-        <Issues title="This profile cannot be saved as it is:" issues={issues} />
-        {saved && <Status>Profile saved.</Status>}
+        <Issues title={say.profile.cannotSave} issues={issues} />
+        {saved && <Status>{say.profile.saved}</Status>}
         <View style={styles.row}>
           <Button
-            label="Save profile"
+            label={say.profile.save}
             kind="primary"
             disabled={!dirty}
             style={styles.grow}
@@ -203,7 +205,7 @@ export function ProfileScreen() {
           />
           {dirty && (
             <Button
-              label="Revert"
+              label={say.profile.revert}
               style={styles.grow}
               onPress={() => {
                 setForm(stored.generationProfile);

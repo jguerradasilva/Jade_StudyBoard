@@ -23,12 +23,13 @@ import { Message } from '../../ui/Message';
 import { Button, Field, Issues, Status } from '../../ui/controls';
 import { COLORS, common, RADII, SPACING } from '../../ui/theme';
 import { CardFields } from '../collections/CardFields';
-import { plural } from '../collections/present';
+import { useT } from '../../i18n';
 
 const LETTERS = 'ABCDEFGHIJ';
 
 export function DraftsScreen() {
   const { context, drafter } = useAppData();
+  const text = useT();
   const { captureId, notice: arrived } = useLocalSearchParams<{
     captureId: string;
     notice?: string;
@@ -50,12 +51,7 @@ export function DraftsScreen() {
   const [problem, setProblem] = useState<string | null>(null);
 
   if (state.status !== 'open') {
-    return (
-      <Message
-        title="These drafts are gone"
-        body="They were saved or discarded. Start a new import from the + tab."
-      />
-    );
+    return <Message title={text.drafts.goneTitle} body={text.drafts.goneBody} />;
   }
   const collection =
     state.collectionId === null ? null : getCollection(context, state.collectionId);
@@ -98,8 +94,8 @@ export function DraftsScreen() {
       setAdjustment('');
       setNotice(
         result.rejectedCount > 0
-          ? `New drafts are here. ${plural(result.rejectedCount, 'card was', 'cards were')} left out: a check failed.`
-          : 'New drafts are here.',
+          ? text.drafts.regeneratedRejected(result.rejectedCount)
+          : text.drafts.regenerated,
       );
     } catch (error) {
       setProblem(error instanceof Error ? error.message : String(error));
@@ -122,8 +118,8 @@ export function DraftsScreen() {
       setVersion((value) => value + 1);
       setNotice(
         result.weakCount === 0
-          ? `Checked ${plural(result.checkedCount, 'draft', 'drafts')}: no problem found.`
-          : `Checked ${plural(result.checkedCount, 'draft', 'drafts')}: ${plural(result.weakCount, 'looks', 'look')} weak.`,
+          ? text.drafts.checkedOk(result.checkedCount)
+          : text.drafts.checkedWeak(result.checkedCount, result.weakCount),
       );
     } catch (error) {
       setProblem(error instanceof Error ? error.message : String(error));
@@ -144,16 +140,19 @@ export function DraftsScreen() {
 
   return (
     <View style={common.screen}>
-      <Stack.Screen options={{ title: 'Drafts' }} />
+      <Stack.Screen options={{ title: text.nav.drafts }} />
       <ScrollView contentContainerStyle={common.content} keyboardShouldPersistTaps="handled">
         <View>
           <Text style={common.heading} numberOfLines={2}>
             {state.title}
           </Text>
           <Text style={common.muted}>
-            {plural(state.drafts.length, 'draft', 'drafts')}
-            {collection ? ` for ${collection.name}` : ''} · {state.keptCount} kept ·{' '}
-            {state.discardedCount} discarded
+            {text.drafts.summary(
+              state.drafts.length,
+              collection ? collection.name : null,
+              state.keptCount,
+              state.discardedCount,
+            )}
           </Text>
         </View>
         {notice !== null && <Status>{notice}</Status>}
@@ -161,7 +160,7 @@ export function DraftsScreen() {
         {state.drafts.map((draft, index) =>
           editing?.id === draft.id ? (
             <View key={draft.id} style={common.card}>
-              <Text style={common.heading}>Edit draft {index + 1}</Text>
+              <Text style={common.heading}>{text.drafts.editDraft(index + 1)}</Text>
               <CardFields
                 form={editing.form}
                 several={draft.card.correctOptionIds.length > 1}
@@ -169,10 +168,10 @@ export function DraftsScreen() {
                   setEditing({ id: draft.id, form });
                 }}
               />
-              <Issues title="This draft cannot be saved as it is:" issues={issues} />
+              <Issues title={text.drafts.cannotSave} issues={issues} />
               <View style={styles.row}>
                 <Button
-                  label="Save draft"
+                  label={text.drafts.saveDraft}
                   kind="primary"
                   style={styles.grow}
                   onPress={() => {
@@ -180,7 +179,7 @@ export function DraftsScreen() {
                   }}
                 />
                 <Button
-                  label="Cancel"
+                  label={text.common.cancel}
                   style={styles.grow}
                   onPress={() => {
                     setEditing(null);
@@ -212,13 +211,10 @@ export function DraftsScreen() {
         )}
 
         <View style={common.card}>
-          <Text style={common.heading}>Check quality</Text>
-          <Text style={common.muted}>
-            Asks Claude to look for weak drafts: two right answers, an implausible option, an answer
-            the page does not support. One more request with your API key.
-          </Text>
+          <Text style={common.heading}>{text.drafts.checkTitle}</Text>
+          <Text style={common.muted}>{text.drafts.checkLead}</Text>
           <Button
-            label="Check quality"
+            label={text.drafts.checkTitle}
             busy={checking}
             disabled={busy || editing !== null}
             onPress={() => void checkQuality()}
@@ -226,10 +222,10 @@ export function DraftsScreen() {
         </View>
 
         <View style={common.card}>
-          <Text style={common.heading}>Regenerate</Text>
+          <Text style={common.heading}>{text.drafts.regenerateTitle}</Text>
           <Field
-            label="What to change (optional)"
-            placeholder="For example: harder questions, fewer about dates"
+            label={text.drafts.adjustment}
+            placeholder={text.drafts.adjustmentPlaceholder}
             value={adjustment}
             maxLength={LIMITS.maxFocusLength}
             editable={!busy}
@@ -241,15 +237,15 @@ export function DraftsScreen() {
             </Text>
           )}
           <Button
-            label="Draft again"
+            label={text.drafts.draftAgain}
             busy={regenerating}
             disabled={checking}
-            accessibilityLabel="Regenerate the drafts"
+            accessibilityLabel={text.drafts.regenerateLabel}
             onPress={() => void regenerate()}
           />
           {regenerating && (
             <Button
-              label="Cancel"
+              label={text.common.cancel}
               onPress={() => {
                 drafter.cancel();
               }}
@@ -258,12 +254,12 @@ export function DraftsScreen() {
         </View>
 
         <Button
-          label={`Save ${plural(toSave, 'card', 'cards')} to the collection`}
+          label={text.drafts.saveAll(toSave)}
           kind="primary"
           disabled={toSave === 0 || busy || editing !== null}
           onPress={save}
         />
-        <Button label="Discard all" kind="danger" disabled={busy} onPress={discardAll} />
+        <Button label={text.drafts.discardAll} kind="danger" disabled={busy} onPress={discardAll} />
       </ScrollView>
     </View>
   );
@@ -284,12 +280,13 @@ function DraftCard({
   onDiscard: () => void;
   onEdit: () => void;
 }) {
+  const text = useT();
   const { card } = draft;
   const discarded = draft.decision === 'discard';
   return (
     <View
       style={[common.card, discarded && styles.discarded]}
-      accessibilityLabel={`Draft ${String(index + 1)}${discarded ? ', discarded' : draft.decision === 'keep' ? ', kept' : ''}`}
+      accessibilityLabel={text.drafts.draftLabel(index + 1, draft.decision)}
     >
       <Text style={common.body}>{card.question}</Text>
       {card.options.map((option, at) => {
@@ -298,7 +295,7 @@ function DraftCard({
           <View key={option.id} style={[styles.option, correct && styles.correct]}>
             <Text style={styles.letter}>{LETTERS[at] ?? '•'}</Text>
             <Text style={[common.body, styles.grow]}>{option.text}</Text>
-            {correct && <Text style={styles.correctText}>✓ Correct</Text>}
+            {correct && <Text style={styles.correctText}>{text.drafts.correct}</Text>}
           </View>
         );
       })}
@@ -306,38 +303,35 @@ function DraftCard({
       <Text style={common.muted}>
         “{card.source.excerpt}”{card.source.section ? ` · § ${card.source.section}` : ''}
       </Text>
-      {!draft.excerptFound && (
-        <Text style={styles.warning}>The excerpt was not found on the page: check this card.</Text>
-      )}
+      {!draft.excerptFound && <Text style={styles.warning}>{text.drafts.excerptMissing}</Text>}
       {draft.quality?.verdict === 'weak' && (
-        <View accessible accessibilityLabel={`Weak: ${draft.quality.problems.join(' ')}`}>
-          <Text style={styles.warning}>The quality check found:</Text>
-          {draft.quality.problems.map((text) => (
-            <Text key={text} style={styles.warning}>
-              • {text}
+        <View
+          accessible
+          accessibilityLabel={text.drafts.weakLabel(draft.quality.problems.join(' '))}
+        >
+          <Text style={styles.warning}>{text.drafts.qualityFound}</Text>
+          {draft.quality.problems.map((problem) => (
+            <Text key={problem} style={styles.warning}>
+              • {problem}
             </Text>
           ))}
         </View>
       )}
-      {draft.quality?.verdict === 'ok' && (
-        <Text style={common.muted}>The quality check found no problem.</Text>
-      )}
+      {draft.quality?.verdict === 'ok' && <Text style={common.muted}>{text.drafts.qualityOk}</Text>}
       {draft.similarTo !== null && (
-        <Text style={styles.warning}>
-          Asks almost the same as “{draft.similarTo.question}”. Keep it only if it adds something.
-        </Text>
+        <Text style={styles.warning}>{text.drafts.similar(draft.similarTo.question)}</Text>
       )}
       <View style={styles.row}>
         <Button
-          label={draft.decision === 'keep' ? 'Kept ✓' : 'Keep'}
+          label={draft.decision === 'keep' ? text.drafts.kept : text.drafts.keep}
           kind={draft.decision === 'keep' ? 'primary' : 'secondary'}
           style={styles.grow}
           disabled={disabled}
           onPress={onKeep}
         />
-        <Button label="Edit" style={styles.grow} disabled={disabled} onPress={onEdit} />
+        <Button label={text.drafts.edit} style={styles.grow} disabled={disabled} onPress={onEdit} />
         <Button
-          label={discarded ? 'Undo' : 'Discard'}
+          label={discarded ? text.drafts.undo : text.drafts.discard}
           kind="danger"
           style={styles.grow}
           disabled={disabled}

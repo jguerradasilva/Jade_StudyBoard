@@ -6,6 +6,7 @@ import {
   type CollectionCard,
   type GenerationProfile,
 } from '@jade/core';
+import { t } from '../../i18n';
 
 /** "1 card", "3 cards". */
 export function plural(count: number, one: string, many: string): string {
@@ -19,25 +20,23 @@ export function profileSummary(profile: GenerationProfile): string {
       ([tag]) => tag === profile.questionLanguage,
     )?.[1] ?? profile.questionLanguage;
   const labels = profileLabels();
+  const text = t().collections;
   return [
-    `${labels.difficulty[profile.difficulty]} difficulty`,
+    text.difficulty(labels.difficulty[profile.difficulty]),
     language,
-    plural(profile.defaultOptionsPerCard, 'option', 'options'),
-    `${labels.questionLength[profile.questionLength]} questions`,
+    text.options(profile.defaultOptionsPerCard),
+    text.questions(labels.questionLength[profile.questionLength]),
   ].join(' · ');
 }
 
 /** When a card comes back and where it came from: "New · Lesson 4", "In 3 days · Caching". */
 export function cardLine(entry: CollectionCard): string {
-  const when = entry.state === 'New' ? 'New' : entry.nextReview;
+  const when = entry.state === 'New' ? t().collections.newCard : entry.nextReview;
   const section = entry.card.source.section.trim();
   return section === '' ? when : `${when} · ${section}`;
 }
 
 /** What an export put in the share sheet. */
 export function exportedText(cardCount: number, reviewCount: number | null): string {
-  const cards = plural(cardCount, 'card', 'cards');
-  return reviewCount === null
-    ? `Exported ${cards}.`
-    : `Exported ${cards} and ${plural(reviewCount, 'review', 'reviews')}.`;
+  return t().collections.exported(cardCount, reviewCount);
 }

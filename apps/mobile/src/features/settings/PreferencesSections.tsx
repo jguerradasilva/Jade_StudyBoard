@@ -2,12 +2,18 @@
 // device and are never synced (ADR 009); their rules and defaults are core's.
 import {
   DRAFT_VIA,
+  LOCALE_NAMES,
+  LOCALES,
+  setLanguage,
+  setLocale,
+  type Locale,
   draftViaLabels,
   setDraftVia,
   type DraftVia,
   DRAFT_MODEL_LABELS,
   DRAFT_MODELS,
   getDevicePreferences,
+  interfaceLanguage,
   setDraftModel,
   setReminder,
   type ReminderPreference,
@@ -19,8 +25,38 @@ import { useDatabase } from '../../db/DatabaseProvider';
 import { allowNotifications, scheduleReminder } from '../../platform/reminder';
 import { Button, Field, Segmented, Status } from '../../ui/controls';
 import { COLORS, common, SPACING } from '../../ui/theme';
+import { systemLanguageTag, useT } from '../../i18n';
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** The language of the app (ADR 023): the phone's, or one chosen here, for this device only. */
+export function LanguageSection() {
+  const context = useDatabase();
+  const text = useT();
+  const [language, setChoice] = useState<Locale | 'system'>(
+    () => getDevicePreferences(context).language ?? 'system',
+  );
+  return (
+    <View style={common.card}>
+      <Text style={common.heading}>{text.language.title}</Text>
+      <Segmented
+        legend={text.language.legend}
+        value={language}
+        choices={[
+          ['system', text.language.followSystem] as const,
+          ...LOCALES.map((locale) => [locale, LOCALE_NAMES[locale]] as const),
+        ]}
+        onChange={(choice) => {
+          const chosen = choice === 'system' ? null : choice;
+          setLanguage(context, chosen);
+          setChoice(choice);
+          setLocale(interfaceLanguage(context, systemLanguageTag()));
+        }}
+      />
+      <Text style={common.muted}>{text.language.hint}</Text>
+    </View>
+  );
+}
 
 /** With the API key, or through the Claude chat by copy and paste (ADR 022). */
 export function DraftViaSection({
@@ -31,11 +67,12 @@ export function DraftViaSection({
   onChange: (value: DraftVia) => void;
 }) {
   const context = useDatabase();
+  const text = useT();
   return (
     <View style={common.card}>
-      <Text style={common.heading}>How Jade asks Claude</Text>
+      <Text style={common.heading}>{text.settings.viaTitle}</Text>
       <Segmented
-        legend="Ask Claude with"
+        legend={text.settings.viaLegend}
         value={value}
         choices={DRAFT_VIA.map((via) => [via, draftViaLabels()[via]] as const)}
         onChange={(via) => {
@@ -43,9 +80,7 @@ export function DraftViaSection({
         }}
       />
       <Text style={common.muted}>
-        {value === 'chat'
-          ? 'For each request Jade gives you a prompt to share with the Claude app; you paste the answer back. No API key and no cost beyond your Claude plan. Images are left out.'
-          : 'Jade sends each request to the Claude API with your key. You pay Anthropic for what you use.'}
+        {value === 'chat' ? text.settings.viaChat : text.settings.viaApi}
       </Text>
     </View>
   );
@@ -54,14 +89,13 @@ export function DraftViaSection({
 export function ModelSection() {
   const context = useDatabase();
   const [model, setModel] = useState(() => getDevicePreferences(context).draftModel);
+  const text = useT();
   return (
     <View style={common.card}>
-      <Text style={common.heading}>Model</Text>
-      <Text style={common.muted}>
-        Drafts cards on this phone. Your other devices keep their own.
-      </Text>
+      <Text style={common.heading}>{text.settings.modelTitle}</Text>
+      <Text style={common.muted}>{text.settings.modelLead}</Text>
       <Segmented
-        legend="Model for drafting"
+        legend={text.settings.modelLegend}
         value={model}
         choices={DRAFT_MODELS.map((value) => [value, DRAFT_MODEL_LABELS[value]] as const)}
         onChange={(value) => {
@@ -75,6 +109,7 @@ export function ModelSection() {
 export function ReminderSection() {
   const context = useDatabase();
   const [reminder, setStored] = useState(() => getDevicePreferences(context).reminder);
+  const text = useT();
   const [time, setTime] = useState(reminder.time);
   const [status, setStatus] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -83,27 +118,23 @@ export function ReminderSection() {
     setProblem(null);
     setStatus(null);
     if (next.enabled && !(await allowNotifications())) {
-      setProblem('Notifications are off for Jade Flashcards. Turn them on in the phone settings.');
+      setProblem(text.settings.notificationsOff);
       return;
     }
     const saved = setReminder(context, next).reminder;
     setStored(saved);
     setTime(saved.time);
     await scheduleReminder(context);
-    setStatus(
-      saved.enabled
-        ? `Reminder set for ${saved.time} on days with cards to study.`
-        : 'Reminder off.',
-    );
+    setStatus(saved.enabled ? text.settings.reminderOn(saved.time) : text.settings.reminderOff);
   };
 
   return (
     <View style={common.card}>
-      <Text style={common.heading}>Daily reminder</Text>
+      <Text style={common.heading}>{text.settings.reminderTitle}</Text>
       <View style={styles.row}>
-        <Text style={[common.body, styles.grow]}>Remind me when cards are waiting</Text>
+        <Text style={[common.body, styles.grow]}>{text.settings.reminderSwitch}</Text>
         <Switch
-          accessibilityLabel="Daily reminder"
+          accessibilityLabel={text.settings.reminderTitle}
           value={reminder.enabled}
           onValueChange={(enabled) => void save({ ...reminder, enabled })}
         />
@@ -112,9 +143,9 @@ export function ReminderSection() {
         <View style={styles.row}>
           <View style={styles.grow}>
             <Field
-              label="Time"
+              label={text.settings.reminderTime}
               placeholder="09:00"
-              hint="24-hour clock, for example 09:00 or 18:30."
+              hint={text.settings.reminderHint}
               value={time}
               maxLength={5}
               keyboardType="numbers-and-punctuation"
@@ -122,7 +153,7 @@ export function ReminderSection() {
             />
           </View>
           <Button
-            label="Set"
+            label={text.settings.reminderSet}
             disabled={!TIME.test(time) || time === reminder.time}
             onPress={() => void save({ ...reminder, time })}
           />

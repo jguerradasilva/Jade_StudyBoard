@@ -44,6 +44,7 @@ import {
   progressOf,
   sourceText,
 } from './present';
+import { useT } from '../../i18n';
 
 const RATING_COLORS: Record<Rating, string> = {
   Again: COLORS.wrong,
@@ -55,6 +56,7 @@ const RATING_COLORS: Record<Rating, string> = {
 export function ReviewScreen() {
   const { context, deviceId, drafter } = useAppData();
   const insets = useSafeAreaInsets();
+  const text = useT();
   const { value: summary, refresh: refreshSummary } = useCoreQuery(readSummary);
   const [collectionId, setCollectionId] = useState<string | null>(null);
   const [choosing, setChoosing] = useState(false);
@@ -87,8 +89,9 @@ export function ReviewScreen() {
 
   const scopeName =
     collectionId === null
-      ? 'All collections'
-      : (summary.collections.find((entry) => entry.id === collectionId)?.name ?? 'Collection');
+      ? text.review.allCollections
+      : (summary.collections.find((entry) => entry.id === collectionId)?.name ??
+        text.review.collection);
 
   const rate = (rating: Rating) => {
     session.rate(rating);
@@ -100,13 +103,13 @@ export function ReviewScreen() {
       <View style={[styles.header, { paddingTop: insets.top + SPACING.small }]}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Collection: ${scopeName}. Change`}
+          accessibilityLabel={text.review.scopeLabel(scopeName)}
           onPress={() => {
             setChoosing(true);
           }}
           style={styles.scope}
         >
-          <Text style={styles.scopeLabel}>Collection</Text>
+          <Text style={styles.scopeLabel}>{text.review.collection}</Text>
           <Text style={styles.scopeName} numberOfLines={1}>
             {scopeName} ▾
           </Text>
@@ -174,7 +177,7 @@ export function ReviewScreen() {
                       pressed && styles.pressed,
                     ]}
                   >
-                    <Text style={[styles.revealText, styles.checkText]}>Check</Text>
+                    <Text style={[styles.revealText, styles.checkText]}>{text.review.check}</Text>
                   </Pressable>
                 )}
                 <Pressable
@@ -184,27 +187,30 @@ export function ReviewScreen() {
                   }}
                   style={({ pressed }) => [styles.reveal, styles.grow, pressed && styles.pressed]}
                 >
-                  <Text style={styles.revealText}>Show answer</Text>
+                  <Text style={styles.revealText}>{text.review.show}</Text>
                 </Pressable>
               </View>
             ) : (
               <View
                 style={styles.ratings}
                 accessibilityRole="radiogroup"
-                accessibilityLabel="How well did you know it?"
+                accessibilityLabel={text.review.ratingsGroup}
               >
                 {state.ratings.map((choice) => (
                   <Pressable
                     key={choice.rating}
                     accessibilityRole="button"
-                    accessibilityLabel={`${choice.rating}, again in ${choice.interval}`}
+                    accessibilityLabel={text.review.ratingLabel(
+                      text.review.ratings[choice.rating],
+                      choice.interval,
+                    )}
                     onPress={() => {
                       rate(choice.rating);
                     }}
                     style={({ pressed }) => [styles.rating, pressed && styles.pressed]}
                   >
                     <Text style={[styles.ratingName, { color: RATING_COLORS[choice.rating] }]}>
-                      {choice.rating}
+                      {text.review.ratings[choice.rating]}
                     </Text>
                     <Text style={styles.ratingInterval}>{choice.interval}</Text>
                   </Pressable>
@@ -316,6 +322,7 @@ function TutorPanel({
   add: (contrast: CardContent) => void;
   onCancel: () => void;
 }) {
+  const text = useT();
   const [tutor, setTutor] = useState<TutorStep>({ step: 'idle' });
 
   const run = async () => {
@@ -350,26 +357,28 @@ function TutorPanel({
           </Text>
         )}
         <Button
-          label={tutor.step === 'asking' ? 'Asking the tutor…' : 'Why was my answer wrong?'}
+          label={tutor.step === 'asking' ? text.review.tutorAsking : text.review.tutorAsk}
           kind="secondary"
           busy={tutor.step === 'asking'}
           onPress={() => void run()}
         />
-        {tutor.step === 'asking' && <Button label="Cancel" kind="secondary" onPress={onCancel} />}
+        {tutor.step === 'asking' && (
+          <Button label={text.common.cancel} kind="secondary" onPress={onCancel} />
+        )}
       </View>
     );
   }
 
   const contrast = tutor.contrast;
   return (
-    <View style={[common.card, styles.tutor]} accessibilityLabel="Tutor">
-      <Text style={common.heading}>Tutor</Text>
+    <View style={[common.card, styles.tutor]} accessibilityLabel={text.review.tutor}>
+      <Text style={common.heading}>{text.review.tutor}</Text>
       <Text style={common.body} accessibilityLiveRegion="polite">
         {tutor.explanation}
       </Text>
       {contrast !== null && (
         <View style={styles.contrast}>
-          <Text style={common.muted}>A card to tell them apart</Text>
+          <Text style={common.muted}>{text.review.contrast}</Text>
           <Text style={styles.contrastQuestion}>{contrast.question}</Text>
           {contrast.options.map((option, index) => (
             <Text key={option.id} style={common.body}>
@@ -378,10 +387,10 @@ function TutorPanel({
             </Text>
           ))}
           {tutor.added ? (
-            <Status>Added to the collection.</Status>
+            <Status>{text.review.added}</Status>
           ) : (
             <Button
-              label="Add this card"
+              label={text.review.addCard}
               onPress={() => {
                 try {
                   add(contrast);
@@ -454,18 +463,19 @@ function OptionButton({
 }
 
 function Done({ reviewed, hasCollections }: { reviewed: number; hasCollections: boolean }) {
+  const text = useT();
   return (
     <View style={common.content}>
       <View style={common.card}>
         <Text style={common.heading} accessibilityRole="header">
-          {reviewed > 0 ? 'Done for today' : 'Nothing to review today'}
+          {reviewed > 0 ? text.review.doneTitle : text.review.nothingTitle}
         </Text>
         <Text style={common.muted}>
           {reviewed > 0
-            ? `${String(reviewed)} ${reviewed === 1 ? 'card' : 'cards'} reviewed. See you tomorrow.`
+            ? text.review.reviewed(reviewed)
             : hasCollections
-              ? 'New cards and due reviews show up here.'
-              : 'Create a collection, then add cards with the + button.'}
+              ? text.review.waitingHint
+              : text.review.startHint}
         </Text>
       </View>
     </View>
@@ -485,8 +495,9 @@ function ScopePicker({
   onClose: () => void;
   onChoose: (id: string | null) => void;
 }) {
+  const text = useT();
   const entries = [
-    { id: null, name: 'All collections', count: null },
+    { id: null, name: text.review.allCollections, count: null },
     ...collections.map((entry) => ({
       id: entry.id,
       name: entry.name,
@@ -495,11 +506,11 @@ function ScopePicker({
   ];
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close">
+      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={text.common.close}>
         {/* Touches on the sheet stay on the sheet: only the backdrop closes it. */}
         <View style={[common.card, styles.sheet]} onStartShouldSetResponder={() => true}>
           <Text style={common.heading} accessibilityRole="header">
-            Review
+            {text.review.pickerTitle}
           </Text>
           <ScrollView>
             {entries.map((entry) => (

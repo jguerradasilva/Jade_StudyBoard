@@ -12,6 +12,7 @@ import {
   type CardForm,
   type CollectionCard,
   type DbContext,
+  getLocale,
 } from '@jade/core';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -23,6 +24,7 @@ import { Button, Issues, Status } from '../../ui/controls';
 import { COLORS, common, MIN_TOUCH_TARGET, SPACING } from '../../ui/theme';
 import { useConfirmLeave } from '../../ui/useConfirmLeave';
 import { CardFields } from './CardFields';
+import { useT } from '../../i18n';
 
 function findCard(context: DbContext, collectionId: string, cardId: string): CollectionCard | null {
   const view = getCollectionCards(context, {
@@ -33,6 +35,7 @@ function findCard(context: DbContext, collectionId: string, cardId: string): Col
 }
 
 export function CardEditScreen() {
+  const text = useT();
   const context = useDatabase();
   const { id, cardId } = useLocalSearchParams<{ id: string; cardId: string }>();
   const [entry, setEntry] = useState(() => findCard(context, id, cardId));
@@ -54,7 +57,7 @@ export function CardEditScreen() {
   }, [leaving]);
 
   if (entry === null || form === null) {
-    return <Message title="This card is gone" body="It was deleted. Go back to the collection." />;
+    return <Message title={text.cardEditor.goneTitle} body={text.cardEditor.goneBody} />;
   }
 
   // A card with several correct answers keeps check boxes; the usual card has one.
@@ -86,21 +89,23 @@ export function CardEditScreen() {
 
   return (
     <View style={common.screen}>
-      <Stack.Screen options={{ title: 'Edit card' }} />
+      <Stack.Screen options={{ title: text.nav.editCard }} />
       <ScrollView contentContainerStyle={common.content} keyboardShouldPersistTaps="handled">
         <Text style={common.muted}>
-          {entry.state === 'New' ? 'Not reviewed yet' : `Next review: ${entry.nextReview}`}
+          {entry.state === 'New'
+            ? text.cardEditor.notReviewed
+            : text.cardEditor.nextReview(entry.nextReview)}
         </Text>
         {entry.sourceChanged && (
           <View style={[common.card, styles.changed]}>
             <Text style={styles.changedText}>
-              When &ldquo;{entry.sourceChanged.pageTitle}&rdquo; was captured again on{' '}
-              {new Date(entry.sourceChanged.detectedAt).toLocaleDateString()}, the excerpt of this
-              card was not on it. The page may have changed: check the card, then save it or mark it
-              as checked.
+              {text.cardEditor.sourceChanged(
+                entry.sourceChanged.pageTitle,
+                new Date(entry.sourceChanged.detectedAt).toLocaleDateString(getLocale()),
+              )}
             </Text>
             <Button
-              label="Mark as checked"
+              label={text.cardEditor.markChecked}
               kind="secondary"
               onPress={() => {
                 dismissSourceAlert(context, entry.card.id);
@@ -116,7 +121,7 @@ export function CardEditScreen() {
           change={change}
           sourceLink={
             url === null ? (
-              <Text style={common.muted}>From pasted text: there is no page to open.</Text>
+              <Text style={common.muted}>{text.cardEditor.pasted}</Text>
             ) : (
               <Pressable
                 accessibilityRole="link"
@@ -124,22 +129,27 @@ export function CardEditScreen() {
                 onPress={() => void Linking.openURL(url)}
                 style={styles.textButton}
               >
-                <Text style={styles.link}>Open page</Text>
+                <Text style={styles.link}>{text.cardEditor.openPage}</Text>
               </Pressable>
             )
           }
         />
 
-        <Issues title="This card cannot be saved as it is:" issues={issues} />
-        {saved && <Status>Card saved.</Status>}
+        <Issues title={text.cardEditor.cannotSave} issues={issues} />
+        {saved && <Status>{text.cardEditor.saved}</Status>}
 
         {confirmingDelete ? (
           <View style={common.card} accessibilityRole="alert">
-            <Text style={common.body}>Delete this card? Its review history stops counting.</Text>
+            <Text style={common.body}>{text.cardEditor.deleteAsk}</Text>
             <View style={styles.row}>
-              <Button label="Delete card" kind="danger" style={styles.grow} onPress={remove} />
               <Button
-                label="Cancel"
+                label={text.cardEditor.deleteCard}
+                kind="danger"
+                style={styles.grow}
+                onPress={remove}
+              />
+              <Button
+                label={text.common.cancel}
                 style={styles.grow}
                 onPress={() => {
                   setConfirmingDelete(false);
@@ -150,7 +160,7 @@ export function CardEditScreen() {
         ) : (
           <View style={styles.row}>
             <Button
-              label="Delete"
+              label={text.common.delete}
               kind="danger"
               style={styles.grow}
               onPress={() => {
@@ -159,7 +169,7 @@ export function CardEditScreen() {
             />
             {dirty && (
               <Button
-                label="Revert"
+                label={text.cardEditor.revert}
                 style={styles.grow}
                 onPress={() => {
                   setForm(formOf(entry));
@@ -168,7 +178,7 @@ export function CardEditScreen() {
               />
             )}
             <Button
-              label="Save"
+              label={text.cardEditor.save}
               kind="primary"
               disabled={!dirty}
               style={styles.grow}

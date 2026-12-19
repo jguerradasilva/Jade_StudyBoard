@@ -13,6 +13,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Button, Field } from '../../ui/controls';
 import { COLORS, MIN_TOUCH_TARGET, RADII, SPACING } from '../../ui/theme';
+import { useT } from '../../i18n';
 
 export function CardFields({
   form,
@@ -27,12 +28,13 @@ export function CardFields({
   sourceLink?: ReactNode;
   change: (form: CardForm) => void;
 }) {
+  const text = useT().cardEditor;
   const [wantSeveral, setWantSeveral] = useState(initialSeveral);
   const several = wantSeveral || form.correctOptionIds.length > 1;
   return (
     <>
       <Field
-        label="Question"
+        label={text.question}
         multiline
         value={form.question}
         maxLength={LIMITS.maxQuestionLength}
@@ -42,9 +44,7 @@ export function CardFields({
       />
 
       <View style={styles.section}>
-        <Text style={styles.label}>
-          Options · mark the correct {several ? 'ones' : 'one'} (max {LIMITS.maxOptions})
-        </Text>
+        <Text style={styles.label}>{text.options(several, LIMITS.maxOptions)}</Text>
         <Pressable
           accessibilityRole="checkbox"
           accessibilityState={{ checked: several }}
@@ -59,7 +59,7 @@ export function CardFields({
               {several ? '✓' : ''}
             </Text>
           </View>
-          <Text style={styles.toggleText}>More than one correct answer</Text>
+          <Text style={styles.toggleText}>{text.several}</Text>
         </Pressable>
         {form.options.map((option, index) => {
           const correct = form.correctOptionIds.includes(option.id);
@@ -67,7 +67,7 @@ export function CardFields({
             <View key={option.id} style={styles.option}>
               <Pressable
                 accessibilityRole={several ? 'checkbox' : 'radio'}
-                accessibilityLabel={`Option ${String(index + 1)} is correct`}
+                accessibilityLabel={text.optionCorrect(index + 1)}
                 accessibilityState={{ checked: correct }}
                 onPress={() => {
                   change(markCorrect(form, option.id, !correct, several));
@@ -80,7 +80,7 @@ export function CardFields({
               </Pressable>
               <View style={styles.grow}>
                 <Field
-                  label={`Option ${String(index + 1)}`}
+                  label={text.option(index + 1)}
                   value={option.text}
                   maxLength={LIMITS.maxOptionLength}
                   multiline
@@ -96,7 +96,7 @@ export function CardFields({
               </View>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={`Remove option ${String(index + 1)}`}
+                accessibilityLabel={text.removeOption(index + 1)}
                 accessibilityState={{ disabled: form.options.length <= LIMITS.minOptions }}
                 disabled={form.options.length <= LIMITS.minOptions}
                 onPress={() => {
@@ -117,7 +117,7 @@ export function CardFields({
           );
         })}
         <Button
-          label="+ Add option"
+          label={text.addOption}
           disabled={form.options.length >= LIMITS.maxOptions}
           onPress={() => {
             change(addOption(form));
@@ -126,7 +126,7 @@ export function CardFields({
       </View>
 
       <Field
-        label="Explanation"
+        label={text.explanation}
         multiline
         value={form.explanation}
         maxLength={LIMITS.maxExplanationLength}
@@ -137,7 +137,7 @@ export function CardFields({
 
       <View style={styles.section}>
         <Field
-          label="Source excerpt"
+          label={text.excerpt}
           multiline
           value={form.excerpt}
           maxLength={LIMITS.maxExcerptLength}
@@ -146,7 +146,7 @@ export function CardFields({
           }}
         />
         <Field
-          label="Section of the page"
+          label={text.section}
           value={form.section}
           maxLength={LIMITS.maxSectionLength}
           onChangeText={(section) => {
@@ -157,9 +157,9 @@ export function CardFields({
       </View>
 
       <Field
-        label="Tags"
+        label={text.tags}
         placeholder="caching, pricing"
-        hint="Separate tags with commas."
+        hint={text.tagsHint}
         value={form.tags}
         autoCapitalize="none"
         onChangeText={(tags) => {

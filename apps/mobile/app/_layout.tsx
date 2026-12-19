@@ -7,6 +7,7 @@ import { ChatPromptSheet } from '../src/features/chat/ChatPromptSheet';
 import { useReminderSchedule } from '../src/features/settings/useReminderSchedule';
 import { useSyncInBackground } from '../src/features/settings/useSyncInBackground';
 import { COLORS } from '../src/ui/theme';
+import { useT } from '../src/i18n';
 
 /** Work the app does while any screen is open. */
 function Background() {
@@ -16,6 +17,7 @@ function Background() {
 }
 
 export default function RootLayout() {
+  const text = useT();
   return (
     <DatabaseProvider>
       <Background />
@@ -31,35 +33,39 @@ export default function RootLayout() {
           <Stack.Screen name="(tabs)" />
           <Stack.Screen
             name="settings"
-            options={{ headerShown: true, title: 'Settings', headerShadowVisible: false }}
+            options={{ headerShown: true, title: text.nav.settings, headerShadowVisible: false }}
           />
           <Stack.Screen
             name="stats"
-            options={{ headerShown: true, title: 'Stats', headerShadowVisible: false }}
+            options={{ headerShown: true, title: text.nav.stats, headerShadowVisible: false }}
           />
           <Stack.Screen
             name="collection/[id]/index"
-            options={{ headerShown: true, title: 'Collection', headerShadowVisible: false }}
+            options={{ headerShown: true, title: text.nav.collection, headerShadowVisible: false }}
           />
           <Stack.Screen
             name="collection/[id]/profile"
-            options={{ headerShown: true, title: 'Generation profile', headerShadowVisible: false }}
+            options={{ headerShown: true, title: text.nav.profile, headerShadowVisible: false }}
           />
           <Stack.Screen
             name="browser"
-            options={{ headerShown: true, title: 'Browser', headerShadowVisible: false }}
+            options={{ headerShown: true, title: text.nav.browser, headerShadowVisible: false }}
           />
           <Stack.Screen
             name="capture-review"
-            options={{ headerShown: true, title: 'Review capture', headerShadowVisible: false }}
+            options={{
+              headerShown: true,
+              title: text.nav.captureReview,
+              headerShadowVisible: false,
+            }}
           />
           <Stack.Screen
             name="drafts/[captureId]"
-            options={{ headerShown: true, title: 'Drafts', headerShadowVisible: false }}
+            options={{ headerShown: true, title: text.nav.drafts, headerShadowVisible: false }}
           />
           <Stack.Screen
             name="collection/[id]/card/[cardId]"
-            options={{ headerShown: true, title: 'Edit card', headerShadowVisible: false }}
+            options={{ headerShown: true, title: text.nav.editCard, headerShadowVisible: false }}
           />
         </Stack>
       </KeyGate>

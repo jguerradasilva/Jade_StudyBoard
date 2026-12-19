@@ -1,5 +1,6 @@
 // Words and numbers for the Stats screen, kept apart from the components so they can be tested.
 import type { CollectionReadiness, DomainReadiness, StudyStats } from '@jade/core';
+import { t } from '../../i18n';
 
 export function percent(rate: number | null): string {
   return rate === null ? '—' : `${String(Math.round(rate * 100))}%`;
@@ -8,28 +9,14 @@ export function percent(rate: number | null): string {
 /** "Dec 19" for a "2026-12-19" day. */
 export function shortDate(date: string): string {
   const [, month, day] = date.split('-').map(Number);
-  const MONTHS = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ];
   if (month === undefined || day === undefined || Number.isNaN(month) || Number.isNaN(day)) {
     return date;
   }
-  return `${MONTHS[month - 1] ?? ''} ${String(day)}`;
+  return t().stats.shortDate(month - 1, day);
 }
 
 export function reviewsText(count: number): string {
-  return `${String(count)} ${count === 1 ? 'review' : 'reviews'}`;
+  return t().stats.reviews(count);
 }
 
 /** The height of each day's bar, from 0 to 1, against the busiest day. */
@@ -39,23 +26,20 @@ export function barHeights(activity: StudyStats['activity']): number[] {
 }
 
 export function cardsText(cards: StudyStats['cards']): string {
-  return `${String(cards.total)} ${cards.total === 1 ? 'card' : 'cards'}: ${String(cards.new)} new, ${String(cards.learning)} learning, ${String(cards.review)} in review.`;
+  return t().stats.cards(cards.total, cards.new, cards.learning, cards.review);
 }
 
 /** "Ready: 42% · 3 of 5 domains have cards · 2 cards in no domain". */
 export function readinessText(readiness: CollectionReadiness): string {
+  const text = t().stats;
   const parts = [
-    `Ready: ${percent(readiness.overall)}`,
-    `${String(readiness.coverage.covered)} of ${String(readiness.coverage.total)} domains have cards`,
+    text.ready(percent(readiness.overall)),
+    text.covered(readiness.coverage.covered, readiness.coverage.total),
   ];
-  if (readiness.outsideDomains > 0) {
-    parts.push(
-      `${String(readiness.outsideDomains)} ${readiness.outsideDomains === 1 ? 'card' : 'cards'} in no domain`,
-    );
-  }
+  if (readiness.outsideDomains > 0) parts.push(text.outside(readiness.outsideDomains));
   return parts.join(' · ');
 }
 
 export function domainCardsText(domain: DomainReadiness): string {
-  return `${String(domain.cards)} ${domain.cards === 1 ? 'card' : 'cards'}, ${String(domain.studied)} studied`;
+  return t().stats.domainCards(domain.cards, domain.studied);
 }

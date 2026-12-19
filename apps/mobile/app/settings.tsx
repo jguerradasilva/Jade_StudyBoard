@@ -9,13 +9,16 @@ import { ApiKeySection } from '../src/features/api-key/ApiKeySection';
 import { useDatabase } from '../src/db/DatabaseProvider';
 import {
   DraftViaSection,
+  LanguageSection,
   ModelSection,
   ReminderSection,
 } from '../src/features/settings/PreferencesSections';
 import { SyncSection } from '../src/features/settings/SyncSection';
 import { common } from '../src/ui/theme';
+import { useT } from '../src/i18n';
 
 export default function Settings() {
+  const text = useT();
   const context = useDatabase();
   const [via, setVia] = useState(() => getDevicePreferences(context).draftVia);
   return (
@@ -24,6 +27,7 @@ export default function Settings() {
       contentContainerStyle={common.content}
       keyboardShouldPersistTaps="handled"
     >
+      <LanguageSection />
       <SyncSection />
       <DraftViaSection value={via} onChange={setVia} />
       {via === 'api' && <ApiKeySection />}
@@ -32,9 +36,7 @@ export default function Settings() {
       <View style={common.card}>
         <Text style={common.heading}>Jade Flashcards</Text>
         <Text style={common.muted}>
-          Version {Constants.expoConfig?.version ?? 'unknown'}. Your cards stay on this phone.
-          Android backs up your cards and reviews with your Google account; the API key and the
-          device id are left out.
+          {text.settings.about(Constants.expoConfig?.version ?? text.settings.unknownVersion)}
         </Text>
       </View>
     </ScrollView>
