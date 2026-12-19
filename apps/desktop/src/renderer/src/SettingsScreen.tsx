@@ -1,11 +1,14 @@
 import { useEffect, useId, useState } from 'react';
 
+import { describeSyncTime } from '@jade/core';
+
 import type { ApiKeyStatus, PreferencesView, ReminderPreference } from '../../shared/ipc';
 import { call, messageOf } from './api';
 import { ApiKeyForm } from './ApiKeyForm';
 import { CheckIcon, WarningIcon } from './icons';
 import { ImportRefused } from './ImportRefused';
 import { plural } from './text';
+import type { useSync } from './useSync';
 
 interface ApiKeyProps {
   keyStatus: ApiKeyStatus;
@@ -14,6 +17,7 @@ interface ApiKeyProps {
 
 interface SettingsScreenProps extends ApiKeyProps {
   collections: readonly { id: string; name: string }[];
+  sync: ReturnType<typeof useSync>;
   /** A collection was imported: the app shows it. */
   onImported: (collectionId: string) => void;
 }
@@ -25,6 +29,84 @@ function describeKey(status: ApiKeyStatus): string {
   return status.storage === 'vault'
     ? 'Stored in the system keychain on this computer.'
     : 'Kept in memory until you close the app: this system has no keychain.';
+}
+
+const PLATFORM_NAMES = { desktop: 'computer', android: 'Android phone' } as const;
+
+/** The sync folder, Sync now and the devices (F25, ADR 013). */
+function SyncSection({ sync: { sync, problem, act } }: { sync: ReturnType<typeof useSync> }) {
+  if (!sync) return null;
+  const now = new Date();
+  const others = sync.devices.filter((device) => !device.isThisDevice);
+  return (
+    <section className="card" aria-labelledby="sync-heading" aria-busy={sync.running}>
+      <h2 id="sync-heading">Sync</h2>
+      <p className="muted">
+        Each device keeps its own sync file in a folder of your cloud drive and reads the files of
+        the others, so collections, cards and reviews match everywhere. Choose the same folder on
+        your phone.
+      </p>
+      <p>
+        <strong>Sync folder: </strong>
+        {sync.folder ?? 'none chosen'}
+      </p>
+      <div className="form-actions">
+        <button
+          type="button"
+          className="button"
+          disabled={sync.running}
+          onClick={() => void act('sync:chooseFolder')}
+        >
+          {sync.folder === null ? 'Choose folder' : 'Change folder'}
+        </button>
+        {sync.folder !== null && (
+          <>
+            <button
+              type="button"
+              className="button primary"
+              disabled={sync.running}
+              onClick={() => void act('sync:now')}
+            >
+              {sync.running ? 'Syncing…' : 'Sync now'}
+            </button>
+            <button
+              type="button"
+              className="button"
+              disabled={sync.running}
+              onClick={() => void act('sync:stop')}
+            >
+              Stop syncing
+            </button>
+          </>
+        )}
+      </div>
+      {sync.lastSync && (
+        <p className={sync.lastSync.ok ? 'notice correct' : 'notice warning'} role="status">
+          {sync.lastSync.ok ? <CheckIcon /> : <WarningIcon />}
+          {`Last sync ${describeSyncTime(sync.lastSync.at, now)}. ${sync.lastSync.message}`}
+        </p>
+      )}
+      {problem && (
+        <p className="notice warning" role="alert">
+          <WarningIcon />
+          {problem}
+        </p>
+      )}
+      {others.length > 0 && (
+        <p className="muted">
+          Other devices:{' '}
+          {others
+            .map(
+              (device) =>
+                `${device.name} (${PLATFORM_NAMES[device.platform]}${
+                  device.lastSyncAt ? `, wrote ${describeSyncTime(device.lastSyncAt, now)}` : ''
+                })`,
+            )
+            .join(', ')}
+        </p>
+      )}
+    </section>
+  );
 }
 
 function ApiKeySection({ keyStatus, onKeyChanged }: ApiKeyProps) {
@@ -300,7 +382,7 @@ function TransferSection({
   );
 }
 
-/** Settings (screen D4): key, model, reminder, export and import. Sync arrives with #28. */
+/** Settings (screen D4): sync, key, model, reminder, export and import. */
 export function SettingsScreen(props: SettingsScreenProps) {
   const [preferences, setPreferences] = useState<PreferencesView | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -333,6 +415,7 @@ export function SettingsScreen(props: SettingsScreenProps) {
 
   return (
     <div className="settings">
+      <SyncSection sync={props.sync} />
       <ApiKeySection keyStatus={props.keyStatus} onKeyChanged={props.onKeyChanged} />
       {problem && (
         <p className="notice warning" role="alert">

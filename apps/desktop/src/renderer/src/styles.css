@@ -1336,3 +1336,7 @@ textarea {
   padding: 0;
   border: 0;
 }
+
+.status-dot.problem {
+  background: var(--wrong);
+}

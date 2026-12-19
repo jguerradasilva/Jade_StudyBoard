@@ -1,7 +1,16 @@
 import { readFile } from 'node:fs/promises';
+import { hostname } from 'node:os';
 import { join } from 'node:path';
 
-import { COLORS, createSdkClaudeApi, DatabaseTooNewError, redactKeys } from '@jade/core';
+import {
+  COLORS,
+  createFolderSyncer,
+  createSdkClaudeApi,
+  DatabaseTooNewError,
+  MAX_DEVICE_NAME_LENGTH,
+  redactKeys,
+  type FolderSyncer,
+} from '@jade/core';
 import {
   app,
   BrowserWindow,
@@ -24,6 +33,7 @@ import { createIpcDispatcher, createIpcHandlers, registerIpc } from './ipc';
 import { createKeyVault } from './key-vault';
 import { createReminderTimer, type ReminderTimer } from './reminder';
 import { createReplayClaudeApi } from './replay-claude';
+import { createSyncAccess, describeSyncError } from './sync-access';
 import { createUserFiles } from './user-files';
 import {
   APP_HOST,
@@ -35,7 +45,9 @@ import {
   isAppUrl,
   resolveRendererFile,
 } from './security';
-import type { IpcEvent } from '../shared/ipc';
+import type { IpcEvent, IpcEvents } from '../shared/ipc';
+
+const QUIT_SYNC_TIMEOUT_MS = 5000;
 
 const PRELOAD_FILE = join(import.meta.dirname, '../preload/index.cjs');
 const RENDERER_DIR = join(import.meta.dirname, '../renderer');
@@ -50,6 +62,7 @@ const claudeReplayFile = app.isPackaged ? undefined : process.env['JADE_E2E_CLAU
 let mainWindow: BrowserWindow | null = null;
 let database: OpenDatabase | null = null;
 let reminders: ReminderTimer | null = null;
+let syncer: FolderSyncer | null = null;
 // Held so the click handler lives as long as the notification.
 const shownReminders = new Set<Notification>();
 
@@ -181,12 +194,42 @@ function start(): void {
   serveRenderer();
   lockDownAppSession();
   const { context } = database;
+  // In a file of its own, outside the database: a copied database is not a copied identity.
+  const deviceId = readOrCreateDeviceId(join(app.getPath('userData'), 'device.json'), () =>
+    context.ids.next('device'),
+  );
+  const sendToWindow = <E extends IpcEvent>(event: E, payload: IpcEvents[E]) => {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(event, payload);
+  };
+  const folderSyncer = createFolderSyncer({
+    context,
+    device: {
+      id: deviceId,
+      name: (hostname() || 'Desktop').slice(0, MAX_DEVICE_NAME_LENGTH),
+      platform: 'desktop',
+    },
+    access: createSyncAccess(),
+    describeError: (error) => {
+      console.error(`Sync failed: ${errorText(error)}`);
+      return describeSyncError(error);
+    },
+    onSynced: () => {
+      sendToWindow('sync:changed', folderSyncer.status());
+    },
+  });
+  syncer = folderSyncer;
   const handlers = createIpcHandlers({
     context,
-    // In a file of its own, outside the database: a copied database is not a copied identity.
-    deviceId: readOrCreateDeviceId(join(app.getPath('userData'), 'device.json'), () =>
-      context.ids.next('device'),
-    ),
+    deviceId,
+    syncer: folderSyncer,
+    pickFolder: async () => {
+      const parent = mainWindow;
+      const options = { properties: ['openDirectory' as const, 'createDirectory' as const] };
+      const result = parent
+        ? await dialog.showOpenDialog(parent, options)
+        : await dialog.showOpenDialog(options);
+      return result.canceled ? null : (result.filePaths[0] ?? null);
+    },
     random: systemRandom,
     appInfo: { name: app.getName(), version: app.getVersion(), platform: process.platform },
     // Encrypted by the system keychain, in a file of its own: not in the database, so it can
@@ -243,6 +286,9 @@ function start(): void {
     },
   });
   reminders.start();
+
+  // Sync when the app opens (F25).
+  void folderSyncer.run();
 }
 
 // These rules cover every web contents the app creates. Pages of the capture browser (its own
@@ -281,6 +327,17 @@ if (!app.requestSingleInstanceLock()) {
   });
   app.on('activate', () => {
     if (database && BrowserWindow.getAllWindows().length === 0) mainWindow = createWindow();
+  });
+  // Sync once more before quitting, for a few seconds at most (best effort, F25).
+  let quitSyncDone = false;
+  app.on('before-quit', (event) => {
+    if (quitSyncDone || !syncer || !database) return;
+    event.preventDefault();
+    quitSyncDone = true;
+    const timeout = new Promise((resolve) => setTimeout(resolve, QUIT_SYNC_TIMEOUT_MS));
+    void Promise.race([syncer.run(), timeout]).finally(() => {
+      app.quit();
+    });
   });
   app.on('will-quit', () => {
     reminders?.stop();

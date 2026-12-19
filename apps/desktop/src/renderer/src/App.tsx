@@ -9,6 +9,7 @@ import { DraftsScreen, type UnsavedDraftEdit } from './DraftsScreen';
 import { ReviewScreen } from './ReviewScreen';
 import { SettingsScreen } from './SettingsScreen';
 import { Sidebar } from './Sidebar';
+import { useSync } from './useSync';
 import { useWorkspace } from './useWorkspace';
 import type { View } from './view';
 
@@ -53,6 +54,11 @@ export function App() {
   const [reviewRun, setReviewRun] = useState(0);
   const { summary, error, refresh } = useWorkspace();
   const apiKey = useApiKeyStatus();
+  const syncState = useSync(
+    useCallback(() => {
+      void refresh();
+    }, [refresh]),
+  );
   // Outlives the Drafts screen, which is taken down while another section is on show.
   const unsavedDraftEdit = useRef<UnsavedDraftEdit | null>(null);
   const unsavedCollectionEdits = useRef<UnsavedCollectionEdits>({
@@ -107,6 +113,7 @@ export function App() {
         view={view}
         summary={summary}
         onNavigate={setView}
+        sync={syncState.sync}
         onCollectionCreated={(id) => {
           void refresh().then(() => {
             setView({ name: 'collection', collectionId: id });
@@ -193,6 +200,7 @@ export function App() {
             keyStatus={keyStatus}
             onKeyChanged={() => void apiKey.refresh()}
             collections={summary.collections}
+            sync={syncState}
             onImported={(collectionId) => {
               void refresh().then(() => {
                 setView({ name: 'collection', collectionId });
