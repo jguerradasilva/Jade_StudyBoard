@@ -63,6 +63,11 @@ export interface CaptureOutcome {
   /** False when a full-page screenshot stopped at the tile limit. */
   screenshotsComplete: boolean;
   durationMs: number;
+  /**
+   * Cards saved earlier from this page whose excerpt is not on it now (MVP 3, ADR 020). They were
+   * marked when the page was read, whether or not drafts follow.
+   */
+  sourceChangedCount: number;
 }
 
 export type CaptureRunResult =

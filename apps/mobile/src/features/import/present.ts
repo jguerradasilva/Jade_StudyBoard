@@ -23,6 +23,12 @@ export function captureNotes(capture: CapturedPage): string[] {
 }
 
 /** What came back from a draft request, in one line. */
+/** Said when a page is read and saved cards of it quote text that is gone (ADR 020). */
+export function sourceChangedText(count: number): string | null {
+  if (count === 0) return null;
+  return `This page changed: ${plural(count, 'saved card quotes', 'saved cards quote')} text that is not on it any more. They are marked in their collection.`;
+}
+
 export function draftedText(result: Extract<DraftCreateResult, { ok: true }>): string {
   const parts = [`${plural(result.draftCount, 'draft', 'drafts')} to review.`];
   if (result.unverifiedCount > 0) {
@@ -36,10 +42,5 @@ export function draftedText(result: Extract<DraftCreateResult, { ok: true }>): s
     );
   }
   if (result.fallbackUsed) parts.push('Another model answered: the chosen one declined.');
-  if (result.sourceChangedCount > 0) {
-    parts.push(
-      `This page changed: ${plural(result.sourceChangedCount, 'saved card quotes', 'saved cards quote')} text that is not on it any more. They are marked in the collection.`,
-    );
-  }
   return parts.join(' ');
 }

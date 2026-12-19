@@ -20,7 +20,7 @@ import { Message } from '../../ui/Message';
 import { Button, Field, Segmented } from '../../ui/controls';
 import { COLORS, common, MIN_TOUCH_TARGET, RADII, SPACING } from '../../ui/theme';
 import { dropCapture, extrasOf, pendingCapture } from './pending';
-import { captureNotes, draftedText } from './present';
+import { captureNotes, draftedText, sourceChangedText } from './present';
 
 const OPTION_COUNTS = Array.from(
   { length: LIMITS.maxOptions - LIMITS.minOptions + 1 },
@@ -69,7 +69,6 @@ export function CaptureReviewScreen() {
       const result = await draftFromCapture(context, drafter, {
         collectionId: collection.id,
         capture: selection.capture,
-        fullPage: held.capture,
         images: [],
         screenshots:
           selection.includeScreenshot && held.screenshot
@@ -104,6 +103,7 @@ export function CaptureReviewScreen() {
   };
 
   const notes = captureNotes(held.capture);
+  const changed = sourceChangedText(held.sourceChangedCount);
   const nothingKept = parts.every((part) => !kept.has(part.id));
 
   return (
@@ -116,6 +116,11 @@ export function CaptureReviewScreen() {
           </Text>
           <Text style={common.muted}>Cards go to {collection.name}.</Text>
         </View>
+        {changed !== null && (
+          <Text style={styles.changed} accessibilityLiveRegion="polite">
+            {changed}
+          </Text>
+        )}
 
         <View style={styles.section}>
           <Text style={styles.label}>What to draft from</Text>
@@ -239,6 +244,12 @@ function Stepper({
 }
 
 const styles = StyleSheet.create({
+  changed: {
+    padding: SPACING.small,
+    borderRadius: RADII.small,
+    color: COLORS.warning,
+    backgroundColor: COLORS.warningSurface,
+  },
   section: { gap: SPACING.small },
   label: { fontSize: 14, fontWeight: '600', color: COLORS.text },
   part: { flexDirection: 'row', alignItems: 'center' },

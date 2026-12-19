@@ -7,6 +7,7 @@ import { toPromptText } from '../../capture/linearize';
 import type { CapturedPage } from '../../capture/capture';
 import { normalizeForSearch } from '../../claude/check';
 import type { DbContext } from '../database';
+import { LIMITS } from '../../schema/common';
 import { cards, sourceAlerts } from '../schema';
 
 export interface SourceAlert {
@@ -30,8 +31,11 @@ export function pageKey(url: string): string | null {
   }
 }
 
-/** Whether a card's stored address names the captured page. A long address is kept shortened. */
-function samePage(cardUrl: string, captureKey: string, captureShortKey: string): boolean {
+/**
+ * Whether a card's stored address names the captured page. An address too long to store is kept
+ * without its query (see `cardUrlFor` in drafts.ts), so only then does the short form match.
+ */
+function samePage(cardUrl: string, captureKey: string, captureShortKey: string | null): boolean {
   const key = pageKey(cardUrl);
   return key !== null && (key === captureKey || key === captureShortKey);
 }
@@ -43,7 +47,10 @@ export interface SourceCheckResult {
   changed: number;
 }
 
-/** Checks the saved cards from the page of `capture` against it, in every collection. */
+/**
+ * Checks the saved cards from the page of `capture` against it, in every collection. The apps
+ * call it as soon as a page is captured, whether or not drafts follow (ADR 020).
+ */
 export function checkSourcesAgainstCapture(
   context: DbContext,
   capture: CapturedPage,
@@ -52,7 +59,10 @@ export function checkSourcesAgainstCapture(
   const captureKey = pageKey(capture.url);
   if (captureKey === null) return { checked: 0, changed: 0 };
   const parsed = new URL(capture.url);
-  const captureShortKey = `${parsed.origin}${parsed.pathname.replace(/\/+$/, '')}`;
+  const captureShortKey =
+    capture.url.length > LIMITS.maxUrlLength
+      ? `${parsed.origin}${parsed.pathname.replace(/\/+$/, '')}`
+      : null;
 
   const candidates = context.db
     .select({ id: cards.id, url: cards.sourceUrl, excerpt: cards.sourceExcerpt })

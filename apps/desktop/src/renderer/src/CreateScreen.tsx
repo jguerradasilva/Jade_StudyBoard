@@ -686,6 +686,18 @@ export function CreateScreen({
               ) : outcome ? (
                 <>
                   <p className="muted capture-title">{outcome.capture.title}</p>
+                  {outcome.sourceChangedCount > 0 && (
+                    <p className="notice warning" role="status">
+                      <WarningIcon />
+                      This page changed:{' '}
+                      {plural(
+                        outcome.sourceChangedCount,
+                        'saved card quotes',
+                        'saved cards quote',
+                      )}{' '}
+                      text that is not on it any more. They are marked in their collection.
+                    </p>
+                  )}
                   {outcome.parts.length === 0 ? (
                     <p className="muted">Nothing could be read from this page.</p>
                   ) : (

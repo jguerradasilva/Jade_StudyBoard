@@ -2,7 +2,7 @@ import { captureFromText } from '@jade/core';
 import { describe, expect, it } from 'vitest';
 
 import { dropCapture, extrasOf, holdCapture, pendingCapture } from './pending';
-import { captureNotes, draftedText, sentence } from './present';
+import { captureNotes, draftedText, sentence, sourceChangedText } from './present';
 
 function capture() {
   const result = captureFromText({
@@ -15,8 +15,18 @@ function capture() {
 
 describe('pending capture', () => {
   it('holds one capture at a time and drops only the one asked for', () => {
-    const first = holdCapture({ collectionId: 'col_1', capture: capture(), screenshot: null });
-    const second = holdCapture({ collectionId: 'col_1', capture: capture(), screenshot: null });
+    const first = holdCapture({
+      collectionId: 'col_1',
+      capture: capture(),
+      screenshot: null,
+      sourceChangedCount: 0,
+    });
+    const second = holdCapture({
+      collectionId: 'col_1',
+      capture: capture(),
+      screenshot: null,
+      sourceChangedCount: 0,
+    });
     expect(pendingCapture()?.id).toBe(second.id);
     dropCapture(first.id);
     expect(pendingCapture()?.id).toBe(second.id);
@@ -29,12 +39,13 @@ describe('pending capture', () => {
       collectionId: 'col_1',
       capture: capture(),
       screenshot: { base64: 'AAAA', width: 10, height: 20 },
+      sourceChangedCount: 0,
     });
     expect(extrasOf(held)).toEqual({
       availableImageIds: [],
       screenshot: { mode: 'visible', count: 1 },
     });
-    expect(extrasOf({ ...held, screenshot: null }).screenshot).toBeNull();
+    expect(extrasOf({ ...held, screenshot: null, sourceChangedCount: 0 }).screenshot).toBeNull();
   });
 });
 
@@ -61,23 +72,13 @@ describe('import words', () => {
         rejectedCount: 1,
         unverifiedCount: 2,
         fallbackUsed: true,
-        sourceChangedCount: 0,
       }),
     ).toBe(
       '3 drafts to review. 2 excerpts were not found on the page: check them. 1 card was left out: a check failed. Another model answered: the chosen one declined.',
     );
-    expect(
-      draftedText({
-        ok: true,
-        captureId: 'cap_1',
-        draftCount: 1,
-        rejectedCount: 0,
-        unverifiedCount: 0,
-        fallbackUsed: false,
-        sourceChangedCount: 1,
-      }),
-    ).toBe(
-      '1 draft to review. This page changed: 1 saved card quotes text that is not on it any more. They are marked in the collection.',
+    expect(sourceChangedText(0)).toBeNull();
+    expect(sourceChangedText(2)).toBe(
+      'This page changed: 2 saved cards quote text that is not on it any more. They are marked in their collection.',
     );
   });
 });

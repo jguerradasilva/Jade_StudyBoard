@@ -6,6 +6,7 @@
 import {
   assembleCapture,
   buildExtractExpression,
+  checkSourcesAgainstCapture,
   checkRobots,
   confirmDomainConsent,
   describeRobots,
@@ -219,6 +220,8 @@ export function BrowserScreen() {
         collectionId,
         capture: result.capture,
         screenshot: withScreenshot ? await screenshot() : null,
+        // The saved cards of this page are checked now, before any draft request (ADR 020).
+        sourceChangedCount: checkSourcesAgainstCapture(context, result.capture).changed,
       });
       router.push('/capture-review');
     } catch (error) {

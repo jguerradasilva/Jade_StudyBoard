@@ -1,7 +1,8 @@
 name: Release
 
-# The Windows installer (F27, ADR 001), built when a version tag such as v0.1.0 is pushed, or by
-# hand. It lands in a draft release for the owner to check and publish. Not code-signed in MVP 1.
+# The Windows installer (F27, ADR 001) and the macOS disk image (ADR 021), built when a version
+# tag such as v0.1.0 is pushed, or by hand. They land in a draft release for the owner to check
+# and publish. Not code-signed yet. The Android app is built with EAS (docs/release.md).
 on:
   push:
     tags: ['v*']
@@ -49,9 +50,43 @@ jobs:
           path: apps/desktop/dist/*.exe
           if-no-files-found: error
 
+  mac:
+    name: macOS disk image
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Take the version from the tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        working-directory: apps/desktop
+        run: npm pkg set "version=${GITHUB_REF_NAME#v}"
+      - name: Build the disk image
+        run: pnpm --filter @jade/desktop dist:mac
+      - name: Smoke test (the app starts and opens its database)
+        working-directory: apps/desktop/dist/mac-arm64
+        run: |
+          data="$RUNNER_TEMP/jade-smoke"
+          "./Jade Flashcards.app/Contents/MacOS/Jade Flashcards" --user-data-dir="$data" &
+          app=$!
+          sleep 25
+          kill "$app" || true
+          test -f "$data/jade.db" || { echo 'The app did not create its database.'; exit 1; }
+          test -f './Jade Flashcards.app/Contents/Resources/THIRD_PARTY_NOTICES.txt' || { echo 'Licence notices are missing.'; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-disk-image
+          path: apps/desktop/dist/*.dmg
+          if-no-files-found: error
+
   draft-release:
     name: Draft release
-    needs: windows
+    needs: [windows, mac]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
@@ -61,10 +96,16 @@ jobs:
         with:
           name: windows-installer
           path: installer
+      - uses: actions/download-artifact@v4
+        with:
+          name: mac-disk-image
+          path: installer
       - name: Create the draft release
         env:
           GH_TOKEN: ${{ github.token }}
         run: >
-          gh release create "$GITHUB_REF_NAME" installer/*.exe
+          gh release create "$GITHUB_REF_NAME" installer/*.exe installer/*.dmg
           --repo "$GITHUB_REPOSITORY" --draft --title "Jade Flashcards $GITHUB_REF_NAME"
-          --notes "Windows installer, not code-signed: Windows SmartScreen will ask for confirmation."
+          --notes "Windows installer and macOS disk image (Apple silicon), not code-signed yet.
+          On Windows, SmartScreen asks for confirmation. On macOS, open the app the first time with
+          right-click, Open; see docs/release.md."

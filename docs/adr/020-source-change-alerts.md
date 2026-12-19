@@ -17,10 +17,12 @@ Each saved card keeps its page address and an excerpt quoted word for word from 
 
 ## Decision
 
-- The check runs when the user captures a page again, on either app. It needs no network
-  request of its own and no request to Claude.
+- The check runs as soon as the user captures a page again, on either app, before and whether
+  or not drafts are asked for. It needs no network request of its own and no request to Claude.
 - The saved cards of every collection whose address names the same page (scheme, host, path
-  without a final slash, and query; not the fragment) are looked up. Each one whose excerpt is
+  without a final slash, and query; not the fragment) are looked up. A card's address was stored
+  without its query only when it was too long to store; only for such a captured address does
+  the address without the query match too. Each one whose excerpt is
   not in the new capture gets an alert. The whole captured page counts, hidden content and page
   furniture included, even when the user kept only some parts for drafting. Text is compared
   as drafting compares excerpts (case, accents and punctuation do not count). A card whose
@@ -30,8 +32,8 @@ Each saved card keeps its page address and an excerpt quoted word for word from 
   captures the page again finds the same thing.
 - The collection shows how many cards are marked, a filter for them, and "Page changed" on each
   one. The card editor says when the page was captured again and offers "Mark as checked".
-  Saving an edit of the card also removes its alert. The Android summary after a draft says how
-  many saved cards were marked.
+  Saving an edit of the card also removes its alert. Right after a capture, both apps say how
+  many saved cards of the page were marked.
 
 ## Consequences
 

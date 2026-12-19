@@ -43,3 +43,4 @@ First ADRs to write: 001 build strategy (D16, D17), 002 monorepo and core bounda
 | [018](018-readiness-by-exam-domain.md) | Readiness and coverage by exam domain | proposed |
 | [019](019-scenario-questions.md) | Scenario questions as a profile choice | proposed |
 | [020](020-source-change-alerts.md) | Alerts when a source page changes, checked on a new capture | proposed |
+| [021](021-release-builds.md) | Release builds for macOS and Google Play | proposed |
