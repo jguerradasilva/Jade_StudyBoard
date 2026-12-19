@@ -10,3 +10,4 @@ export * from './collection-transfer';
 export * from './preferences';
 export * from './card-form';
 export * from './profile-form';
+export * from './drafting';

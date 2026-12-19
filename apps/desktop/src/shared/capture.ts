@@ -3,7 +3,6 @@
 import type {
   CapturedPage,
   CapturePart,
-  ClaudeErrorKind,
   GenerationProfile,
   ImageMediaType,
   RobotsInfo,
@@ -99,28 +98,7 @@ export interface DraftRequest {
   settings: { cardCount: number; optionsPerCard: number; focus: string };
 }
 
-/**
- * Why no drafts were stored. Besides the kinds of the Claude client: `missing-key`: no API key on
- * this computer; `stale-capture`: the capture is not waiting any more; `busy`: a request is
- * already running; `no-cards`: the answer had no card that passed the checks.
- */
-export type DraftFailureKind =
-  ClaudeErrorKind | 'missing-key' | 'stale-capture' | 'busy' | 'no-cards';
-
-export type DraftCreateResult =
-  | {
-      ok: true;
-      /** The stored capture the drafts belong to. */
-      captureId: string;
-      draftCount: number;
-      /** Cards of the answer that failed a check and were left out. */
-      rejectedCount: number;
-      /** Drafts whose quoted excerpt was not found in the captured text. */
-      unverifiedCount: number;
-      /** Another model answered because the chosen one declined. */
-      fallbackUsed: boolean;
-    }
-  | { ok: false; kind: DraftFailureKind; message: string };
+export type { DraftCreateResult, DraftFailureKind } from '@jade/core';
 
 /** The ranges and defaults of an import, from core, so the panel does not repeat them. */
 export interface DraftOptions {

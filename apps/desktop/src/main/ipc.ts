@@ -4,7 +4,6 @@
 import { randomUUID } from 'node:crypto';
 
 import {
-  addDrafts,
   CAPTURE_LIMITS,
   captureFromText,
   checkRobots,
@@ -14,21 +13,22 @@ import {
   deleteCard,
   createCollection,
   DEFAULT_CARDS_PER_IMPORT,
-  deleteCapture,
   describeRobots,
   DIFFICULTIES,
   DRAFT_MODEL_LABELS,
   DRAFT_MODELS,
   domainOf,
   DRAFT_DECISIONS,
+  createDrafter,
+  draftFromCapture,
   editCard,
+  regenerateDrafts,
   removeCollection,
   exportCollection,
   editGenerationProfile,
   endOfLocalDay,
   EXPLANATION_LENGTHS,
   FSRS_STATES,
-  getCapture,
   getCard,
   getCollection,
   getCollectionCards,
@@ -36,11 +36,9 @@ import {
   getSetting,
   getWorkspaceSummary,
   importCollection,
-  isChrome,
   LIMITS,
   listCaptureParts,
   listCapturesWithDrafts,
-  listDrafts,
   MAX_DRAFT_IMAGES,
   MAX_DRAFT_SCREENSHOTS,
   IMPORT_TOO_LARGE_ISSUE,
@@ -51,7 +49,6 @@ import {
   RATINGS,
   RecordNotFoundError,
   renameCollection,
-  saveCapture,
   selectCaptureParts,
   setDraftModel,
   setReminder,
@@ -86,7 +83,6 @@ import type { CaptureFiles } from './capture/files';
 import type { UserFiles } from './user-files';
 import type { CaptureBrowser, PageCapture, StoredImage } from './capture/service';
 import { isWebUrl, toWebUrl } from './capture/web-url';
-import { createDrafter } from './drafting';
 import type { KeyVault } from './key-vault';
 
 interface Handler<C extends IpcChannel> {
@@ -128,6 +124,11 @@ interface PendingCapture {
 }
 
 /** The bytes of an image of a capture. An image with the address of another shares its bytes. */
+/** An image as a draft request carries it. */
+function encodeImage(image: StoredImage) {
+  return { mediaType: image.mediaType, base64: Buffer.from(image.bytes).toString('base64') };
+}
+
 function bytesOf(held: PageCapture, imageId: number): StoredImage | null {
   const info = held.images.find((entry) => entry.id === imageId);
   if (!info) return null;
@@ -227,7 +228,7 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
   // The last capture, with its image bytes, until the user keeps or discards it. One at a time:
   // a new capture replaces the one before.
   let pending: PendingCapture | null = null;
-  const drafter = createDrafter({ context, keyVault, createClaudeApi });
+  const drafter = createDrafter({ context, readKey: () => keyVault.read(), createClaudeApi });
 
   // One review at a time. The session holds the card on show and the order of its options; the
   // interface gets the answer and the explanation only in the state that follows an answer.
@@ -555,11 +556,11 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
         const screenshots = selection.includeScreenshot ? held.screenshotData : [];
         const focus = settings.focus.trim();
 
-        const run = await drafter.run({
+        const result = await draftFromCapture(context, drafter, {
           collectionId,
           capture: selection.capture,
-          images,
-          screenshots,
+          images: images.map(({ id, image }) => ({ id, ...encodeImage(image) })),
+          screenshots: screenshots.map(encodeImage),
           includeChrome: selection.includeChrome,
           settings: {
             cardCount: settings.cardCount,
@@ -567,36 +568,16 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
             ...(focus === '' ? {} : { focus }),
           },
         });
-        if (!run.ok) return run;
-        const { result } = run;
-        // Only what the user kept is stored: the capture is what the cards were drafted from.
-        const stored = saveCapture(context, { collectionId, capture: selection.capture });
+        if (!result.ok) return result;
         try {
-          addDrafts(
-            context,
-            stored.id,
-            result.cards.map((drafted) => drafted.card),
-          );
-        } catch (error) {
-          deleteCapture(context, stored.id);
-          throw error;
-        }
-        try {
-          await captureFiles.save(stored.id, { images, screenshots });
+          await captureFiles.save(result.captureId, { images, screenshots });
         } catch (error) {
           // The drafts are stored and paid for; without the files only drafting again from
           // this capture loses its images.
           reportError('saving the images of a capture', error);
         }
         if (pending?.id === pendingId) pending = null;
-        return {
-          ok: true,
-          captureId: stored.id,
-          draftCount: result.cards.length,
-          rejectedCount: result.rejected.length,
-          unverifiedCount: result.cards.filter((drafted) => !drafted.excerptFound).length,
-          fallbackUsed: result.fallbackUsed,
-        };
+        return result;
       },
     },
     'drafts:cancel': {
@@ -663,10 +644,6 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
     'drafts:regenerate': {
       input: z.strictObject({ captureId, adjustment: z.string().max(LIMITS.maxFocusLength) }),
       run: async (input) => {
-        const stored = getCapture(context, input.captureId);
-        const drafts = listDrafts(context, input.captureId);
-        const first = drafts[0];
-        if (!stored || !first) throw new RecordNotFoundError('captures', input.captureId);
         let files = { images: [], screenshots: [] } as Awaited<
           ReturnType<typeof captureFiles.load>
         >;
@@ -675,33 +652,14 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
         } catch (error) {
           reportError('reading the images of a capture', error);
         }
-        const adjustment = input.adjustment.trim();
-        const run = await drafter.run({
-          collectionId: stored.collectionId,
-          capture: stored.payload,
-          images: files.images,
-          screenshots: files.screenshots,
-          // The stored capture holds only what the user kept: furniture is there if they kept it.
-          includeChrome: stored.payload.frames.some((frame) =>
-            frame.blocks.some((block) => isChrome(block.role)),
-          ),
-          // As many cards, with as many options, as the drafts being replaced.
-          settings: {
-            cardCount: Math.min(drafts.length, LIMITS.maxCardsPerImport),
-            optionsPerCard: first.card.options.length,
-            ...(adjustment === '' ? {} : { adjustment }),
-          },
+        const result = await regenerateDrafts(context, drafter, {
+          captureId: input.captureId,
+          adjustment: input.adjustment,
+          images: files.images.map(({ id, image }) => ({ id, ...encodeImage(image) })),
+          screenshots: files.screenshots.map(encodeImage),
         });
-        if (!run.ok) return run;
-        createDraftTriage({ context, captureId: input.captureId }).replaceAll(
-          run.result.cards.map((drafted) => drafted.card),
-        );
-        return {
-          ok: true,
-          state: draftsOf(input.captureId),
-          rejectedCount: run.result.rejected.length,
-          fallbackUsed: run.result.fallbackUsed,
-        };
+        if (!result.ok) return result;
+        return { ...result, state: draftsOf(input.captureId) };
       },
     },
     'collections:rename': {
