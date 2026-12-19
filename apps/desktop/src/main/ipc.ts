@@ -10,6 +10,12 @@ import {
   confirmDomainConsent,
   createDraftTriage,
   createReviewSession,
+  createExamSession,
+  ExamHasNoCardsError,
+  getExamSetup,
+  listExamResults,
+  STUDY_LIMITS,
+  type ExamSession,
   deleteCard,
   createCollection,
   DEFAULT_CARDS_PER_IMPORT,
@@ -302,6 +308,8 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
     return review;
   };
   const reviewNow = (): ReviewSession => review ?? startReview(null);
+  // One exam simulation at a time (ADR 027). Its questions carry no answers until it ends.
+  let exam: ExamSession | null = null;
   /** The contrast card the tutor offered, for the card it was offered for. */
   let contrastOffer: { cardId: string; contrast: CardContent } | null = null;
 
@@ -1022,6 +1030,63 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
         const session = reviewNow();
         session.rate(rating);
         return session.getState();
+      },
+    },
+    'exam:setup': {
+      input: noInput,
+      run: () => ({
+        collections: getExamSetup(context).collections,
+        history: listExamResults(context),
+        current: exam?.getState() ?? null,
+      }),
+    },
+    'exam:start': {
+      input: z.strictObject({
+        collectionIds: z.array(z.string().max(MAX_ID_LENGTH)).min(1).max(100),
+        questionCount: z.number().int().min(1).max(STUDY_LIMITS.maxExamQuestions),
+        timeLimitMinutes: z.number().int().min(1).max(STUDY_LIMITS.maxExamMinutes).nullable(),
+        passPercent: z.number().int().min(1).max(100).nullable(),
+      }),
+      run: (settings) => {
+        try {
+          exam = createExamSession({ context, random, deviceId, settings });
+        } catch (error) {
+          if (!(error instanceof ExamHasNoCardsError)) throw error;
+          exam = null;
+        }
+        return exam?.getState() ?? null;
+      },
+    },
+    'exam:act': {
+      input: z.discriminatedUnion('type', [
+        z.strictObject({ type: z.literal('select'), optionId: z.string().max(8) }),
+        z.strictObject({ type: z.literal('flag') }),
+        z.strictObject({ type: z.literal('next') }),
+        z.strictObject({ type: z.literal('previous') }),
+        z.strictObject({ type: z.literal('goTo'), index: z.number().int().min(0).max(1000) }),
+        z.strictObject({ type: z.literal('overview'), open: z.boolean() }),
+        z.strictObject({ type: z.literal('tick') }),
+        z.strictObject({ type: z.literal('finish') }),
+      ]),
+      run: (action) => {
+        if (!exam) return null;
+        if (action.type === 'select') exam.selectOption(action.optionId);
+        else if (action.type === 'flag') exam.toggleFlag();
+        else if (action.type === 'next') exam.next();
+        else if (action.type === 'previous') exam.previous();
+        else if (action.type === 'goTo') exam.goTo(action.index);
+        else if (action.type === 'overview' && action.open) exam.openOverview();
+        else if (action.type === 'overview') exam.closeOverview();
+        else if (action.type === 'tick') exam.tick();
+        else exam.finish();
+        return exam.getState();
+      },
+    },
+    'exam:close': {
+      input: noInput,
+      run: () => {
+        exam = null;
+        return null;
       },
     },
     'review:openSource': {

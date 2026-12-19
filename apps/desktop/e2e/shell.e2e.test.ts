@@ -32,7 +32,13 @@ describe('desktop shell', () => {
     expect(page.url()).toBe('jade://app/index.html');
     expect(await page.title()).toBe('Jade StudyBoard');
     const sections = page.getByRole('navigation', { name: 'Sections' }).getByRole('button');
-    expect(await sections.allTextContents()).toEqual(['Review', 'Create', 'Drafts', 'Stats']);
+    expect(await sections.allTextContents()).toEqual([
+      'Review',
+      'Exam',
+      'Create',
+      'Drafts',
+      'Stats',
+    ]);
     const areas = page.getByRole('navigation', { name: 'Areas' }).getByRole('button');
     expect(await areas.allTextContents()).toEqual(['Cards', 'Browser', 'Settings']);
     await page.getByRole('heading', { level: 1, name: 'Review' }).waitFor();

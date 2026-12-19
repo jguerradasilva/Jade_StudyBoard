@@ -8,4 +8,5 @@ export * from './repositories/drafts';
 export * from './repositories/review-logs';
 export * from './repositories/settings';
 export * from './repositories/source-alerts';
+export * from './repositories/study';
 export * as tables from './schema';

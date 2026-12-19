@@ -17,6 +17,7 @@ import type { CapturedPage } from '../capture/capture';
 import type { DraftCard, DraftQuality, Option } from '../schema/card';
 import type { GenerationProfile } from '../schema/profile';
 import type { Rating } from '../schema/review';
+import type { StudyItemKind, StudyLogKind } from '../schema/study';
 
 const createdAt = () => text('created_at').notNull();
 const updatedAt = () => text('updated_at').notNull();
@@ -106,6 +107,40 @@ export const settings = sqliteTable('settings', {
   value: text('value', { mode: 'json' }).$type<unknown>().notNull(),
   updatedAt: updatedAt(),
 });
+
+/**
+ * Records of the study tools the user edits (ADR 026): sticky notes, calendar events and
+ * notebook pages. `data` is validated per kind by `studyItemSchema`. A reference to a collection
+ * inside `data` is not a foreign key: a note outlives its collection.
+ */
+export const studyItems = sqliteTable(
+  'study_items',
+  {
+    id: text('id').primaryKey(),
+    kind: text('kind').$type<StudyItemKind>().notNull(),
+    data: text('data', { mode: 'json' }).$type<unknown>().notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    deletedAt: deletedAt(),
+  },
+  (table) => [index('study_items_kind_idx').on(table.kind)],
+);
+
+/**
+ * Records of something that happened (ADR 026): a finished Pomodoro, an exam simulation. One
+ * row each, never updated and never deleted (enforced by triggers), with the device that wrote it.
+ */
+export const studyLogs = sqliteTable(
+  'study_logs',
+  {
+    id: text('id').primaryKey(),
+    kind: text('kind').$type<StudyLogKind>().notNull(),
+    data: text('data', { mode: 'json' }).$type<unknown>().notNull(),
+    at: text('at').notNull(),
+    deviceId: text('device_id').notNull(),
+  },
+  (table) => [index('study_logs_kind_idx').on(table.kind, table.at)],
+);
 
 // ---- Local to the device -----------------------------------------------------------------------
 

@@ -1838,3 +1838,391 @@ textarea {
   font-size: 12px;
   resize: none;
 }
+
+/* Exam simulation (ADR 027). */
+.exam-setup,
+.exam-setup .card {
+  max-width: 760px;
+}
+
+.exam-setup {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.exam-collections {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+.exam-collections legend,
+.exam-fields .field-label {
+  padding: 0;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.exam-collection-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.exam-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.exam-fields .field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.exam-form .form-actions {
+  align-items: center;
+}
+
+.exam-history-score,
+.exam-score-pass {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.exam-outcome {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 999px;
+}
+
+.exam-outcome.passed {
+  color: var(--text);
+  background: var(--correct-surface);
+}
+
+.exam-outcome.passed .icon {
+  color: var(--correct);
+}
+
+.exam-outcome.failed {
+  color: var(--wrong);
+  background: var(--wrong-surface);
+}
+
+/* The focus screen: a dark bar, the question, a bar of actions. Nothing else of the app. */
+.exam-focus {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  height: 100%;
+  background: var(--background);
+}
+
+.exam-focus:focus {
+  outline: none;
+}
+
+.exam-bar {
+  display: flex;
+  flex: none;
+  gap: 24px;
+  align-items: center;
+  min-height: 56px;
+  padding: 8px 24px;
+  color: var(--on-chrome);
+  background: var(--chrome-deep);
+}
+
+.exam-bar-brand {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+  color: var(--brand);
+}
+
+.exam-bar-brand h1 {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--on-chrome);
+}
+
+.exam-position {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.exam-clock {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 96px;
+  padding: 4px 12px;
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  background: var(--chrome-raised);
+  border-radius: var(--radius-small);
+}
+
+.exam-clock.low {
+  color: var(--on-chrome-wrong);
+}
+
+.button.on-chrome {
+  color: var(--on-chrome);
+  background: transparent;
+  border-color: var(--chrome-border);
+}
+
+.button.on-chrome:hover {
+  background: var(--chrome-raised);
+}
+
+.exam-bar :focus-visible {
+  outline-color: var(--on-chrome-selected);
+}
+
+.exam-progress {
+  flex: none;
+  height: 4px;
+  border-radius: 0;
+}
+
+.exam-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  max-width: 800px;
+  min-height: 0;
+  padding: 32px 24px;
+  margin: 0 auto;
+  overflow-y: auto;
+}
+
+.exam-flag-note {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--warning);
+}
+
+.exam-footer {
+  display: flex;
+  flex: none;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 24px;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+}
+
+.exam-footer-group {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.exam-footer .button {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.exam-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+  gap: 8px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.exam-cell {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+}
+
+.exam-cell.answered {
+  color: var(--choice);
+  background: var(--choice-surface);
+  border-color: var(--choice);
+}
+
+.exam-cell[aria-current='true'] {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 1px;
+}
+
+.exam-cell .icon {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 12px;
+  height: 12px;
+  color: var(--warning);
+}
+
+.exam-cell.sample {
+  width: 18px;
+  min-height: 18px;
+  cursor: default;
+}
+
+.exam-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  font-size: 12px;
+}
+
+.exam-legend li {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.exam-dialog {
+  max-width: 460px;
+}
+
+.exam-dialog h2 {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+/* The result. */
+.exam-score {
+  flex-direction: row;
+  gap: 20px;
+  align-items: center;
+}
+
+.exam-score-value {
+  font-size: 48px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.exam-score-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.stats .card {
+  max-width: none;
+}
+
+.exam-review-header {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.exam-result-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.exam-result-question {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+}
+
+.exam-result-question summary {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 14px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.exam-result-question summary::-webkit-details-marker {
+  display: none;
+}
+
+.exam-result-question[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 14px;
+}
+
+.exam-result-question[open] > :not(summary) {
+  margin: 0 14px;
+}
+
+.exam-result-number {
+  flex: none;
+  min-width: 24px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.exam-result-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.exam-result-status {
+  display: inline-flex;
+  flex: none;
+  gap: 4px;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.exam-result-status.correct .icon {
+  color: var(--correct);
+}
+
+.exam-result-status.wrong {
+  color: var(--wrong);
+}
+
+div.review-option {
+  cursor: default;
+}

@@ -17,3 +17,4 @@ export * from './duplicates';
 export * from './tutor';
 export * from './readiness';
 export * from './chat-relay';
+export * from './exam';

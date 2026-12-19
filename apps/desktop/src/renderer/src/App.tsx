@@ -8,6 +8,7 @@ import { BrowserScreen, type BrowserLayout } from './BrowserScreen';
 import { ChatPromptDialog, useChatPrompt } from './ChatPromptDialog';
 import { CreateScreen } from './CreateScreen';
 import { DraftsScreen, type UnsavedDraftEdit } from './DraftsScreen';
+import { ExamScreen } from './ExamScreen';
 import { ReviewScreen } from './ReviewScreen';
 import { SettingsScreen } from './SettingsScreen';
 import { StatsScreen } from './StatsScreen';
@@ -69,6 +70,10 @@ export function App() {
   const [browserLayout, setBrowserLayout] = useState<BrowserLayout>('both');
   /** Goes up when the study browser sends its lesson to Create: Create shows the page again. */
   const [pageRequest, setPageRequest] = useState(0);
+  // An exam simulation in progress is the only thing on screen (ADR 027).
+  const [examFocus, setExamFocus] = useState(false);
+  const examRunning = useRef(false);
+  examRunning.current = examFocus;
   const chatPromptId = chatPrompt?.id ?? null;
   useEffect(() => {
     setChatDocked(false);
@@ -91,6 +96,8 @@ export function App() {
     () =>
       window.jade.on('reminder:clicked', () => {
         void refresh();
+        // The reminder does not take the user out of a simulation.
+        if (examRunning.current) return;
         setReviewRun((run) => run + 1);
         setView({ name: 'review' });
       }),
@@ -165,9 +172,9 @@ export function App() {
           }
         />
       )}
-      <Rail area={area} onOpen={openArea} />
+      {!examFocus && <Rail area={area} onOpen={openArea} />}
       {/* Settings keeps the panel: the sync line and the way back to the cards stay in view. */}
-      {(area === 'cards' || area === 'settings') && (
+      {!examFocus && (area === 'cards' || area === 'settings') && (
         <Sidebar
           view={view}
           summary={summary}
@@ -211,6 +218,15 @@ export function App() {
             setView(collectionId === null ? { name: 'review' } : { name: 'review', collectionId });
           }}
           onChanged={() => void refresh()}
+          onOpenCreate={() => {
+            setView({ name: 'create' });
+          }}
+        />
+      )}
+      {view.name === 'exam' && (
+        <ExamScreen
+          banner={banner}
+          onFocusChange={setExamFocus}
           onOpenCreate={() => {
             setView({ name: 'create' });
           }}

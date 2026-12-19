@@ -1,6 +1,6 @@
 # 024. Study browser on the desktop: the lesson and an assistant chat, side by side
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-19
 - Brief reference: D12, D17 (embedded browser for capture), ADR 004, ADR 007, ADR 022 (chat mode)
 

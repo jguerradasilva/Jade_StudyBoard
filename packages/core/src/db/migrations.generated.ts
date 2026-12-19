@@ -39,5 +39,21 @@ export const MIGRATIONS: readonly Migration[] = [
     "statements": [
       "CREATE TABLE `source_alerts` (\n\t`card_id` text PRIMARY KEY NOT NULL,\n\t`detected_at` text NOT NULL,\n\t`page_title` text NOT NULL,\n\tFOREIGN KEY (`card_id`) REFERENCES `cards`(`id`) ON UPDATE no action ON DELETE no action\n);"
     ]
+  },
+  {
+    "tag": "0004_study_records",
+    "statements": [
+      "CREATE TABLE `study_items` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`kind` text NOT NULL,\n\t`data` text NOT NULL,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`deleted_at` text\n);",
+      "CREATE INDEX `study_items_kind_idx` ON `study_items` (`kind`);",
+      "CREATE TABLE `study_logs` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`kind` text NOT NULL,\n\t`data` text NOT NULL,\n\t`at` text NOT NULL,\n\t`device_id` text NOT NULL\n);",
+      "CREATE INDEX `study_logs_kind_idx` ON `study_logs` (`kind`,`at`);"
+    ]
+  },
+  {
+    "tag": "0005_study_logs_append_only",
+    "statements": [
+      "-- Study logs record what happened (a finished Pomodoro, an exam simulation): they only grow.\nCREATE TRIGGER `study_logs_no_update` BEFORE UPDATE ON `study_logs`\nBEGIN\n  SELECT RAISE(ABORT, 'study_logs is append-only');\nEND;",
+      "CREATE TRIGGER `study_logs_no_delete` BEFORE DELETE ON `study_logs`\nBEGIN\n  SELECT RAISE(ABORT, 'study_logs is append-only');\nEND;"
+    ]
   }
 ];

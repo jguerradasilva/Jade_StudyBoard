@@ -111,7 +111,15 @@ export type FolderSyncResult =
     }
   | { ok: false; message: string; issues: string[] };
 
-const KINDS: (keyof SyncCounts)[] = ['collections', 'sources', 'cards', 'reviewLogs', 'devices'];
+const KINDS: (keyof SyncCounts)[] = [
+  'collections',
+  'sources',
+  'cards',
+  'reviewLogs',
+  'devices',
+  'studyItems',
+  'studyLogs',
+];
 
 function describeCounts(counts: SyncCounts): string | null {
   const words = coreMessages().sync.kinds;

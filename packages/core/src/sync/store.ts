@@ -3,7 +3,16 @@
 import { eq } from 'drizzle-orm';
 
 import { nextUpdatedAt, nowText, type DbContext } from '../db/database';
-import { cards, collections, devices, reviewLogs, settings, sources } from '../db/schema';
+import {
+  cards,
+  collections,
+  devices,
+  reviewLogs,
+  settings,
+  sources,
+  studyItems,
+  studyLogs,
+} from '../db/schema';
 import type { SyncCard } from '../schema/card';
 import { deviceIdSchema } from '../schema/ids';
 import { SCHEDULING_PARAMS_KEY, schedulingParamsSchema } from '../scheduling/params';
@@ -24,6 +33,7 @@ import {
 import {
   countChanges,
   mergeSnapshots,
+  NO_CHANGES,
   recordsToApply,
   snapshotsEqual,
   stableStringify,
@@ -84,6 +94,8 @@ export function readSnapshot(context: DbContext): SyncSnapshot {
     devices: db.select().from(devices).all(),
     schedulingParams:
       paramsRow && params?.success ? { params: params.data, updatedAt: paramsRow.updatedAt } : null,
+    studyItems: db.select().from(studyItems).all(),
+    studyLogs: db.select().from(studyLogs).all(),
   });
   // Sorted, so that two databases with the same records give the same snapshot.
   return mergeSnapshots(snapshot, snapshot);
@@ -91,7 +103,10 @@ export function readSnapshot(context: DbContext): SyncSnapshot {
 
 interface Applied {
   counts: SyncCounts;
-  /** Logs of the file whose id exists here with other content. They are left as they are. */
+  /**
+   * Logs of the file (reviews and study logs) whose id exists here with other content. They are
+   * left as they are.
+   */
   conflictingLogs: number;
   paramsChanged: boolean;
   statesRebuilt: number;
@@ -137,6 +152,25 @@ function applySnapshot(context: DbContext, local: SyncSnapshot, merged: SyncSnap
   for (const row of recordsToApply(local.devices, merged.devices)) {
     db.insert(devices).values(row).onConflictDoUpdate({ target: devices.id, set: row }).run();
   }
+
+  for (const item of recordsToApply(local.studyItems, merged.studyItems)) {
+    db.insert(studyItems)
+      .values(item)
+      .onConflictDoUpdate({ target: studyItems.id, set: item })
+      .run();
+  }
+  // Study logs are only ever added too.
+  const localStudyLogIds = new Set(local.studyLogs.map((log) => log.id));
+  let conflictingStudyLogs = 0;
+  for (const log of recordsToApply(local.studyLogs, merged.studyLogs)) {
+    if (localStudyLogIds.has(log.id)) {
+      conflictingStudyLogs += 1;
+      continue;
+    }
+    db.insert(studyLogs).values(log).run();
+  }
+  counts.studyLogs -= conflictingStudyLogs;
+  conflictingLogs += conflictingStudyLogs;
 
   const paramsChanged =
     merged.schedulingParams !== null &&
@@ -274,7 +308,7 @@ export function syncWithFile(context: DbContext, input: SyncInput): SyncResult {
         snapshotsEqual({ ...fileSnapshot, devices: [] }, { ...merged, devices: [] });
 
       let fileText: string | null = null;
-      let pushed: SyncCounts = { collections: 0, sources: 0, cards: 0, reviewLogs: 0, devices: 0 };
+      let pushed: SyncCounts = NO_CHANGES;
       let sent: SyncCounts = pushed;
       if (!upToDate) {
         touchDevice(inner, device);

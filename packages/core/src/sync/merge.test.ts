@@ -4,7 +4,7 @@ import { DEFAULT_SCHEDULING_PARAMS } from '../scheduling/params';
 import type { SyncCard } from '../schema/card';
 import { makeCard, makeCollection, ulid } from '../testing/fixtures';
 import { EMPTY_SNAPSHOT, syncSnapshotSchema, type SyncDevice, type SyncSnapshot } from './file';
-import { countChanges, mergeSnapshots, snapshotsEqual, stableStringify } from './merge';
+import { countChanges, mergeSnapshots, NO_CHANGES, snapshotsEqual, stableStringify } from './merge';
 
 const T1 = '2026-12-18T10:00:00.000Z';
 const T2 = '2026-12-18T10:00:00.001Z';
@@ -94,7 +94,41 @@ function randomSnapshot(seed: number): SyncSnapshot {
         updatedAt: stamp(),
       }
     : null;
-  return { collections, sources: [], cards, reviewLogs, devices, schedulingParams };
+  const studyItems = [1, 2, 3]
+    .filter(() => random.chance(0.6))
+    .map((number) => ({
+      id: `item_${ulid(number)}`,
+      kind: 'note' as const,
+      data: {
+        text: random.pick(['Read chapter 3', 'Read chapter 4']),
+        color: random.pick(['yellow', 'green'] as const),
+        order: number,
+        collectionId: null,
+      },
+      createdAt: T1,
+      updatedAt: stamp(),
+      deletedAt: deleted(),
+    }));
+  const studyLogs = [1, 2, 3]
+    .filter(() => random.chance(0.6))
+    .map((number) => ({
+      id: `log_${ulid(number)}`,
+      kind: 'pomodoro' as const,
+      // Two versions of one log should never exist; the merge still has to agree on one.
+      data: { minutes: random.chance(0.9) ? 25 : 50, collectionId: null },
+      at: STAMPS[number % STAMPS.length] ?? T1,
+      deviceId: `dev_${ulid((number % 2) + 1)}`,
+    }));
+  return {
+    collections,
+    sources: [],
+    cards,
+    reviewLogs,
+    devices,
+    schedulingParams,
+    studyItems,
+    studyLogs,
+  };
 }
 
 const SEEDS = Array.from({ length: 400 }, (_unused, index) => index + 1);
@@ -244,12 +278,6 @@ describe('mergeSnapshots: rules', () => {
     const merged = mergeSnapshots(one, structuredClone(one));
     expect(snapshotsEqual(merged, one)).toBe(true);
     expect(merged.cards.map((entry) => entry.id)).toEqual([`card_${ulid(1)}`, `card_${ulid(2)}`]);
-    expect(countChanges(one, merged)).toEqual({
-      collections: 0,
-      sources: 0,
-      cards: 0,
-      reviewLogs: 0,
-      devices: 0,
-    });
+    expect(countChanges(one, merged)).toEqual(NO_CHANGES);
   });
 });

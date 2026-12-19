@@ -85,7 +85,12 @@ export const coreEn = {
       cards: ['card', 'cards'],
       reviewLogs: ['review', 'reviews'],
       devices: ['device', 'devices'],
-    } as Record<'collections' | 'sources' | 'cards' | 'reviewLogs' | 'devices', [string, string]>,
+      studyItems: ['study note', 'study notes'],
+      studyLogs: ['study session', 'study sessions'],
+    } as Record<
+      'collections' | 'sources' | 'cards' | 'reviewLogs' | 'devices' | 'studyItems' | 'studyLogs',
+      [string, string]
+    >,
   },
   profile: {
     // Records, so that the compiler asks for a label when the schema gains a value.

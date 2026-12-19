@@ -14,6 +14,14 @@ import {
   listCollections,
 } from '../db/repositories/collections';
 import { listReviewLogs } from '../db/repositories/review-logs';
+import {
+  appendStudyLog,
+  createStudyItem,
+  deleteStudyItem,
+  listStudyItems,
+  listStudyLogs,
+  updateStudyItem,
+} from '../db/repositories/study';
 import * as tables from '../db/schema';
 import { DEFAULT_SCHEDULING_PARAMS } from '../scheduling/params';
 import {
@@ -26,6 +34,7 @@ import type { CardContent } from '../schema/card';
 import { createTestDatabase } from '../testing/db';
 import { ulid } from '../testing/fixtures';
 import { parseSyncJson, SYNC_SCHEMA_VERSION, type SyncFile } from './file';
+import { NO_CHANGES } from './merge';
 import { readSnapshot, syncWithFile, type SyncResult, type ThisDevice } from './store';
 
 function content(question: string): CardContent {
@@ -121,7 +130,7 @@ describe('syncWithFile: first sync', () => {
     const up = ok(sync(desktop));
     expect(up.fileText).not.toBeNull();
     expect(up.pushed).toMatchObject({ collections: 1, cards: 1, devices: 1 });
-    expect(up.pulled).toEqual({ collections: 0, sources: 0, cards: 0, reviewLogs: 0, devices: 0 });
+    expect(up.pulled).toEqual(NO_CHANGES);
 
     const down = ok(sync(phone));
     expect(down.pulled).toMatchObject({ collections: 1, cards: 1, devices: 1 });
@@ -143,13 +152,7 @@ describe('syncWithFile: first sync', () => {
     for (const device of [desktop, phone, desktop]) {
       const again = ok(sync(device));
       expect(again.fileText).toBeNull();
-      expect(again.pulled).toEqual({
-        collections: 0,
-        sources: 0,
-        cards: 0,
-        reviewLogs: 0,
-        devices: 0,
-      });
+      expect(again.pulled).toEqual(NO_CHANGES);
       expect(again.statesRebuilt).toBe(0);
     }
     expect(folder.writes).toBe(writes);
@@ -213,6 +216,8 @@ describe('syncWithFile: what the file holds', () => {
       'reviewLogs',
       'schedulingParams',
       'sources',
+      'studyItems',
+      'studyLogs',
       'syncSchemaVersion',
       'writtenAt',
       'writtenBy',
@@ -531,5 +536,99 @@ describe('syncWithFile: files that are refused', () => {
     expect(() =>
       syncWithFile(phone.context, { target: null, device: { ...phone.info, id: 'my-phone' } }),
     ).toThrow();
+  });
+});
+
+describe('syncWithFile: study records (ADR 026)', () => {
+  const NOTE = { text: 'Read chapter 3', color: 'yellow', order: 1, collectionId: null } as const;
+
+  it('carries notes and session logs to the other device, and the later edit of a note wins', () => {
+    const { desktop, phone, sync } = pair();
+    const note = createStudyItem(desktop.context, 'note', NOTE);
+    const session = appendStudyLog(desktop.context, {
+      kind: 'pomodoro',
+      data: { minutes: 25, collectionId: null },
+      deviceId: desktop.info.id,
+    });
+    ok(sync(desktop));
+    const pulled = ok(sync(phone)).pulled;
+
+    expect(pulled.studyItems).toBe(1);
+    expect(pulled.studyLogs).toBe(1);
+    expect(listStudyItems(phone.context, 'note')).toEqual([note]);
+    expect(listStudyLogs(phone.context, 'pomodoro')).toEqual([session]);
+
+    phone.clock.advance(60_000);
+    const edited = updateStudyItem(phone.context, 'note', note.id, { ...NOTE, text: 'Done' });
+    ok(sync(phone));
+    ok(sync(desktop));
+    expect(listStudyItems(desktop.context, 'note')).toEqual([edited]);
+
+    desktop.clock.advance(120_000);
+    deleteStudyItem(desktop.context, 'note', note.id);
+    ok(sync(desktop));
+    ok(sync(phone));
+    expect(listStudyItems(phone.context, 'note')).toEqual([]);
+  });
+
+  it('joins the session logs of both devices', () => {
+    const { desktop, phone, sync } = pair();
+    const log = (device: Device, minutes: number) =>
+      appendStudyLog(device.context, {
+        kind: 'pomodoro',
+        data: { minutes, collectionId: null },
+        deviceId: device.info.id,
+      });
+    log(desktop, 25);
+    log(phone, 50);
+    ok(sync(desktop));
+    ok(sync(phone));
+    ok(sync(desktop));
+
+    const minutes = (device: Device) =>
+      listStudyLogs(device.context, 'pomodoro')
+        .map((entry) => entry.data.minutes)
+        .sort();
+    expect(minutes(desktop)).toEqual([25, 50]);
+    expect(minutes(phone)).toEqual([25, 50]);
+  });
+
+  it('reads a file written before the study records as having none', () => {
+    const { desktop, folder } = pair();
+    createStudyItem(desktop.context, 'note', NOTE);
+    const old = JSON.parse(folder.file ?? '') as Record<string, unknown>;
+    delete old['studyItems'];
+    delete old['studyLogs'];
+
+    const file = parsed(JSON.stringify(old));
+    expect(file.studyItems).toEqual([]);
+    expect(file.studyLogs).toEqual([]);
+    // The note of this device is still here after merging the older file.
+    const result = ok(
+      syncWithFile(desktop.context, { target: JSON.stringify(old), device: desktop.info }),
+    );
+    expect(result.pushed.studyItems).toBe(1);
+    expect(listStudyItems(desktop.context, 'note')).toHaveLength(1);
+  });
+
+  it('refuses a file with a study record that is not valid', () => {
+    const { desktop, folder } = pair();
+    const file = JSON.parse(folder.file ?? '') as Record<string, unknown>;
+    file['studyItems'] = [
+      {
+        id: `item_${ulid(7)}`,
+        kind: 'note',
+        data: { text: 'x', color: 'teal', order: 1, collectionId: null },
+        createdAt: '2026-12-19T10:00:00.000Z',
+        updatedAt: '2026-12-19T10:00:00.000Z',
+        deletedAt: null,
+      },
+    ];
+    const result = syncWithFile(desktop.context, {
+      target: JSON.stringify(file),
+      device: desktop.info,
+    });
+    expect(result.ok).toBe(false);
+    expect(listStudyItems(desktop.context, 'note')).toEqual([]);
   });
 });

@@ -1,6 +1,6 @@
 # 026. Study records: notes, events, notebook pages and session logs
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-19
 - Brief reference: "Pronto para sincronizar" (data model rules), ADR 003, ADR 013
 
@@ -42,6 +42,10 @@ sync file; a record that fails is refused with the file, as today.
 default, and `syncSchemaVersion` stays 1: an older app reads a new file and drops the fields it
 does not know; a new app reads an older file as having none. Because each device writes only
 its own file (ADR 013), an older app cannot lose the study records of a newer one.
+
+A kind added later is not known to this version, and a file that holds one is refused as a
+whole. A new kind therefore comes with a higher `syncSchemaVersion`, so the older app says to
+update instead of calling the file broken.
 
 A reference from a study record to a collection is soft: it is not a foreign key and is not
 checked in the sync file, so a note outlives its collection.

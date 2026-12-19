@@ -46,6 +46,7 @@ First ADRs to write: 001 build strategy (D16, D17), 002 monorepo and core bounda
 | [021](021-release-builds.md) | Release builds for macOS and Google Play | proposed |
 | [022](022-chat-mode.md) | Asking Claude through the Claude chat, by copy and paste | proposed |
 | [023](023-interface-language.md) | Interface language: English and Brazilian Portuguese | proposed |
-| [024](024-study-browser.md) | Study browser on the desktop: the lesson and an assistant chat, side by side | proposed |
-| [025](025-mvp-4-study-suite.md) | MVP 4: Jade StudyBoard, a study suite around the cards | proposed |
-| [026](026-study-records.md) | Study records: notes, events, notebook pages and session logs | proposed |
+| [024](024-study-browser.md) | Study browser on the desktop: the lesson and an assistant chat, side by side | accepted |
+| [025](025-mvp-4-study-suite.md) | MVP 4: Jade StudyBoard, a study suite around the cards | accepted |
+| [026](026-study-records.md) | Study records: notes, events, notebook pages and session logs | accepted |
+| [027](027-exam-simulation.md) | Exam simulation | accepted |
