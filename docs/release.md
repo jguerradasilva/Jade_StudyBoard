@@ -47,8 +47,8 @@ The app is built with EAS (`apps/mobile/eas.json`):
 3. Fill in the store listing, the content rating and the target audience.
 4. Data safety form. Facts to declare: the app has no account, no analytics and no ads; it keeps
    its data on the device and in a sync file the user chooses. Page content and cards that the
-   user chooses to draft from are sent to the Anthropic API with the user's own key, when the
-   user asks. How Google classifies that transfer is for you to confirm in the form's help.
+   user chooses to draft from are sent to the API of the model provider the user chose
+   (Anthropic, OpenAI or Google, ADR 028) with the user's own key, when the user asks. How Google classifies that transfer is for you to confirm in the form's help.
 5. A privacy policy URL is required. It can say the same as the form.
 6. For `eas submit`, create a Google service account with access to the app and keep its JSON
    key on your machine only.
