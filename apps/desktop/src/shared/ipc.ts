@@ -13,6 +13,7 @@ import type {
   ReviewState,
   StudyStats,
   SyncStatus,
+  TutorAnswer,
   WorkspaceSummary,
 } from '@jade/core';
 
@@ -240,6 +241,13 @@ export interface IpcContract {
    * address is the stored one: the interface cannot name another.
    */
   'review:openSource': { input: null; output: { opened: boolean } };
+  /**
+   * Asks the tutor why the answer to the card on show is wrong (MVP 2): one request with the
+   * user's key. Only after a wrong answer. The contrast card it offers stays in the main process.
+   */
+  'review:tutor': { input: null; output: TutorAnswer };
+  /** Adds the contrast card the tutor offered for the card on show to its collection. */
+  'review:addContrast': { input: null; output: { added: boolean } };
 }
 
 export type IpcChannel = keyof IpcContract;
@@ -301,6 +309,8 @@ const CHANNELS: Record<IpcChannel, true> = {
   'review:reveal': true,
   'review:rate': true,
   'review:openSource': true,
+  'review:tutor': true,
+  'review:addContrast': true,
 };
 
 export const IPC_CHANNELS = Object.keys(CHANNELS) as IpcChannel[];

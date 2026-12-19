@@ -62,6 +62,41 @@ export function referencesOptionPosition(text: string): boolean {
   return OTHER_REFERENCES.some((pattern) => pattern.test(text)) || ALL_OR_NONE.test(text);
 }
 
+/**
+ * The rules of the prompt that the schema cannot hold: the number of options and of correct
+ * ones, options that differ, no "all of the above", and no option named by its letter or place.
+ */
+export function cardRuleProblems(
+  card: Pick<DraftCard, 'question' | 'options' | 'correctOptionIds' | 'explanation'>,
+  rules: { optionsPerCard: number; answers: number },
+): string[] {
+  const reasons: string[] = [];
+  if (card.options.length !== rules.optionsPerCard) {
+    reasons.push(
+      `expected ${String(rules.optionsPerCard)} options, got ${String(card.options.length)}`,
+    );
+  }
+  if (card.correctOptionIds.length !== rules.answers) {
+    reasons.push(
+      rules.answers === 1
+        ? `expected exactly one correct option, got ${String(card.correctOptionIds.length)}`
+        : `expected ${String(rules.answers)} correct options, got ${String(card.correctOptionIds.length)}`,
+    );
+  }
+  const texts = card.options.map((option) => normalizeForComparison(option.text));
+  if (new Set(texts).size !== texts.length) reasons.push('two options have the same text');
+  if (card.options.some((option) => ALL_OR_NONE.test(option.text))) {
+    reasons.push('an option is "all of the above" or "none of the above"');
+  }
+  if (referencesOptionPosition(card.question)) {
+    reasons.push('the question refers to an option by letter or position');
+  }
+  if (referencesOptionPosition(card.explanation)) {
+    reasons.push('the explanation refers to an option by letter or position');
+  }
+  return reasons;
+}
+
 export type CardCheck =
   | {
       ok: true;
@@ -90,28 +125,7 @@ export function checkDraftCard(
     };
   }
   const card = parsed.data;
-  const reasons: string[] = [];
-  if (card.options.length !== input.optionsPerCard) {
-    reasons.push(
-      `expected ${String(input.optionsPerCard)} options, got ${String(card.options.length)}`,
-    );
-  }
-  if (card.correctOptionIds.length !== 1) {
-    reasons.push(
-      `expected exactly one correct option, got ${String(card.correctOptionIds.length)}`,
-    );
-  }
-  const texts = card.options.map((option) => normalizeForComparison(option.text));
-  if (new Set(texts).size !== texts.length) reasons.push('two options have the same text');
-  if (card.options.some((option) => ALL_OR_NONE.test(option.text))) {
-    reasons.push('an option is "all of the above" or "none of the above"');
-  }
-  if (referencesOptionPosition(card.question)) {
-    reasons.push('the question refers to an option by letter or position');
-  }
-  if (referencesOptionPosition(card.explanation)) {
-    reasons.push('the explanation refers to an option by letter or position');
-  }
+  const reasons = cardRuleProblems(card, { optionsPerCard: input.optionsPerCard, answers: 1 });
   if (reasons.length > 0) return { ok: false, reasons };
 
   const wanted = normalizeForSearch(card.source.excerpt);

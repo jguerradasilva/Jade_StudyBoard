@@ -3,7 +3,7 @@
 // and offers Again / Hard / Good / Easy with what each would do (F13, F14). The session, the
 // shuffle and the schedule are core's, in the main process; before an answer this screen does
 // not hold which option is right.
-import type { Rating, ReviewState, WorkspaceSummary } from '@jade/core';
+import type { Rating, ReviewState, TutorAnswer, WorkspaceSummary } from '@jade/core';
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
 
 import { call, messageOf } from './api';
@@ -338,6 +338,9 @@ export function ReviewScreen({
               )}
             </div>
           )}
+          {answered && state.wasCorrect === false && (
+            <TutorPanel key={card.id} onAdded={onChanged} />
+          )}
         </section>
 
         {answered ? (
@@ -381,5 +384,90 @@ export function ReviewScreen({
         </p>
       </div>
     </main>
+  );
+}
+
+/**
+ * The tutor after a wrong answer (MVP 2): why the answer is wrong, and a contrast card the user
+ * may add. Asked only when the user wants it: it is one request with their API key.
+ */
+function TutorPanel({ onAdded }: { onAdded: () => void }) {
+  const [answer, setAnswer] = useState<TutorAnswer | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [added, setAdded] = useState(false);
+
+  const ask = async () => {
+    setAsking(true);
+    try {
+      setAnswer(await call('review:tutor', null));
+    } catch (caught) {
+      setAnswer({ ok: false, kind: 'invalid-response', message: messageOf(caught) });
+    } finally {
+      setAsking(false);
+    }
+  };
+  const add = async () => {
+    try {
+      const result = await call('review:addContrast', null);
+      if (result.added) {
+        setAdded(true);
+        onAdded();
+      }
+    } catch (caught) {
+      setAnswer({ ok: false, kind: 'invalid-response', message: messageOf(caught) });
+    }
+  };
+
+  if (answer === null) {
+    return (
+      <div className="tutor">
+        <button
+          type="button"
+          className="text-link"
+          aria-busy={asking}
+          disabled={asking}
+          title="Asks Claude. One request with your API key."
+          onClick={() => void ask()}
+        >
+          {asking ? 'Asking the tutor…' : 'Why was my answer wrong?'}
+        </button>
+      </div>
+    );
+  }
+  if (!answer.ok) {
+    return (
+      <div className="tutor" role="alert">
+        <p className="warning-text">{answer.message}</p>
+      </div>
+    );
+  }
+  const contrast = answer.contrast;
+  return (
+    <section className="tutor" aria-label="Tutor">
+      <p>{answer.explanation}</p>
+      {contrast && (
+        <div className="tutor-contrast">
+          <p className="field-label">A card to tell them apart</p>
+          <p>{contrast.question}</p>
+          <ul>
+            {contrast.options.map((option) => (
+              <li key={option.id}>
+                {option.text}
+                {contrast.correctOptionIds.includes(option.id) && (
+                  <span className="muted"> · correct</span>
+                )}
+              </li>
+            ))}
+          </ul>
+          {added ? (
+            <p role="status">Added to the collection.</p>
+          ) : (
+            <button type="button" className="button" onClick={() => void add()}>
+              Add this card
+            </button>
+          )}
+        </div>
+      )}
+    </section>
   );
 }

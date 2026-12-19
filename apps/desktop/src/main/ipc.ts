@@ -24,6 +24,9 @@ import {
   editCard,
   regenerateDrafts,
   checkCaptureQuality,
+  explainWrongAnswer,
+  addContrastCard,
+  type CardContent,
   removeCollection,
   exportCollection,
   editGenerationProfile,
@@ -257,6 +260,8 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
     return review;
   };
   const reviewNow = (): ReviewSession => review ?? startReview(null);
+  /** The contrast card the tutor offered, for the card it was offered for. */
+  let contrastOffer: { cardId: string; contrast: CardContent } | null = null;
 
   /** The drafts of a capture as the Drafts screen shows them. */
   const draftsOf = (captureId: string): DraftsState => {
@@ -835,6 +840,34 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
         const session = reviewNow();
         session.reveal();
         return session.getState();
+      },
+    },
+    'review:tutor': {
+      input: noInput,
+      run: async () => {
+        const state = reviewNow().getState();
+        if (state.phase !== 'answered' || !state.card || state.wasCorrect !== false) {
+          return { ok: false, kind: 'no-cards', message: 'The tutor helps after a wrong answer.' };
+        }
+        const cardId = state.card.id;
+        contrastOffer = null;
+        const answer = await explainWrongAnswer(context, drafter, {
+          cardId,
+          chosenOptionIds: state.selectedOptionIds,
+        });
+        if (answer.ok && answer.contrast) contrastOffer = { cardId, contrast: answer.contrast };
+        return answer;
+      },
+    },
+    'review:addContrast': {
+      input: noInput,
+      run: () => {
+        const offer = contrastOffer;
+        // Only for the card still on show, and only once.
+        if (!offer || reviewNow().getState().card?.id !== offer.cardId) return { added: false };
+        contrastOffer = null;
+        addContrastCard(context, offer);
+        return { added: true };
       },
     },
     'review:rate': {

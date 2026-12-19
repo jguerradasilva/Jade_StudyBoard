@@ -6,6 +6,7 @@ import { isChrome } from '../capture/linearize';
 import type { CapturedPage } from '../capture/capture';
 import {
   draftCards,
+  type DraftModel,
   MAX_DRAFT_IMAGES,
   MAX_DRAFT_SCREENSHOTS,
   type DraftResult,
@@ -66,6 +67,13 @@ export interface Drafter {
    * drafting requests. Throws `RecordNotFoundError` when the capture or its collection is gone.
    */
   review: (captureId: string, drafts: readonly StoredDraft[]) => Promise<QualityRun>;
+  /**
+   * Runs any other request with the key from the vault and the model chosen in Settings, one at
+   * a time with the others (the tutor uses it).
+   */
+  ask: <T>(
+    request: (api: ClaudeApi, options: { signal: AbortSignal; model: DraftModel }) => Promise<T>,
+  ) => Promise<{ ok: true; result: T } | DraftFailure>;
   /** Stops the request that is running, if any. */
   cancel: () => void;
 }
@@ -107,6 +115,10 @@ export function createDrafter(services: {
   }
 
   return {
+    ask: (request) =>
+      withKey((api, signal) =>
+        request(api, { signal, model: getDevicePreferences(context).draftModel }),
+      ),
     review: async (captureId, drafts) => {
       const capture = getCapture(context, captureId);
       if (!capture) throw new RecordNotFoundError('captures', captureId);
