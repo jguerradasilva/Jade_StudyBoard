@@ -141,6 +141,8 @@ function PageEditor({ page, fresh, onPages, onProblem, onAskDelete }: PageEditor
   latest.current = { title, text, strokes: ink.strokes };
   const knownUpdatedAt = useRef(page.updatedAt);
   const inFlight = useRef(0);
+  /** The editor left the screen. A save that fails after that is not tried again. */
+  const gone = useRef(false);
   const path = useRef<InkPoint[] | null>(null);
   const eraserAt = useRef<InkPoint | null>(null);
   /** The same as `erasing`, for the pointer events that come before the next drawing. */
@@ -184,7 +186,9 @@ function PageEditor({ page, fresh, onPages, onProblem, onAskDelete }: PageEditor
                 'strokes' in patch && now.strokes === next.strokes ? before.strokes : now.strokes,
             };
             onProblem(messageOf(caught));
-            if (leaving) return;
+            // An editor that is gone does not try again: by then the page may have been
+            // opened anew and taken further, and this one only knows the older content.
+            if (leaving || gone.current) return;
             setUnsaved(true);
             retry.current = setTimeout(() => {
               retry.current = null;
@@ -215,6 +219,12 @@ function PageEditor({ page, fresh, onPages, onProblem, onAskDelete }: PageEditor
     },
     [save],
   );
+  useEffect(() => {
+    gone.current = false;
+    return () => {
+      gone.current = true;
+    };
+  }, []);
   // Closing the window takes the page down without unmounting this editor: what was typed in
   // the last moment is sent while the page still can.
   useEffect(() => {

@@ -1,10 +1,15 @@
-// The board (ADR 025): sticky notes for what the user wants in sight while studying. A note is
-// saved as it is written; its colour, its place and its removal are one click each.
+// The Board (ADR 025): the first screen. On top, the work of the day gathered from the cards,
+// the calendar, the timer, the simulations and the notebook; below, sticky notes for what the
+// user wants in sight while studying. A note is saved as it is written; its colour, its place
+// and its removal are one click each.
 import {
   coreMessages,
   DEFAULT_NOTE_COLOR,
+  getLocale,
   MAX_NOTE_LENGTH,
   NOTE_COLORS,
+  type BoardToday,
+  type CalendarEvent,
   type StickyNote,
 } from '@jade/core';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -148,14 +153,165 @@ function NoteCard({ note, index, total, fresh, onBoard, onProblem, onAskDelete }
   );
 }
 
-interface BoardScreenProps {
+/** A calendar date has no time zone: it is formatted as the UTC day it names. */
+function formatDate(date: string, options: Intl.DateTimeFormatOptions): string {
+  return new Date(`${date}T12:00:00Z`).toLocaleDateString(getLocale(), {
+    ...options,
+    timeZone: 'UTC',
+  });
+}
+
+/** The local day of a moment, as "19 Dec". */
+function formatMoment(at: string): string {
+  return new Date(at).toLocaleDateString(getLocale(), { day: 'numeric', month: 'short' });
+}
+
+/** Where the Board sends the user. Each one opens another screen of the app. */
+export interface BoardLinks {
+  onReview: () => void;
+  onOpenDrafts: () => void;
+  onOpenCalendar: () => void;
+  onOpenNotebook: (pageId: string | null) => void;
+  onNewExam: () => void;
+}
+
+function AgendaEntry({ event, withDate }: { event: CalendarEvent; withDate: boolean }) {
+  const m = t().board;
+  const when = [
+    withDate ? formatDate(event.date, { weekday: 'short', day: 'numeric', month: 'short' }) : null,
+    event.time ?? t().calendar.allDay,
+  ]
+    .filter((part) => part !== null)
+    .join(' · ');
+  return (
+    <li className="agenda-entry">
+      <span className="agenda-when">{when}</span>
+      <span className="agenda-title">{event.title}</span>
+      <span className="muted">
+        {coreMessages().study.eventKinds[event.kind]}
+        {event.collectionName === null ? '' : ` · ${event.collectionName}`}
+      </span>
+      <span className="visually-hidden">{m.entryEnd}</span>
+    </li>
+  );
+}
+
+/** The work of the day. `today` is null until it is read. */
+function TodaySection({ today, links }: { today: BoardToday | null; links: BoardLinks }) {
+  const m = t().board;
+  if (!today) return null;
+  const { day, upcoming, lastExam, lastPage } = today;
+  return (
+    <section className="board-today" aria-labelledby="board-today-heading">
+      <h2 id="board-today-heading">
+        {m.today(formatDate(day.date, { weekday: 'long', day: 'numeric', month: 'long' }))}
+      </h2>
+      <ul className="stat-tiles">
+        <li className="stat-tile">
+          <span className="stat-value">{day.due}</span>
+          <span className="muted">{m.toStudy(day.due)}</span>
+          {day.due > 0 && (
+            <button type="button" className="button primary" onClick={links.onReview}>
+              {m.review}
+            </button>
+          )}
+        </li>
+        <li className="stat-tile">
+          <span className="stat-value">{day.reviews}</span>
+          <span className="muted">{m.reviewed(day.reviews)}</span>
+        </li>
+        <li className="stat-tile">
+          <span className="stat-value">{day.focusMinutes}</span>
+          <span className="muted">{m.focus}</span>
+        </li>
+        <li className="stat-tile">
+          <span className="stat-value">{today.streakDays}</span>
+          <span className="muted">{t().stats.streak(today.streakDays)}</span>
+        </li>
+      </ul>
+      <div className="board-columns">
+        <section className="card" aria-labelledby="board-agenda-heading">
+          <h3 id="board-agenda-heading">{m.agenda}</h3>
+          {day.events.length === 0 && upcoming.length === 0 ? (
+            <p className="muted">{m.agendaEmpty}</p>
+          ) : (
+            <>
+              {day.events.length === 0 ? (
+                <p className="muted">{m.nothingToday}</p>
+              ) : (
+                <ul className="agenda" aria-label={m.agendaToday}>
+                  {day.events.map((event) => (
+                    <AgendaEntry key={event.id} event={event} withDate={false} />
+                  ))}
+                </ul>
+              )}
+              {upcoming.length > 0 && (
+                <>
+                  <h4 className="agenda-next">{m.next}</h4>
+                  <ul className="agenda" aria-label={m.next}>
+                    {upcoming.map((event) => (
+                      <AgendaEntry key={event.id} event={event} withDate />
+                    ))}
+                  </ul>
+                </>
+              )}
+            </>
+          )}
+          <div className="form-actions">
+            <button type="button" className="button" onClick={links.onOpenCalendar}>
+              {m.openCalendar}
+            </button>
+          </div>
+        </section>
+        <section className="card" aria-labelledby="board-continue-heading">
+          <h3 id="board-continue-heading">{m.continue}</h3>
+          <ul className="continue-list">
+            {today.draftCount > 0 && (
+              <li>
+                <span>{m.drafts(today.draftCount)}</span>
+                <button type="button" className="button" onClick={links.onOpenDrafts}>
+                  {m.openDrafts}
+                </button>
+              </li>
+            )}
+            <li>
+              <span>{lastPage ? m.lastPage(lastPage.title) : m.noPage}</span>
+              <button
+                type="button"
+                className="button"
+                onClick={() => {
+                  links.onOpenNotebook(lastPage?.id ?? null);
+                }}
+              >
+                {lastPage ? m.openPage : m.openNotebook}
+              </button>
+            </li>
+            <li>
+              <span>
+                {lastExam
+                  ? m.lastExam(lastExam.percent, lastExam.passed, formatMoment(lastExam.at))
+                  : m.noExam}
+              </span>
+              <button type="button" className="button" onClick={links.onNewExam}>
+                {m.newExam}
+              </button>
+            </li>
+          </ul>
+        </section>
+      </div>
+    </section>
+  );
+}
+
+interface BoardScreenProps extends BoardLinks {
   banner: ReactNode;
-  /** Goes up when a sync may have changed the notes. */
+  /** Goes up when a sync may have changed the notes or the day. */
   dataVersion: number;
 }
 
-export function BoardScreen({ banner, dataVersion }: BoardScreenProps) {
+export function BoardScreen({ banner, dataVersion, ...links }: BoardScreenProps) {
   const m = t().board;
+  const [today, setToday] = useState<BoardToday | null>(null);
   const [notes, setNotes] = useState<StickyNote[] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [freshId, setFreshId] = useState<string | null>(null);
@@ -163,6 +319,14 @@ export function BoardScreen({ banner, dataVersion }: BoardScreenProps) {
 
   useEffect(() => {
     let live = true;
+    call('board:today', null).then(
+      (loaded) => {
+        if (live) setToday(loaded);
+      },
+      (caught: unknown) => {
+        if (live) setProblem(messageOf(caught));
+      },
+    );
     call('notes:list', null).then(
       (list) => {
         if (live) setNotes(list);
@@ -186,10 +350,15 @@ export function BoardScreen({ banner, dataVersion }: BoardScreenProps) {
   return (
     <main className="work-area">
       {banner}
-      <header className="work-header board-header">
+      <header className="work-header">
+        <h1>{m.title}</h1>
+        <p className="muted">{m.lead}</p>
+      </header>
+      <TodaySection today={today} links={links} />
+      <header className="board-header">
         <div>
-          <h1>{m.title}</h1>
-          <p className="muted">{m.lead}</p>
+          <h2>{m.notesTitle}</h2>
+          <p className="muted">{m.notesLead}</p>
         </div>
         <button
           type="button"

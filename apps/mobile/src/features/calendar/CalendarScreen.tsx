@@ -374,7 +374,7 @@ export function CalendarScreen() {
             <Button
               label={m.reviewNow}
               onPress={() => {
-                router.navigate('/');
+                router.navigate('/review');
               }}
             />
           )}

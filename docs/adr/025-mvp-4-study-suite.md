@@ -39,6 +39,13 @@ simulation), **Browser** (desktop two-pane; on Android the import browser), **No
 **Calendar**. The Pomodoro timer is not an area: it sits in the frame of the app and keeps
 running while the user moves between areas. Settings stays where it is.
 
+**The Board as built.** It is the first screen of both apps. It stores nothing: core reads the
+day from the cards, the calendar, the session logs, the simulations and the notebook
+(`viewmodels/board.ts`), and each line leads to the screen that owns the data. On the desktop
+the sticky notes sit under the day; on Android the Board is the first tab, Review the second,
+and the notes are one tap away with the other tools. This moves Review off the first screen of
+the Android prototype of MVP 1, on purpose: the Board offers "Review now" whenever cards are due.
+
 **Identity.**
 
 - Name: Jade StudyBoard, on both apps, the installers and the repository. No "Anki", "Claude"

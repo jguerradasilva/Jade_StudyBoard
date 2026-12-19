@@ -67,11 +67,11 @@ describe('API key setup', () => {
   it('lets the user set the key up later, and does not ask again on the next run', async () => {
     const first = await start();
     await first.page.getByRole('button', { name: 'Set up later' }).click();
-    await first.page.getByRole('heading', { level: 1, name: 'Review' }).waitFor();
+    await first.page.getByRole('heading', { level: 1, name: 'Board' }).waitFor();
     await first.app.close();
 
     const second = await start();
-    await second.page.getByRole('heading', { level: 1, name: 'Review' }).waitFor();
+    await second.page.getByRole('heading', { level: 1, name: 'Board' }).waitFor();
     expect(await second.page.getByRole('heading', { name: 'Connect your' }).count()).toBe(0);
   });
 

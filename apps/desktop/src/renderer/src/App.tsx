@@ -60,11 +60,12 @@ function useApiKeyStatus() {
 export function App() {
   // Every screen reads its texts while it draws: a new language draws them all again (ADR 023).
   useLocale();
-  const [view, setView] = useState<View>({ name: 'review' });
+  // The app opens on the Board, with the work of the day (ADR 025).
+  const [view, setView] = useState<View>({ name: 'board' });
   const [setupClosed, setSetupClosed] = useState(false);
   /** The app got past the key setup in this run. */
   const pastSetup = useRef(false);
-  const lastCardsView = useRef<View>(view);
+  const lastCardsView = useRef<View>({ name: 'review' });
   if (areaOf(view) === 'cards') lastCardsView.current = view;
   /** Goes up on each click of the daily reminder: the review starts again from what is due now. */
   const [reviewRun, setReviewRun] = useState(0);
@@ -314,7 +315,29 @@ export function App() {
         />
       )}
       {view.name === 'stats' && <StatsScreen collections={summary.collections} />}
-      {view.name === 'board' && <BoardScreen banner={banner} dataVersion={dataVersion} />}
+      {view.name === 'board' && (
+        <BoardScreen
+          banner={banner}
+          dataVersion={dataVersion}
+          onReview={() => {
+            setReviewRun((run) => run + 1);
+            setView({ name: 'review' });
+          }}
+          onOpenDrafts={() => {
+            setView({ name: 'drafts' });
+          }}
+          onOpenCalendar={() => {
+            setView({ name: 'calendar' });
+          }}
+          onOpenNotebook={(pageId) => {
+            if (pageId !== null) setNotebookPage(pageId);
+            setView({ name: 'notebook' });
+          }}
+          onNewExam={() => {
+            setView({ name: 'exam' });
+          }}
+        />
+      )}
       {view.name === 'notebook' && (
         <NotebookScreen
           banner={banner}

@@ -31,6 +31,53 @@ const shot = async (page: Page, name: string) => {
 };
 
 describe('Board', () => {
+  it('is the first screen, with the day and the way to each tool', async () => {
+    launched = await launchApp(userData.path);
+    const page = launched.page;
+    await page.getByRole('button', { name: 'Set up later' }).click();
+    await page.getByRole('heading', { level: 1, name: 'Board' }).waitFor();
+    const today = page.getByRole('region', { name: /^Today · / });
+    await today.getByText('cards to study').waitFor();
+    await today.getByText('Nothing planned.', { exact: false }).waitFor();
+    await today.getByText('Notebook: no pages yet').waitFor();
+    await today.getByText('No exam simulation yet').waitFor();
+    // Nothing is due: the Board does not offer a review.
+    expect(await today.getByRole('button', { name: 'Review now' }).count()).toBe(0);
+
+    // The agenda leads to the calendar, where an entry for today is made.
+    await today.getByRole('button', { name: 'Open calendar' }).click();
+    await page.getByRole('heading', { level: 1, name: 'Calendar' }).waitFor();
+    const detail = page.getByRole('complementary', { name: 'Calendar' });
+    await detail.getByRole('button', { name: 'New entry' }).click();
+    const form = detail.getByRole('form', { name: 'Add an entry' });
+    await form.getByLabel('Title').fill('Read chapter 4');
+    await form.getByRole('button', { name: 'Save the entry' }).click();
+    await detail.getByText('Read chapter 4').waitFor();
+
+    await areas(page).getByRole('button', { name: 'Board' }).click();
+    await page
+      .getByRole('list', { name: 'Today' })
+      .getByText('Read chapter 4', { exact: true })
+      .waitFor();
+
+    // The notebook: a page made there is the one the Board offers next.
+    await today.getByRole('button', { name: 'Open notebook' }).click();
+    await page.getByRole('button', { name: 'New page' }).last().click();
+    await page.getByLabel('Page title').fill('Subnets');
+    await page.getByRole('complementary', { name: 'Pages' }).getByText('Subnets').waitFor();
+    await areas(page).getByRole('button', { name: 'Board' }).click();
+    await today.getByText('Notebook: Subnets').waitFor();
+    await shot(page, 'board-home');
+    await today.getByRole('button', { name: 'Open page' }).click();
+    await expect.poll(() => page.getByLabel('Page title').inputValue()).toBe('Subnets');
+
+    // A simulation starts from the cards area, with its panel back in view.
+    await areas(page).getByRole('button', { name: 'Board' }).click();
+    await today.getByRole('button', { name: 'New simulation' }).click();
+    await page.getByRole('heading', { level: 1, name: 'Exam simulation' }).waitFor();
+    await page.getByRole('navigation', { name: 'Sections' }).waitFor();
+  });
+
   it('keeps sticky notes: written, coloured, moved and deleted', async () => {
     const page = await start();
     await areas(page).getByRole('button', { name: 'Board' }).click();

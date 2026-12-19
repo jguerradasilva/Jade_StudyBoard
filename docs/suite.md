@@ -1,0 +1,87 @@
+# Jade StudyBoard: the study suite
+
+What the app is after MVP 4, for someone who has not followed the pull requests. The decisions
+behind each part are in the ADRs named in brackets; `docs/brief.md` stays the source of truth
+for the cards.
+
+## The idea
+
+One app for a study session, with the cards at the centre. A session usually goes: open the
+lesson, read and take notes, turn the lesson into questions, review what is due, and now and
+then sit a mock exam. Before MVP 4 the app covered the questions and the review; the rest
+happened in other windows. The suite brings the rest in, each tool kept small, all of it
+local: no backend, no account, no telemetry, and everything syncs through the same folder as
+the cards.
+
+## The areas
+
+The same five areas on both apps; only the layout changes (a rail on the desktop, tabs and a
+list of tools on Android).
+
+| Area | What it holds |
+| --- | --- |
+| **Board** | The first screen. Today in one place: cards to study, reviews done, minutes of focus, the streak, the agenda of today and what comes next, and shortcuts back to the drafts that wait, the notebook page changed last and the last simulation. Sticky notes sit under it on the desktop and one tap away on Android. It stores nothing of its own. |
+| **Cards** | Everything of MVPs 1 to 3: capture from a page, drafting in the style of the exam, triage of drafts, collections, review with FSRS, stats, readiness by exam domain. Plus the **exam simulation** (ADR 027): choose the collections, the number of questions and the time; a focus mode with no feedback until the end; a report by domain. A simulation never changes the review schedule. |
+| **Browser** | On the desktop, the lesson and an assistant chat side by side (ADR 024), with capture from the lesson pane. On Android, the import browser. |
+| **Notebook** | Pages of typed text with pen, highlighter and eraser on the same sheet, undo and redo (ADR 029). |
+| **Calendar** | Study sessions, exam dates and other entries on a month, next to what each day holds: cards due, reviews done, focus minutes, simulations (ADR 026). |
+
+The **Pomodoro timer** is not an area: it sits in the frame, keeps counting while the user
+moves around, and its finished focus periods feed the Board and the calendar. **Settings**
+holds the language (English and Brazilian Portuguese, ADR 023), the model provider and the
+sync folder.
+
+## Models
+
+Three providers, one at a time, chosen in Settings (ADR 028): Anthropic (Claude), OpenAI
+(ChatGPT) and Google (Gemini). Each works in two ways:
+
+- **API key**, kept only in the system vault. The app lists the models of the account and
+  suggests one.
+- **Chat mode** (ADR 022), for someone with a chat subscription and no API credit: the app
+  writes the prompt, the user pastes it into the chat and pastes the answer back. On the
+  desktop the chat can sit in the second pane of the browser.
+
+The generation profile of the collection goes in every request, whichever the provider.
+
+## Identity
+
+Jade green `#00A86B` as the base colour, the heart drawn by the owner's daughter as the logo
+(traced, never redrawn; `docs/brand/`), and a dark frame around a light work surface, after
+the Adobe apps. Cards keep their look: inside a card, green means the correct answer and
+nothing else.
+
+## What each tool leaves out on purpose
+
+The suite is a set of basic tools, not a replacement for a full editor or planner.
+
+- Notebook: no rich text, images, shapes or handwriting recognition.
+- Calendar: no recurrence, invitations or link to an outside calendar.
+- Sticky notes: plain text, six colours.
+- Exam simulation: multiple choice only, as the cards; no question bank outside the user's own.
+- Browser: no extensions, downloads manager or password manager; sign-in to a site happens on
+  the site, in a session the app cannot read.
+
+## Not verified yet
+
+Stated here so nobody takes them for tested (the pull requests say the same):
+
+- No real request was sent to OpenAI or Gemini: the adapters follow the public documentation
+  and are tested against recorded shapes. Prompt quality was tuned on Claude only.
+- The Android screens of MVP 4 (notebook drawing, provider settings, timer notifications) were
+  type-checked and bundled, not run on a device.
+- The macOS keychain path after the rename, and signing in to the assistant sites inside the
+  study browser.
+
+## What could come next
+
+Candidates, not commitments; each would need its own ADR.
+
+1. A device pass on Android and a first real run against OpenAI and Gemini, to close the list
+   above.
+2. Cards from a notebook page: select text in a page and draft questions from it, with the
+   page as the source.
+3. Study plan: from an exam date in the calendar and the readiness by domain, suggest what to
+   study each day.
+4. Recurring calendar entries.
+5. Images in notebook pages (screenshots of a lesson).

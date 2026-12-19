@@ -45,6 +45,7 @@ import {
   type ChatRelayQueue,
   DRAFT_VIA,
   setDraftVia,
+  getBoardToday,
   adoptSuggestedModel,
   setProvider,
   setProviderModel,
@@ -1240,6 +1241,10 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
         deleteNote(context, id);
         return listNotes(context);
       },
+    },
+    'board:today': {
+      input: noInput,
+      run: () => getBoardToday(context),
     },
     'calendar:month': {
       input: z

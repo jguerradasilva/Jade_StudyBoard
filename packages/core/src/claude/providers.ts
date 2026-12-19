@@ -90,11 +90,21 @@ const PREFERRED: Record<ListedProvider, readonly RegExp[]> = {
 const NOT_FOR_DRAFTING =
   /embed|whisper|tts|audio|realtime|transcribe|image|dall-e|sora|moderation|search|instruct|babbage|davinci|codex|computer-use|aqa|imagen|veo|robotics|live|native|learnlm|gemma/i;
 
+/**
+ * OpenAI serves its `-pro` models (`o3-pro`, `gpt-5.2-pro`) through the Responses API alone, and
+ * the adapter speaks Chat Completions (ADR 028): choosing one would fail every request.
+ */
+const OPENAI_NOT_ON_CHAT = /-pro(-|$)/;
+
 /** The models of a list that can draft, newest first. */
 export function draftingModels(provider: ListedProvider, ids: readonly string[]): string[] {
   const prefix = provider === 'openai' ? /^(gpt-|o\d|chatgpt-)/ : /^gemini-/;
   const kept = ids.filter(
-    (id) => MODEL_ID_PATTERN.test(id) && prefix.test(id) && !NOT_FOR_DRAFTING.test(id),
+    (id) =>
+      MODEL_ID_PATTERN.test(id) &&
+      prefix.test(id) &&
+      !NOT_FOR_DRAFTING.test(id) &&
+      !(provider === 'openai' && OPENAI_NOT_ON_CHAT.test(id)),
   );
   return [...new Set(kept)].sort(newerFirst);
 }

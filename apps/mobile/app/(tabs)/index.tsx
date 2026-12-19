@@ -1,3 +1,4 @@
-import { ReviewScreen } from '../../src/features/review/ReviewScreen';
+// The Board is the first screen (ADR 025).
+import { BoardScreen } from '../../src/features/board/BoardScreen';
 
-export default ReviewScreen;
+export default BoardScreen;
