@@ -450,7 +450,7 @@ function OptionButton({
       </Text>
       {label !== null && (
         <Text style={[styles.markLabel, { color }]}>
-          <Text style={option.mark === 'correct' ? styles.check : null}>
+          <Text style={option.mark === 'correct' ? styles.correctMark : null}>
             {option.mark === 'correct' ? '✓ ' : '✕ '}
           </Text>
           {label}
@@ -590,7 +590,7 @@ const styles = StyleSheet.create({
   },
   optionPressed: { backgroundColor: COLORS.selected },
   correct: { borderColor: COLORS.correct, backgroundColor: COLORS.correctSurface },
-  check: { color: COLORS.correct },
+  correctMark: { color: COLORS.correct },
   wrong: { borderColor: COLORS.wrong, backgroundColor: COLORS.wrongSurface },
   optionText: { flex: 1, fontSize: 16, lineHeight: 22 },
   markLabel: { fontSize: 13, fontWeight: '600' },
