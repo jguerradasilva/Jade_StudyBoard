@@ -43,6 +43,7 @@ import {
   listDrafts,
   MAX_DRAFT_IMAGES,
   MAX_DRAFT_SCREENSHOTS,
+  IMPORT_TOO_LARGE_ISSUE,
   MAX_IMPORT_FILE_BYTES,
   needsDomainConsent,
   parseApiKey,
@@ -749,7 +750,7 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
         if (!opened.ok) {
           return {
             status: 'refused',
-            issues: [`File: is larger than ${String(MAX_IMPORT_FILE_BYTES / 1024 / 1024)} MB.`],
+            issues: [IMPORT_TOO_LARGE_ISSUE],
           };
         }
         const result = importCollection(context, opened.text);

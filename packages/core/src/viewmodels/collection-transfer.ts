@@ -22,6 +22,9 @@ import { listCardSchedules, rebuildCardStates } from '../scheduling/reviews';
 /** The largest file an import reads. A collection of 5,000 cards is far below it. */
 export const MAX_IMPORT_FILE_BYTES = 20 * 1024 * 1024;
 
+/** The problem reported for a file over `MAX_IMPORT_FILE_BYTES`, by core or by an app that did not read it. */
+export const IMPORT_TOO_LARGE_ISSUE = `File: is larger than ${String(MAX_IMPORT_FILE_BYTES / 1024 / 1024)} MB.`;
+
 export interface CollectionExport {
   /** A name for the file, for example `claude-associate-2026-12-19.json`. */
   fileName: string;
@@ -147,7 +150,7 @@ export function importCollection(context: DbContext, text: string): CollectionIm
   if (new TextEncoder().encode(text).length > MAX_IMPORT_FILE_BYTES) {
     return {
       ok: false,
-      issues: [`File: is larger than ${String(MAX_IMPORT_FILE_BYTES / 1024 / 1024)} MB.`],
+      issues: [IMPORT_TOO_LARGE_ISSUE],
     };
   }
   const parsed = parseExportJson(text);

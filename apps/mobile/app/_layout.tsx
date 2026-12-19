@@ -21,6 +21,18 @@ export default function RootLayout() {
             name="settings"
             options={{ headerShown: true, title: 'Settings', headerShadowVisible: false }}
           />
+          <Stack.Screen
+            name="collection/[id]/index"
+            options={{ headerShown: true, title: 'Collection', headerShadowVisible: false }}
+          />
+          <Stack.Screen
+            name="collection/[id]/profile"
+            options={{ headerShown: true, title: 'Generation profile', headerShadowVisible: false }}
+          />
+          <Stack.Screen
+            name="collection/[id]/card/[cardId]"
+            options={{ headerShown: true, title: 'Edit card', headerShadowVisible: false }}
+          />
         </Stack>
       </KeyGate>
     </DatabaseProvider>
