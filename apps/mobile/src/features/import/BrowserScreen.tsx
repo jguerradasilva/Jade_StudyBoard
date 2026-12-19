@@ -81,12 +81,19 @@ type Extracted = { raw: unknown; href: string | null };
 export function BrowserScreen() {
   const context = useDatabase();
   const insets = useSafeAreaInsets();
-  const { collection: collectionId } = useLocalSearchParams<{ collection: string }>();
+  const { collection: collectionId, url: sharedUrl } = useLocalSearchParams<{
+    collection: string;
+    url?: string;
+  }>();
+  // A page another app shared opens first; anything that is not a web address is ignored.
+  const [firstPage] = useState(
+    () => (sharedUrl === undefined ? null : toWebUrl(sharedUrl)) ?? START_PAGE,
+  );
   const webView = useRef<WebViewHandle>(null);
   const pageView = useRef<HostInstance>(null);
   const [address, setAddress] = useState('');
-  const [page, setPage] = useState<{ url: string; title: string }>({ url: START_PAGE, title: '' });
-  const [source, setSource] = useState(START_PAGE);
+  const [page, setPage] = useState<{ url: string; title: string }>({ url: firstPage, title: '' });
+  const [source, setSource] = useState(firstPage);
   const [canGoBack, setCanGoBack] = useState(false);
   const [withScreenshot, setWithScreenshot] = useState(false);
   const [busy, setBusy] = useState(false);

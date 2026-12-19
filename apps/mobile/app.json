@@ -22,6 +22,16 @@
         }
       ],
       "expo-notifications",
+      [
+        "expo-sharing",
+        {
+          "android": {
+            "enabled": true,
+            "singleShareMimeTypes": ["text/plain"],
+            "multipleShareMimeTypes": ["text/plain"]
+          }
+        }
+      ],
       "./plugins/with-backup-rules.js"
     ],
     "experiments": {

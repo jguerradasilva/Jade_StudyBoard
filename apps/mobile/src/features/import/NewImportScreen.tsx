@@ -9,7 +9,7 @@ import {
   type DbContext,
 } from '@jade/core';
 import { Link, router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useDatabase } from '../../db/DatabaseProvider';
@@ -21,6 +21,7 @@ import { COLORS, common, MIN_TOUCH_TARGET, SPACING } from '../../ui/theme';
 import { profileSummary } from '../collections/present';
 import { holdCapture } from './pending';
 import { sentence } from './present';
+import { onShared, takeShared } from './shared';
 
 type Source = 'web' | 'paste';
 
@@ -34,6 +35,25 @@ export function NewImportScreen() {
   const [source, setSource] = useState<Source>('web');
   const [text, setText] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
+  // A page another app shared (F18): the browser opens on it.
+  const [sharedUrl, setSharedUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    const take = () => {
+      const shared = takeShared();
+      if (shared === null) return;
+      if (shared.kind === 'url') {
+        setSharedUrl(shared.url);
+        setSource('web');
+      } else {
+        setText(shared.text);
+        setSource('paste');
+      }
+      setProblem(null);
+    };
+    take();
+    return onShared(take);
+  }, []);
 
   // The collection chosen here, or the first one while none is chosen or it was deleted.
   const collectionId =
@@ -128,11 +148,19 @@ export function NewImportScreen() {
                   Open the page in the app's browser, sign in if the course asks, and capture it.
                   Your sign-in stays in the app's browser for next time.
                 </Text>
+                {sharedUrl !== null && (
+                  <Text style={common.muted} numberOfLines={2}>
+                    Shared page: {sharedUrl}
+                  </Text>
+                )}
                 <Button
-                  label="Open the browser"
+                  label={sharedUrl === null ? 'Open the browser' : 'Open the shared page'}
                   kind="primary"
                   onPress={() => {
-                    router.push({ pathname: '/browser', params: { collection: collection.id } });
+                    const params: Record<string, string> = { collection: collection.id };
+                    if (sharedUrl !== null) params.url = sharedUrl;
+                    setSharedUrl(null);
+                    router.push({ pathname: '/browser', params });
                   }}
                 />
               </View>
