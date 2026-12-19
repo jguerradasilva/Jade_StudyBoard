@@ -137,6 +137,18 @@ describe('Review screen', () => {
     await page.getByText('Done for today. Nothing else is due.').waitFor();
     expect(await sections(page).getByText('cards to review today').count()).toBe(0);
 
+    // Stats (MVP 2): today's two reviews, the first day of a streak, and the chart as a table.
+    await sections(page).getByRole('button', { name: 'Stats' }).click();
+    const tile = (label: string) => page.locator('.stat-tile').filter({ hasText: label });
+    await tile('reviewed today').getByText('2', { exact: true }).waitFor();
+    await tile('day in a row').getByText('1', { exact: true }).waitFor();
+    await tile('due today').getByText('0', { exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Show table' }).click();
+    expect(await page.locator('.stats-table tbody tr').count()).toBe(30);
+    expect(
+      await page.locator('.stats-table tbody tr').last().locator('td').last().textContent(),
+    ).toBe('2');
+
     // The reviews carry the id of this device, kept in a file outside the database.
     const device = JSON.parse(readFileSync(join(userData.path, 'device.json'), 'utf8')) as {
       deviceId: string;

@@ -146,6 +146,14 @@ function DraftTable({
                   <WarningIcon /> Check the source
                 </span>
               )}
+              {draft.similarTo && (
+                <span
+                  className="source-flag"
+                  title={`Asks almost the same as: ${draft.similarTo.question}`}
+                >
+                  <WarningIcon /> Similar card
+                </span>
+              )}
             </td>
             <td className="muted">{draft.card.source.section || '—'}</td>
             <td className="number-column">{draft.card.options.length}</td>
@@ -300,6 +308,12 @@ function DraftEditor({
             <p id={`${id}-excerpt-flag`} className="hint left warning-text">
               This excerpt was not found in the captured text. Check the card against the page
               before keeping it.
+            </p>
+          )}
+          {draft.similarTo && (
+            <p className="hint left warning-text">
+              Asks almost the same as “{draft.similarTo.question}”. Keep it only if it adds
+              something.
             </p>
           )}
         </div>

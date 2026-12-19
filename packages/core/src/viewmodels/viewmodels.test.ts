@@ -355,6 +355,24 @@ describe('draft triage', () => {
     expect(listCapturesWithDrafts(context)).toMatchObject([{ id: capture.id, draftCount: 3 }]);
   });
 
+  it('points a draft at a saved card or an earlier draft that asks almost the same', () => {
+    const { context, collection, capture } = triageSetup();
+    const logDraft = draft('What does a review log record?', 'A review log records the rating');
+    const [saved] = createCards(context, collection.id, [
+      { ...logDraft, source: { ...logDraft.source, url: null } },
+    ]);
+    addDrafts(context, capture.id, [
+      draft('What does Again do?', 'Rating a card Again sends it back'),
+    ]);
+    const state = createDraftTriage({ context, captureId: capture.id }).getState();
+    expect(state.drafts.map((entry) => entry.similarTo?.cardId ?? null)).toEqual([
+      saved?.id,
+      null,
+      null,
+      state.drafts[1]?.id,
+    ]);
+  });
+
   it('keeps, discards and resets a draft, and remembers it', () => {
     const { triage, stored, context, capture } = triageSetup();
     const [first, second, third] = stored.map((entry) => entry.id);

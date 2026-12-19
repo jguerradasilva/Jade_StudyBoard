@@ -12,3 +12,5 @@ export * from './card-form';
 export * from './profile-form';
 export * from './drafting';
 export * from './sync-folder';
+export * from './stats';
+export * from './duplicates';
