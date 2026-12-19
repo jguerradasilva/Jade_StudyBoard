@@ -4,6 +4,8 @@ appId: io.github.jguerradasilva.jadeflashcards
 ---
 - launchApp:
     clearState: true
+- assertVisible: 'Connect your Anthropic API key'
+- tapOn: 'Later'
 - assertVisible: 'Review'
 - assertVisible: 'Nothing to review today'
 - tapOn: 'Collections'

@@ -33,3 +33,4 @@ First ADRs to write: 001 build strategy (D16, D17), 002 monorepo and core bounda
 | [008](008-collection-import-semantics.md) | Collection import semantics | proposed |
 | [009](009-device-preferences-and-daily-reminder.md) | Device preferences and the daily reminder | proposed |
 | [010](010-android-app-shell.md) | Android app shell | proposed |
+| [011](011-android-backup-rules.md) | Android backup rules | proposed |
