@@ -1,7 +1,14 @@
 // The rail of the frame (ADR 025): one button per area of the suite, the same on every screen.
 import type { ReactNode } from 'react';
 
-import { BoardIcon, BrowserIcon, CalendarIcon, CardsIcon, SettingsIcon } from './icons';
+import {
+  BoardIcon,
+  BrowserIcon,
+  CalendarIcon,
+  CardsIcon,
+  NotebookIcon,
+  SettingsIcon,
+} from './icons';
 import { t } from './i18n';
 import { Logo } from './Logo';
 import type { Area } from './view';
@@ -10,6 +17,7 @@ const AREAS: readonly { area: Area; icon: () => ReactNode }[] = [
   { area: 'board', icon: BoardIcon },
   { area: 'cards', icon: CardsIcon },
   { area: 'browser', icon: BrowserIcon },
+  { area: 'notebook', icon: NotebookIcon },
   { area: 'calendar', icon: CalendarIcon },
 ];
 

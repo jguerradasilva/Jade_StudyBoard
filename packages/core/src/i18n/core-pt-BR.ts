@@ -195,5 +195,17 @@ export const corePtBR: CoreMessages = {
     },
     noteGone: 'Esta nota não existe mais.',
     eventGone: 'Este compromisso não existe mais.',
+    untitledPage: 'Página sem título',
+    pageGone: 'Esta página não existe mais.',
+    inkTools: { pen: 'Caneta', highlighter: 'Marca-texto' },
+    inkColors: {
+      ink: 'Preto',
+      red: 'Vermelho',
+      blue: 'Azul',
+      green: 'Verde',
+      yellow: 'Amarelo',
+      pink: 'Rosa',
+    },
+    inkSizes: { fine: 'Fino', medium: 'Médio', thick: 'Grosso' },
   },
 };

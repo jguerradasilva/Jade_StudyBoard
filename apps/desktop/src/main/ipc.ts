@@ -104,6 +104,13 @@ import {
   LOCALES,
   setLanguage,
   setLocale,
+  createPage,
+  deletePage,
+  getPage,
+  listPages,
+  MAX_PAGE_TEXT_LENGTH,
+  savePage,
+  strokeSchema,
 } from '@jade/core';
 import { z } from 'zod';
 
@@ -1201,6 +1208,42 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
       run: ({ id }) => {
         deleteEvent(context, id);
         return null;
+      },
+    },
+    'notebook:list': { input: noInput, run: () => listPages(context) },
+    'notebook:get': {
+      input: z.strictObject({ id: recordId }),
+      run: ({ id }) => getPage(context, id),
+    },
+    'notebook:create': {
+      input: noInput,
+      run: () => {
+        const page = createPage(context);
+        return { page, pages: listPages(context) };
+      },
+    },
+    'notebook:save': {
+      input: z.strictObject({
+        id: recordId,
+        // The core trims the title and checks its length.
+        title: z.string().max(1000).optional(),
+        text: z.string().max(MAX_PAGE_TEXT_LENGTH).optional(),
+        strokes: z.array(strokeSchema).max(STUDY_LIMITS.maxStrokesPerPage).optional(),
+      }),
+      run: ({ id, title, text, strokes }) => {
+        const page = savePage(context, id, {
+          ...(title === undefined ? {} : { title }),
+          ...(text === undefined ? {} : { text }),
+          ...(strokes === undefined ? {} : { strokes }),
+        });
+        return { page, pages: listPages(context) };
+      },
+    },
+    'notebook:delete': {
+      input: z.strictObject({ id: recordId }),
+      run: ({ id }) => {
+        deletePage(context, id);
+        return listPages(context);
       },
     },
     'review:openSource': {

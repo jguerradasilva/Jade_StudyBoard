@@ -27,20 +27,44 @@ export async function allowPomodoroNotice(): Promise<boolean> {
   return (await requestPermissionsAsync()).granted;
 }
 
-/** Schedules the notice for the end of the running phase, in place of any earlier one. */
-export async function schedulePomodoroNotice(
-  at: Date,
-  notice: { title: string; body: string },
-): Promise<void> {
-  await cancelScheduledNotificationAsync(IDENTIFIER);
-  if (!(await getPermissionsAsync()).granted) return;
-  await scheduleNotificationAsync({
-    identifier: IDENTIFIER,
-    content: { title: notice.title, body: notice.body },
-    trigger: { type: SchedulableTriggerInputTypes.DATE, date: at, channelId: CHANNEL },
-  });
+interface Notice {
+  title: string;
+  body: string;
 }
 
-export async function cancelPomodoroNotice(): Promise<void> {
-  await cancelScheduledNotificationAsync(IDENTIFIER);
+/** What the app last asked for: a notice at a moment, or none. */
+let wanted: { at: Date; notice: Notice } | null = null;
+let queue: Promise<void> = Promise.resolve();
+
+/**
+ * Brings the phone to what was last asked for. One at a time: each step waits on the phone
+ * more than once, and a cancel that overtook a schedule would leave the old notice in place.
+ */
+function settle(): Promise<void> {
+  const step = queue.then(async () => {
+    // Read here, not when asked: a step that waited its turn applies the latest wish.
+    const target = wanted;
+    await cancelScheduledNotificationAsync(IDENTIFIER);
+    if (!target) return;
+    if (!(await getPermissionsAsync()).granted) return;
+    await scheduleNotificationAsync({
+      identifier: IDENTIFIER,
+      content: { title: target.notice.title, body: target.notice.body },
+      trigger: { type: SchedulableTriggerInputTypes.DATE, date: target.at, channelId: CHANNEL },
+    });
+  });
+  // A failed step does not stop the ones after it.
+  queue = step.catch(() => undefined);
+  return step;
+}
+
+/** Schedules the notice for the end of the running phase, in place of any earlier one. */
+export function schedulePomodoroNotice(at: Date, notice: Notice): Promise<void> {
+  wanted = { at, notice };
+  return settle();
+}
+
+export function cancelPomodoroNotice(): Promise<void> {
+  wanted = null;
+  return settle();
 }

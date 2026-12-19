@@ -18,11 +18,14 @@ import type {
   FsrsState,
   GenerationProfile,
   NoteColor,
+  NotebookPage,
+  PageSummary,
   PomodoroSettings,
   PomodoroState,
   Rating,
   ReviewState,
   StickyNote,
+  Stroke,
   StudyStats,
   CollectionReadiness,
   SyncStatus,
@@ -378,6 +381,18 @@ export interface IpcContract {
     output: { ok: true; event: CalendarEvent } | { ok: false; errors: EventFormErrors };
   };
   'calendar:deleteEvent': { input: { id: string }; output: null };
+  /** The pages of the notebook, first to last (ADR 029). */
+  'notebook:list': { input: null; output: PageSummary[] };
+  /** A page with its text and ink. Null when it is gone. */
+  'notebook:get': { input: { id: string }; output: NotebookPage | null };
+  /** A new empty page, placed last. */
+  'notebook:create': { input: null; output: { page: NotebookPage; pages: PageSummary[] } };
+  /** Saves what changed: the title, the text or the ink. */
+  'notebook:save': {
+    input: { id: string; title?: string; text?: string; strokes?: Stroke[] };
+    output: { page: NotebookPage; pages: PageSummary[] };
+  };
+  'notebook:delete': { input: { id: string }; output: PageSummary[] };
 }
 
 export const POMODORO_ACTIONS = ['start', 'pause', 'reset', 'skip'] as const;
@@ -473,6 +488,11 @@ const CHANNELS: Record<IpcChannel, true> = {
   'calendar:month': true,
   'calendar:saveEvent': true,
   'calendar:deleteEvent': true,
+  'notebook:list': true,
+  'notebook:get': true,
+  'notebook:create': true,
+  'notebook:save': true,
+  'notebook:delete': true,
 };
 
 export const IPC_CHANNELS = Object.keys(CHANNELS) as IpcChannel[];

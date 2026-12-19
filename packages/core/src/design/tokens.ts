@@ -57,6 +57,13 @@ export const COLORS = {
   noteBlue: '#D9E9FB',
   notePink: '#FBD9E5',
   noteGray: '#E8EAEE',
+  /** The paper of a notebook page and the ink of its pens (ADR 029). Black ink is `text`. */
+  paper: '#FFFFFF',
+  inkRed: '#D92D20',
+  inkBlue: '#1F5FD1',
+  inkGreen: '#00A86B',
+  inkYellow: '#F5C400',
+  inkPink: '#E0468A',
 } as const;
 
 export type ColorToken = keyof typeof COLORS;
@@ -68,6 +75,16 @@ export const NOTE_PAPER = {
   blue: 'noteBlue',
   pink: 'notePink',
   gray: 'noteGray',
+} as const satisfies Record<string, ColorToken>;
+
+/** The colour of each ink a notebook page can hold (ADR 029). */
+export const INK_PAINT = {
+  ink: 'text',
+  red: 'inkRed',
+  blue: 'inkBlue',
+  green: 'inkGreen',
+  yellow: 'inkYellow',
+  pink: 'inkPink',
 } as const satisfies Record<string, ColorToken>;
 
 /** Corner radii, in density-independent pixels. */

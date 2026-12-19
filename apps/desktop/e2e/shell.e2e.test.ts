@@ -45,6 +45,7 @@ describe('desktop shell', () => {
       'Board',
       'Cards',
       'Browser',
+      'Notebook',
       'Calendar',
       '25:00',
       'Settings',
