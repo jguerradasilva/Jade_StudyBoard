@@ -178,6 +178,43 @@ function ApiKeySection({ keyStatus, onKeyChanged }: ApiKeyProps) {
   );
 }
 
+/** With the API key, or through the Claude chat by copy and paste (ADR 022). */
+function DraftViaSection({
+  preferences,
+  onChange,
+}: {
+  preferences: PreferencesView;
+  onChange: (via: PreferencesView['draftVia']) => void;
+}) {
+  return (
+    <section className="card" aria-labelledby="draft-via-heading">
+      <h2 id="draft-via-heading">How Jade asks Claude</h2>
+      <fieldset className="choice-list">
+        <legend className="visually-hidden">How Jade asks Claude</legend>
+        {preferences.vias.map((via) => (
+          <label key={via.id} className="check-line">
+            <input
+              type="radio"
+              name="draft-via"
+              value={via.id}
+              checked={preferences.draftVia === via.id}
+              onChange={() => {
+                onChange(via.id);
+              }}
+            />
+            <span>{via.label}</span>
+          </label>
+        ))}
+      </fieldset>
+      <p className="muted">
+        {preferences.draftVia === 'chat'
+          ? 'For each request Jade shows a prompt: paste it into a chat with Claude, then paste Claude’s answer back. No API key and no extra cost beyond your Claude plan. Images and screenshots are left out.'
+          : 'Jade sends each request to the Claude API with your key. You pay Anthropic for what you use.'}
+      </p>
+    </section>
+  );
+}
+
 function ModelSection({
   preferences,
   onChange,
@@ -416,7 +453,6 @@ export function SettingsScreen(props: SettingsScreenProps) {
   return (
     <div className="settings">
       <SyncSection sync={props.sync} />
-      <ApiKeySection keyStatus={props.keyStatus} onKeyChanged={props.onKeyChanged} />
       {problem && (
         <p className="notice warning" role="alert">
           <WarningIcon />
@@ -424,13 +460,32 @@ export function SettingsScreen(props: SettingsScreenProps) {
         </p>
       )}
       {preferences && (
+        <DraftViaSection
+          preferences={preferences}
+          onChange={(via) => {
+            save(
+              { ...preferences, draftVia: via },
+              call('preferences:setDraftVia', { via }).finally(props.onKeyChanged),
+            );
+          }}
+        />
+      )}
+      {preferences?.draftVia !== 'chat' && (
+        <ApiKeySection keyStatus={props.keyStatus} onKeyChanged={props.onKeyChanged} />
+      )}
+      {preferences && (
         <>
-          <ModelSection
-            preferences={preferences}
-            onChange={(model) => {
-              save({ ...preferences, draftModel: model }, call('preferences:setModel', { model }));
-            }}
-          />
+          {preferences.draftVia === 'api' && (
+            <ModelSection
+              preferences={preferences}
+              onChange={(model) => {
+                save(
+                  { ...preferences, draftModel: model },
+                  call('preferences:setModel', { model }),
+                );
+              }}
+            />
+          )}
           <ReminderSection
             reminder={preferences.reminder}
             onChange={(reminder) => {

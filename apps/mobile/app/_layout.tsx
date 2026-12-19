@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 
 import { DatabaseProvider } from '../src/db/DatabaseProvider';
 import { KeyGate } from '../src/features/api-key/KeyGate';
+import { ChatPromptSheet } from '../src/features/chat/ChatPromptSheet';
 import { useReminderSchedule } from '../src/features/settings/useReminderSchedule';
 import { useSyncInBackground } from '../src/features/settings/useSyncInBackground';
 import { COLORS } from '../src/ui/theme';
@@ -19,6 +20,7 @@ export default function RootLayout() {
     <DatabaseProvider>
       <Background />
       <StatusBar style="dark" />
+      <ChatPromptSheet />
       <KeyGate>
         <Stack
           screenOptions={{

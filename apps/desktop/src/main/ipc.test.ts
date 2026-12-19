@@ -1,5 +1,6 @@
 import {
   addDrafts,
+  createChatRelayQueue,
   captureFromText,
   ClaudeError,
   createCards,
@@ -203,6 +204,8 @@ function setup(
   const syncFolders = Object.assign(new Map<string, Map<string, string>>(), {
     picked: null as string | null,
   });
+  const chat = createChatRelayQueue();
+  const clipboard: string[] = [];
   const files = {
     saved: new Map<string, CaptureFileSet>(),
     failWith: null as Error | null,
@@ -275,8 +278,14 @@ function setup(
       describeError: () => 'The sync folder could not be read or written.',
     }),
     pickFolder: () => Promise.resolve(syncFolders.picked),
+    chat,
+    writeClipboard: (text) => {
+      clipboard.push(text);
+    },
   });
   return {
+    chat,
+    clipboard,
     syncFolders,
     handlers,
     files,
@@ -400,7 +409,7 @@ describe('API key calls', () => {
     const dispatch = createIpcDispatcher(setup().handlers);
     expect(await dispatch('apiKey:status', null)).toEqual({
       ok: true,
-      value: { hasKey: false, storage: 'vault', setupPostponed: false },
+      value: { hasKey: false, storage: 'vault', setupPostponed: false, draftVia: 'api' },
     });
   });
 
@@ -494,7 +503,7 @@ describe('API key calls', () => {
     expect(await dispatch('apiKey:postponeSetup', null)).toEqual({ ok: true, value: null });
     expect(await dispatch('apiKey:status', null)).toEqual({
       ok: true,
-      value: { hasKey: false, storage: 'session', setupPostponed: true },
+      value: { hasKey: false, storage: 'session', setupPostponed: true, draftVia: 'api' },
     });
   });
 
@@ -520,6 +529,11 @@ describe('preference calls', () => {
         models: [
           { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5' },
           { id: 'claude-opus-5-5', label: 'Claude Opus 5.5' },
+        ],
+        draftVia: 'api',
+        vias: [
+          { id: 'api', label: 'Anthropic API key' },
+          { id: 'chat', label: 'Claude chat (copy and paste)' },
         ],
         reminder: { enabled: false, time: '09:00' },
       },
@@ -862,6 +876,48 @@ describe('draft calls', () => {
     expect(test.fake.requests[1]?.model).toBe('claude-opus-5-5');
   });
 
+  it('drafts through the Claude chat without a key, with the answer pasted back (ADR 022)', async () => {
+    const test = setup();
+    const { dispatch, create } = await ready(test);
+    test.vault.key = null;
+    await dispatch('preferences:setDraftVia', { via: 'chat' });
+    const drafting = create();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const pending = test.chat.getState().pending;
+    expect(pending?.text).toContain('Scenario questions in the style of the entrance exam.');
+    // The chat mode carries text only.
+    expect(pending?.leftOutImages).toBe(0);
+    expect(await dispatch('clipboard:write', { text: pending?.text ?? '' })).toEqual({
+      ok: true,
+      value: null,
+    });
+    expect(test.clipboard).toEqual([pending?.text]);
+    expect(await dispatch('chat:answer', { text: 'Which topic?' })).toMatchObject({
+      ok: true,
+      value: { ok: false },
+    });
+    const pasted = '```json\n' + JSON.stringify({ cards: [card(IN_PAGE)] }) + '\n```';
+    expect(await dispatch('chat:answer', { text: pasted })).toEqual({
+      ok: true,
+      value: { ok: true },
+    });
+    expect(await drafting).toMatchObject({ ok: true, draftCount: 1 });
+    expect(test.fake.requests).toHaveLength(0);
+    expect(test.keysUsed).toEqual([]);
+  });
+
+  it('cancels a prompt waiting for the Claude chat', async () => {
+    const test = setup();
+    const { dispatch, create } = await ready(test);
+    await dispatch('preferences:setDraftVia', { via: 'chat' });
+    const drafting = create();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(test.chat.getState().pending).not.toBeNull();
+    await dispatch('drafts:cancel', null);
+    expect(await drafting).toMatchObject({ ok: false, kind: 'cancelled' });
+    expect(test.chat.getState().pending).toBeNull();
+  });
+
   it('gives the ranges and defaults of an import from core', async () => {
     const dispatch = createIpcDispatcher(setup().handlers);
     expect(await dispatch('drafts:options', null)).toEqual({
@@ -1009,7 +1065,7 @@ describe('draft calls', () => {
     expect(await create()).toEqual({
       ok: false,
       kind: 'missing-key',
-      message: 'Add your Anthropic API key in Settings first.',
+      message: 'Add your Anthropic API key in Settings, or choose the Claude chat there.',
     });
     expect(test.fake.requests).toEqual([]);
     expect(listCapturesWithDrafts(test.context)).toEqual([]);

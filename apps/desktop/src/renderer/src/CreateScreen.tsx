@@ -839,7 +839,7 @@ export function CreateScreen({
             <p className="notice warning">
               <WarningIcon />
               <span>
-                Drafting needs your Anthropic API key.{' '}
+                Drafting needs your Anthropic API key, or the Claude chat chosen in Settings.{' '}
                 <button type="button" className="text-link inline" onClick={onOpenSettings}>
                   Open Settings
                 </button>

@@ -1,6 +1,10 @@
 // The model that drafts on this phone (F1) and the daily reminder (F21). Both belong to this
 // device and are never synced (ADR 009); their rules and defaults are core's.
 import {
+  DRAFT_VIA,
+  DRAFT_VIA_LABELS,
+  setDraftVia,
+  type DraftVia,
   DRAFT_MODEL_LABELS,
   DRAFT_MODELS,
   getDevicePreferences,
@@ -17,6 +21,35 @@ import { Button, Field, Segmented, Status } from '../../ui/controls';
 import { COLORS, common, SPACING } from '../../ui/theme';
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** With the API key, or through the Claude chat by copy and paste (ADR 022). */
+export function DraftViaSection({
+  value,
+  onChange,
+}: {
+  value: DraftVia;
+  onChange: (value: DraftVia) => void;
+}) {
+  const context = useDatabase();
+  return (
+    <View style={common.card}>
+      <Text style={common.heading}>How Jade asks Claude</Text>
+      <Segmented
+        legend="Ask Claude with"
+        value={value}
+        choices={DRAFT_VIA.map((via) => [via, DRAFT_VIA_LABELS[via]] as const)}
+        onChange={(via) => {
+          onChange(setDraftVia(context, via).draftVia);
+        }}
+      />
+      <Text style={common.muted}>
+        {value === 'chat'
+          ? 'For each request Jade gives you a prompt to share with the Claude app; you paste the answer back. No API key and no cost beyond your Claude plan. Images are left out.'
+          : 'Jade sends each request to the Claude API with your key. You pay Anthropic for what you use.'}
+      </Text>
+    </View>
+  );
+}
 
 export function ModelSection() {
   const context = useDatabase();

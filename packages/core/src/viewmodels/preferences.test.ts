@@ -9,6 +9,7 @@ import {
   DEFAULT_REMINDER,
   getDevicePreferences,
   setDraftModel,
+  setDraftVia,
   planReminder,
   planReminders,
   setReminder,
@@ -47,6 +48,7 @@ describe('device preferences', () => {
     const { context } = createTestDatabase();
     expect(getDevicePreferences(context)).toEqual({
       draftModel: DEFAULT_DRAFT_MODEL,
+      draftVia: 'api',
       reminder: DEFAULT_REMINDER,
     });
     expect(DEFAULT_REMINDER.enabled).toBe(false);
@@ -57,6 +59,14 @@ describe('device preferences', () => {
     expect(setDraftModel(context, 'claude-opus-5-5').draftModel).toBe('claude-opus-5-5');
     expect(() => setDraftModel(context, 'some-other-model')).toThrow();
     expect(getDevicePreferences(context).draftModel).toBe('claude-opus-5-5');
+  });
+
+  it('drafts with the API key or through the Claude chat, and refuses anything else', () => {
+    const { context } = createTestDatabase();
+    expect(setDraftVia(context, 'chat').draftVia).toBe('chat');
+    expect(() => setDraftVia(context, 'email')).toThrow();
+    expect(getDevicePreferences(context).draftVia).toBe('chat');
+    expect(setDraftVia(context, 'api').draftVia).toBe('api');
   });
 
   it('keeps a reminder time on a 24-hour clock and refuses anything else', () => {

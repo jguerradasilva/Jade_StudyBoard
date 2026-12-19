@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import {
   COLORS,
+  createChatRelayQueue,
   createFolderSyncer,
   createSdkClaudeApi,
   DatabaseTooNewError,
@@ -14,6 +15,7 @@ import {
 import {
   app,
   BrowserWindow,
+  clipboard,
   dialog,
   ipcMain,
   Notification,
@@ -218,10 +220,19 @@ function start(): void {
     },
   });
   syncer = folderSyncer;
+  // The chat mode (ADR 022): a prompt waiting for the Claude chat is shown by the window.
+  const chat = createChatRelayQueue();
+  chat.subscribe(({ pending }) => {
+    sendToWindow('chat:prompt', pending);
+  });
   const handlers = createIpcHandlers({
     context,
     deviceId,
     syncer: folderSyncer,
+    chat,
+    writeClipboard: (text) => {
+      void clipboard.writeText(text);
+    },
     pickFolder: async () => {
       const parent = mainWindow;
       const options = { properties: ['openDirectory' as const, 'createDirectory' as const] };

@@ -20,6 +20,10 @@ import {
   domainOf,
   DRAFT_DECISIONS,
   createDrafter,
+  type ChatRelayQueue,
+  DRAFT_VIA,
+  DRAFT_VIA_LABELS,
+  setDraftVia,
   draftFromCapture,
   editCard,
   regenerateDrafts,
@@ -128,6 +132,10 @@ export interface IpcServices {
   syncer: FolderSyncer;
   /** Asks for a folder with the system dialog. Null when the user cancelled. */
   pickFolder: () => Promise<string | null>;
+  /** The prompt waiting for the Claude chat, in the chat mode (ADR 022). */
+  chat: ChatRelayQueue;
+  /** Puts a text on the system clipboard. */
+  writeClipboard: (text: string) => void;
 }
 
 /** A capture waiting in the main process for the user to keep or drop it. */
@@ -244,15 +252,25 @@ const MAX_ADDRESS_LENGTH = 4096;
 const MAX_COORDINATE = 100_000;
 const coordinate = z.number().min(-MAX_COORDINATE).max(MAX_COORDINATE);
 
+/** Far more than an answer of the most cards a request asks for, in pretty-printed JSON. */
+const MAX_CHAT_ANSWER_LENGTH = 1_000_000;
+/** Room for a prompt with the longest page a capture keeps. */
+const MAX_CLIPBOARD_LENGTH = 4_000_000;
+
 export function createIpcHandlers(services: IpcServices): IpcHandlers {
   const { context, appInfo, keyVault, createClaudeApi, openExternal, captureBrowser } = services;
   const { captureFiles, thumbnailOf, reportError, deviceId, random, userFiles } = services;
-  const { syncer, pickFolder } = services;
+  const { syncer, pickFolder, chat, writeClipboard } = services;
 
   // The last capture, with its image bytes, until the user keeps or discards it. One at a time:
   // a new capture replaces the one before.
   let pending: PendingCapture | null = null;
-  const drafter = createDrafter({ context, readKey: () => keyVault.read(), createClaudeApi });
+  const drafter = createDrafter({
+    context,
+    readKey: () => keyVault.read(),
+    createClaudeApi,
+    chat,
+  });
 
   // One review at a time. The session holds the card on show and the order of its options; the
   // interface gets the answer and the explanation only in the state that follows an answer.
@@ -337,6 +355,7 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
         hasKey: await keyVault.has(),
         storage: await keyVault.storage(),
         setupPostponed: getSetting(context, KEY_SETUP_POSTPONED, z.boolean()) ?? false,
+        draftVia: getDevicePreferences(context).draftVia,
       }),
     },
     'apiKey:save': {
@@ -386,6 +405,24 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
       run: (reminder) => {
         setReminder(context, reminder);
         return preferencesOf(context);
+      },
+    },
+    'preferences:setDraftVia': {
+      input: z.strictObject({ via: z.enum(DRAFT_VIA) }),
+      run: ({ via }) => {
+        setDraftVia(context, via);
+        return preferencesOf(context);
+      },
+    },
+    'chat:answer': {
+      input: z.strictObject({ text: z.string().max(MAX_CHAT_ANSWER_LENGTH) }),
+      run: ({ text }) => chat.answer(text),
+    },
+    'clipboard:write': {
+      input: z.strictObject({ text: z.string().max(MAX_CLIPBOARD_LENGTH) }),
+      run: ({ text }) => {
+        writeClipboard(text);
+        return null;
       },
     },
     'stats:get': {
@@ -917,9 +954,11 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
 }
 
 function preferencesOf(context: DbContext): PreferencesView {
-  const { draftModel, reminder } = getDevicePreferences(context);
+  const { draftModel, draftVia, reminder } = getDevicePreferences(context);
   return {
     draftModel,
+    draftVia,
+    vias: DRAFT_VIA.map((id) => ({ id, label: DRAFT_VIA_LABELS[id] })),
     models: DRAFT_MODELS.map((id) => ({ id, label: DRAFT_MODEL_LABELS[id] })),
     reminder,
   };

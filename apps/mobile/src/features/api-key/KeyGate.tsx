@@ -1,5 +1,5 @@
 // Shows the first-run key screen until a key is stored or the user chose "Later".
-import { getSetting, setSetting } from '@jade/core';
+import { getDevicePreferences, getSetting, setDraftVia, setSetting } from '@jade/core';
 import { useState, type ReactNode } from 'react';
 import { z } from 'zod';
 
@@ -15,11 +15,16 @@ export function KeyGate({ children }: { children: ReactNode }) {
   const [postponed, setPostponed] = useState(
     () => getSetting(context, KEY_SETUP_POSTPONED, z.boolean()) ?? false,
   );
+  const [inChat, setInChat] = useState(() => getDevicePreferences(context).draftVia === 'chat');
   if (hasKey === null) return null;
-  if (!hasKey && !postponed) {
+  // In the chat mode no key is needed (ADR 022).
+  if (!hasKey && !postponed && !inChat) {
     return (
       <ApiKeySetup
         onDone={refresh}
+        onUseChat={() => {
+          setInChat(setDraftVia(context, 'chat').draftVia === 'chat');
+        }}
         onLater={() => {
           setSetting(context, KEY_SETUP_POSTPONED, true);
           setPostponed(true);

@@ -91,6 +91,8 @@ export interface ApiKeyStatus {
   storage: 'vault' | 'session';
   /** The user chose to set the key up later: the app does not ask again at start-up. */
   setupPostponed: boolean;
+  /** How this computer asks Claude: in the chat mode no key is needed (ADR 022). */
+  draftVia: 'api' | 'chat';
 }
 
 /** The result of checking a key with the API. `kind` says what to offer next. */
@@ -100,6 +102,8 @@ export type ApiKeyCheck =
 /** Pages the app may open in the system browser. The renderer picks a name, never a URL. */
 export const EXTERNAL_LINKS = {
   'create-api-key': 'https://console.anthropic.com/settings/keys',
+  /** A new chat with Claude, for the chat mode (ADR 022). */
+  'claude-chat': 'https://claude.ai/new',
 } as const;
 
 export type ExternalLink = keyof typeof EXTERNAL_LINKS;
@@ -112,6 +116,10 @@ export interface ReminderPreference {
 
 export interface PreferencesView {
   draftModel: string;
+  /** How this computer asks Claude (ADR 022). */
+  draftVia: 'api' | 'chat';
+  /** The ways to ask Claude, with their labels. */
+  vias: { id: 'api' | 'chat'; label: string }[];
   /** The tested models, the default first. */
   models: { id: string; label: string }[];
   reminder: ReminderPreference;
@@ -135,6 +143,14 @@ export interface IpcContract {
   /** Only a model from the tested list. */
   'preferences:setModel': { input: { model: string }; output: PreferencesView };
   'preferences:setReminder': { input: ReminderPreference; output: PreferencesView };
+  'preferences:setDraftVia': { input: { via: 'api' | 'chat' }; output: PreferencesView };
+  /**
+   * The answer the user pasted from the Claude chat, for the prompt on show (ADR 022). Refused
+   * with a message, the prompt kept, when it is not the asked JSON.
+   */
+  'chat:answer': { input: { text: string }; output: { ok: true } | { ok: false; message: string } };
+  /** Puts a text on the system clipboard: the prompt for the Claude chat. */
+  'clipboard:write': { input: { text: string }; output: null };
   /** Study statistics of one collection, or of all with null (MVP 2). */
   'stats:get': { input: { collectionId: string | null }; output: StudyStats };
   /** Readiness and coverage by the exam domains of the collection's profile (MVP 3). */
@@ -274,6 +290,9 @@ const CHANNELS: Record<IpcChannel, true> = {
   'preferences:get': true,
   'preferences:setModel': true,
   'preferences:setReminder': true,
+  'preferences:setDraftVia': true,
+  'chat:answer': true,
+  'clipboard:write': true,
   'stats:get': true,
   'stats:readiness': true,
   'sync:status': true,
@@ -347,6 +366,8 @@ export interface IpcEvents {
   'reminder:clicked': null;
   /** A sync ran: the data may have changed. */
   'sync:changed': SyncView;
+  /** A prompt waits to be copied to the Claude chat, or none does any more (ADR 022). */
+  'chat:prompt': { id: number; text: string; leftOutImages: number } | null;
 }
 
 export type IpcEvent = keyof IpcEvents;
@@ -355,6 +376,7 @@ const EVENTS: Record<IpcEvent, true> = {
   'capture:stateChanged': true,
   'reminder:clicked': true,
   'sync:changed': true,
+  'chat:prompt': true,
 };
 
 export function isIpcEvent(value: unknown): value is IpcEvent {

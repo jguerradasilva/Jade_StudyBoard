@@ -11,7 +11,9 @@ import {
 import { ClaudeError } from '../claude/errors';
 import { createTestDatabase } from '../testing/db';
 import { createFakeClaudeApi, makeResponse } from '../testing/fake-claude';
+import { createChatRelayQueue } from './chat-relay';
 import { checkCaptureQuality, createDrafter, draftFromCapture, regenerateDrafts } from './drafting';
+import { setDraftVia } from './preferences';
 
 const PAGE = [
   'A review log records the rating you gave and the time of the review.',
@@ -106,6 +108,77 @@ describe('draftFromCapture', () => {
     const test = setup([]);
     deleteCollection(test.context, test.collection.id);
     await expect(draftFromCapture(test.context, test.drafter, test.job)).rejects.toThrow();
+  });
+});
+
+describe('the chat mode (ADR 022)', () => {
+  function chatSetup() {
+    const test = setup([], null);
+    const queue = createChatRelayQueue();
+    const drafter = createDrafter({
+      context: test.context,
+      readKey: () => Promise.reject(new Error('the key is not read in the chat mode')),
+      createClaudeApi: () => test.fake.api,
+      chat: queue,
+    });
+    return { ...test, queue, drafter };
+  }
+
+  it('drafts from the answer pasted back, without a key', async () => {
+    const test = chatSetup();
+    setDraftVia(test.context, 'chat');
+    const running = draftFromCapture(test.context, test.drafter, test.job);
+    await Promise.resolve();
+    await Promise.resolve();
+    const pending = test.queue.getState().pending;
+    expect(pending?.text).toContain('<generation_profile>');
+    expect(test.queue.answer(JSON.stringify({ cards: [card('What does a log keep?')] }))).toEqual({
+      ok: true,
+    });
+    const result = await running;
+    expect(result).toMatchObject({ ok: true, draftCount: 1 });
+    if (result.ok) expect(listDrafts(test.context, result.captureId)).toHaveLength(1);
+    expect(test.fake.requests).toHaveLength(0);
+  });
+
+  it('ends as cancelled when the drafter is cancelled', async () => {
+    const test = chatSetup();
+    setDraftVia(test.context, 'chat');
+    const running = draftFromCapture(test.context, test.drafter, test.job);
+    await Promise.resolve();
+    await Promise.resolve();
+    test.drafter.cancel();
+    await expect(running).resolves.toMatchObject({ ok: false, kind: 'cancelled' });
+    expect(listCapturesWithDrafts(test.context)).toHaveLength(0);
+  });
+
+  it('leaves images out, so a capture of images alone has nothing to draft from', async () => {
+    const test = chatSetup();
+    setDraftVia(test.context, 'chat');
+    const captured = captureFromText({ text: 'Short.', capturedAt: '2026-12-19T09:00:00.000Z' });
+    if (!captured.ok) throw new Error(captured.error);
+    const result = await draftFromCapture(test.context, test.drafter, {
+      ...test.job,
+      capture: captured.capture,
+      images: [{ id: 1, mediaType: 'image/png', base64: 'AAAA' }],
+    });
+    expect(result).toMatchObject({ ok: false, kind: 'nothing-to-draft' });
+    expect(test.queue.getState().pending).toBeNull();
+  });
+
+  it('uses the API key while the device is not set to the chat', async () => {
+    const test = setup([makeResponse({ text: JSON.stringify({ cards: [card('Why?')] }) })]);
+    const queue = createChatRelayQueue();
+    const drafter = createDrafter({
+      context: test.context,
+      readKey: () => Promise.resolve('sk-ant-test'),
+      createClaudeApi: () => test.fake.api,
+      chat: queue,
+    });
+    await expect(draftFromCapture(test.context, drafter, test.job)).resolves.toMatchObject({
+      ok: true,
+    });
+    expect(test.fake.requests).toHaveLength(1);
   });
 });
 
