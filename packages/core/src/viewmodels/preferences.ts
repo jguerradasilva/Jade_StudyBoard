@@ -107,3 +107,48 @@ export function takeDueReminder(
     body: `${String(reviewCount)} ${reviewCount === 1 ? 'card is' : 'cards are'} waiting for you today.`,
   };
 }
+
+export interface PlannedReminder extends DueReminder {
+  /** When to show it. */
+  at: Date;
+}
+
+/**
+ * The next reminder to schedule ahead, for a device that cannot check on a timer while the app is
+ * closed (Android). It is at the chosen time today, if that is still ahead and not shown yet, or
+ * else tomorrow; and only when cards will be waiting then. The app schedules it again each time it
+ * opens or goes to the background, so the count follows the reviews.
+ */
+export function planReminder(
+  context: DbContext,
+  timezoneOffsetMinutes?: number,
+): PlannedReminder | null {
+  const { reminder } = getDevicePreferences(context);
+  if (!reminder.enabled) return null;
+  const now = context.clock.now();
+  const todayEnd = endOfLocalDay(now, timezoneOffsetMinutes);
+  const shownToday =
+    getSetting(context, KEY_REMINDER_SHOWN_ON, z.string()) ===
+    localDate(now, timezoneOffsetMinutes);
+  const minutes = minutesOf(reminder.time);
+  const atToday =
+    timezoneOffsetMinutes === undefined
+      ? new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, minutes)
+      : new Date(todayEnd.getTime() - 24 * 60 * MINUTE_MS + minutes * MINUTE_MS);
+  const today = !shownToday && atToday.getTime() > now.getTime();
+  const at = today
+    ? atToday
+    : timezoneOffsetMinutes === undefined
+      ? new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, minutes)
+      : new Date(atToday.getTime() + 24 * 60 * MINUTE_MS);
+  const { reviewCount } = getWorkspaceSummary(context, {
+    dayEnd: endOfLocalDay(at, timezoneOffsetMinutes),
+  });
+  if (reviewCount === 0) return null;
+  return {
+    at,
+    count: reviewCount,
+    title: 'Time to review',
+    body: `${String(reviewCount)} ${reviewCount === 1 ? 'card is' : 'cards are'} waiting for you today.`,
+  };
+}

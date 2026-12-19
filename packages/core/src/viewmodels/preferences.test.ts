@@ -9,6 +9,7 @@ import {
   DEFAULT_REMINDER,
   getDevicePreferences,
   setDraftModel,
+  planReminder,
   setReminder,
   takeDueReminder,
 } from './preferences';
@@ -112,5 +113,37 @@ describe('daily reminder (F21)', () => {
     setReminder(context, { enabled: true, time: '00:00' });
     clock.set('2026-12-18T13:00:00.000Z');
     expect(takeDueReminder(context, SAO_PAULO)?.body).toBe('1 card is waiting for you today.');
+  });
+});
+
+describe('planned reminder (F21 on Android)', () => {
+  it('plans nothing while it is off or while no card will be waiting', () => {
+    const { context } = withCards(2);
+    expect(planReminder(context, SAO_PAULO)).toBeNull();
+    const empty = withCards(0);
+    setReminder(empty.context, { enabled: true, time: '09:00' });
+    expect(planReminder(empty.context, SAO_PAULO)).toBeNull();
+  });
+
+  it('plans today at the chosen time, or tomorrow once it has passed or was shown', () => {
+    const { context, clock } = withCards(2);
+    setReminder(context, { enabled: true, time: '09:00' });
+
+    clock.set('2026-12-18T10:00:00.000Z'); // 07:00 in São Paulo
+    expect(planReminder(context, SAO_PAULO)).toEqual({
+      at: new Date('2026-12-18T12:00:00.000Z'),
+      count: 2,
+      title: 'Time to review',
+      body: '2 cards are waiting for you today.',
+    });
+
+    clock.set('2026-12-18T12:30:00.000Z'); // 09:30
+    expect(planReminder(context, SAO_PAULO)?.at).toEqual(new Date('2026-12-19T12:00:00.000Z'));
+
+    // Shown on the desktop timer today: the phone's next one is tomorrow.
+    clock.set('2026-12-18T12:00:00.000Z');
+    takeDueReminder(context, SAO_PAULO);
+    clock.set('2026-12-18T11:00:00.000Z');
+    expect(planReminder(context, SAO_PAULO)?.at).toEqual(new Date('2026-12-19T12:00:00.000Z'));
   });
 });

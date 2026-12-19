@@ -18,6 +18,7 @@ import { ZodError } from 'zod';
 
 import { useDatabase } from '../../db/DatabaseProvider';
 import { useCoreQuery } from '../../db/useCoreQuery';
+import { removeCaptureFiles } from '../../platform/capture-files';
 import { Message } from '../../ui/Message';
 import { Button, Field, Issues, Status, useAction } from '../../ui/controls';
 import { COLORS, common, MIN_TOUCH_TARGET, RADII, SPACING } from '../../ui/theme';
@@ -81,8 +82,9 @@ export function CollectionScreen() {
   };
 
   const remove = () => {
-    // Capture files arrive with the import flow; until then a capture has only database rows.
-    removeCollection(context, collection.id);
+    for (const captureId of removeCollection(context, collection.id)) {
+      removeCaptureFiles(captureId);
+    }
     router.back();
   };
 
