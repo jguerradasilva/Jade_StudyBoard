@@ -295,7 +295,12 @@ function DraftCard({
           <View key={option.id} style={[styles.option, correct && styles.correct]}>
             <Text style={styles.letter}>{LETTERS[at] ?? '•'}</Text>
             <Text style={[common.body, styles.grow]}>{option.text}</Text>
-            {correct && <Text style={styles.correctText}>{text.drafts.correct}</Text>}
+            {correct && (
+              <Text style={styles.correctText}>
+                <Text style={styles.check}>✓ </Text>
+                {text.drafts.correct}
+              </Text>
+            )}
           </View>
         );
       })}
@@ -357,7 +362,8 @@ const styles = StyleSheet.create({
   },
   correct: { borderColor: COLORS.correct, backgroundColor: COLORS.correctSurface },
   letter: { fontWeight: '600', color: COLORS.muted, width: 16 },
-  correctText: { color: COLORS.correct, fontWeight: '600', fontSize: 13 },
+  correctText: { color: COLORS.text, fontWeight: '600', fontSize: 13 },
+  check: { color: COLORS.correct },
   warning: { color: COLORS.warning, fontSize: 14 },
   problem: { color: COLORS.wrong, fontSize: 14 },
 });

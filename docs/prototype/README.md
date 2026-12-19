@@ -41,7 +41,7 @@ Text in square brackets (for example `[Lesson title]`) is a placeholder, not cop
 
 - Font: Inter. Background `#F6F6F3`, surfaces `#FFFFFF`, borders `#E3E3DE`, text `#15171C`, muted text `#5B616E`.
 - Primary actions `#1F5FD1`; selected nav item `#E8EFFC` with `#174AA6` text. Brand mark (logo square) jade `#0F7B6C`.
-- Correct `#00A86B` on `#EDF7F3` with a check icon and "Correct". Wrong `#B42318` on `#FDF1F0` with an X icon and "Your answer".
+- Correct: a `#00A86B` border and check icon on `#EDF7F3`, with "Correct"; the text stays `#15171C`. Wrong `#B42318` on `#FDF1F0` with an X icon and "Your answer".
   Colour is never the only signal.
 - Warning `#B45309` on `#FDF6E9`.
 - Radius 8–16 px; touch targets at least 44 px on Android.

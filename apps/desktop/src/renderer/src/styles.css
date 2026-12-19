@@ -1268,9 +1268,14 @@ textarea {
 
 .review-option.correct {
   font-weight: 600;
-  color: var(--correct);
+  /* Green marks the option (border, surface, check); its text stays black. */
+  color: var(--text);
   background: var(--correct-surface);
   border-color: var(--correct);
+}
+
+.review-option.correct .icon {
+  color: var(--correct);
 }
 
 .review-option.wrong {

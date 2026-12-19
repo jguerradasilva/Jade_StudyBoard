@@ -336,7 +336,7 @@ export const en = {
     discardAll: 'Discard all',
     draftLabel: (n: number, decision: string) =>
       `Draft ${String(n)}${decision === 'discard' ? ', discarded' : decision === 'keep' ? ', kept' : ''}`,
-    correct: '✓ Correct',
+    correct: 'Correct',
     excerptMissing: 'The excerpt was not found on the page: check this card.',
     weakLabel: (problems: string) => `Weak: ${problems}`,
     qualityFound: 'The quality check found:',
