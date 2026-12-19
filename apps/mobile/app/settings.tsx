@@ -1,8 +1,10 @@
-// Settings (screen 10). Model, reminder and sync arrive with their issues.
+// Settings (screen 10): the API key, the model, the daily reminder and the app. Sync arrives
+// with its issue.
 import Constants from 'expo-constants';
 import { ScrollView, Text, View } from 'react-native';
 
 import { ApiKeySection } from '../src/features/api-key/ApiKeySection';
+import { ModelSection, ReminderSection } from '../src/features/settings/PreferencesSections';
 import { common } from '../src/ui/theme';
 
 export default function Settings() {
@@ -13,6 +15,8 @@ export default function Settings() {
       keyboardShouldPersistTaps="handled"
     >
       <ApiKeySection />
+      <ModelSection />
+      <ReminderSection />
       <View style={common.card}>
         <Text style={common.heading}>Jade Flashcards</Text>
         <Text style={common.muted}>

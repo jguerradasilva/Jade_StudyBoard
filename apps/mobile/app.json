@@ -21,6 +21,7 @@
           "configureAndroidBackup": false
         }
       ],
+      "expo-notifications",
       "./plugins/with-backup-rules.js"
     ],
     "experiments": {
