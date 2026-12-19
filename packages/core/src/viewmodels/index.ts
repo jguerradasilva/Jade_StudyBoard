@@ -18,3 +18,6 @@ export * from './tutor';
 export * from './readiness';
 export * from './chat-relay';
 export * from './exam';
+export * from './pomodoro';
+export * from './notes';
+export * from './calendar';

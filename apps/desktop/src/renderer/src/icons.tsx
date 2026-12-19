@@ -69,6 +69,20 @@ export function CrossIcon() {
   return <StrokeIcon path="M4 4l8 8M12 4l-8 8" />;
 }
 
+export function TrashIcon() {
+  return (
+    <StrokeIcon path="M3 4.500h10M6.500 4.500V3h3v1.500M4.500 4.500l.500 8.500h6l.500-8.500M6.750 7v3.500M9.250 7v3.500" />
+  );
+}
+
+export function PlusIcon() {
+  return <StrokeIcon path="M8 3.500v9M3.500 8h9" />;
+}
+
+export function PencilIcon() {
+  return <StrokeIcon path="M3 13l.600-2.600 7-7 2 2-7 7L3 13zM9.500 4.500l2 2" />;
+}
+
 // Icons of the rail: 20 px, drawn on a 20-unit grid with a 1.5 stroke.
 function RailIcon({ d }: { d: string }) {
   return (

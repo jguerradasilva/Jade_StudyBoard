@@ -5,6 +5,8 @@ import {
   createDrafter,
   type ChatRelayQueue,
   createFolderSyncer,
+  createPomodoroTimer,
+  type PomodoroTimer,
   DatabaseTooNewError,
   interfaceLanguage,
   resolveLocale,
@@ -34,6 +36,8 @@ export interface AppData {
   syncer: FolderSyncer;
   /** The prompt waiting for the Claude chat, in the chat mode (ADR 022). */
   chat: ChatRelayQueue;
+  /** The Pomodoro timer of this phone (ADR 025). It outlives every screen. */
+  pomodoro: PomodoroTimer;
 }
 
 const DatabaseContext = createContext<AppData | null>(null);
@@ -61,7 +65,8 @@ function open(): Opened {
       describeError: describeSyncError,
       onSynced: notifyDataChanged,
     });
-    return { ok: true, data: { context, deviceId, drafter, syncer, chat } };
+    const pomodoro = createPomodoroTimer({ context, deviceId });
+    return { ok: true, data: { context, deviceId, drafter, syncer, chat, pomodoro } };
   } catch (error) {
     return {
       ok: false,

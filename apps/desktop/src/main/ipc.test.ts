@@ -1,6 +1,11 @@
 import {
   addDrafts,
   createChatRelayQueue,
+  createPomodoroTimer,
+  listStudyLogs,
+  type CalendarMonth,
+  type PomodoroState,
+  type StickyNote,
   captureFromText,
   ClaudeError,
   createCards,
@@ -288,6 +293,7 @@ function setup(
     writeClipboard: (text) => {
       clipboard.push(text);
     },
+    pomodoro: createPomodoroTimer({ context: database.context, deviceId: DEVICE_ID }),
   });
   return {
     chat,
@@ -2305,6 +2311,153 @@ describe('exam calls', () => {
       ['exam:act', { type: 'goTo', index: -1 }],
       ['exam:act', { type: 'overview' }],
       ['exam:close', {}],
+    ] as const) {
+      expect(await dispatch(channel, input)).toMatchObject({ ok: false, code: 'invalid-input' });
+    }
+  });
+});
+
+describe('pomodoro calls', () => {
+  it('runs the timer of the main process and keeps new lengths', async () => {
+    const test = setup();
+    const dispatch = createIpcDispatcher(test.handlers);
+    const call = async (channel: string, input: unknown): Promise<PomodoroState> => {
+      const answered = await dispatch(channel, input);
+      if (!answered.ok) throw new Error(`${answered.code}: ${answered.message}`);
+      return answered.value as PomodoroState;
+    };
+    expect(await call('pomodoro:state', null)).toMatchObject({
+      phase: 'focus',
+      status: 'idle',
+      remainingSeconds: 25 * 60,
+    });
+    expect(await call('pomodoro:act', { type: 'start' })).toMatchObject({ status: 'running' });
+    expect(await call('pomodoro:act', { type: 'pause' })).toMatchObject({ status: 'paused' });
+    expect(await call('pomodoro:act', { type: 'reset' })).toMatchObject({ status: 'idle' });
+    expect(await call('pomodoro:act', { type: 'skip' })).toMatchObject({ phase: 'shortBreak' });
+    expect(
+      await call('pomodoro:saveSettings', {
+        focusMinutes: 50,
+        shortBreakMinutes: 10,
+        longBreakMinutes: 30,
+        roundsBeforeLongBreak: 3,
+      }),
+    ).toMatchObject({ phase: 'shortBreak', remainingSeconds: 10 * 60 });
+    // Nothing ran to its end, so nothing was recorded.
+    expect(listStudyLogs(test.context, 'pomodoro')).toEqual([]);
+
+    for (const [channel, input] of [
+      ['pomodoro:state', {}],
+      ['pomodoro:act', { type: 'finish' }],
+      ['pomodoro:act', { type: 'start', minutes: 5 }],
+      ['pomodoro:saveSettings', { focusMinutes: 25 }],
+      [
+        'pomodoro:saveSettings',
+        { focusMinutes: 0, shortBreakMinutes: 5, longBreakMinutes: 15, roundsBeforeLongBreak: 4 },
+      ],
+    ] as const) {
+      expect(await dispatch(channel, input)).toMatchObject({ ok: false, code: 'invalid-input' });
+    }
+  });
+});
+
+describe('sticky note calls', () => {
+  it('creates, changes, moves and removes notes, answering with the board', async () => {
+    const test = setup();
+    const dispatch = createIpcDispatcher(test.handlers);
+    const call = async <Value>(channel: string, input: unknown): Promise<Value> => {
+      const answered = await dispatch(channel, input);
+      if (!answered.ok) throw new Error(`${answered.code}: ${answered.message}`);
+      return answered.value as Value;
+    };
+    expect(await call('notes:list', null)).toEqual([]);
+    const first = await call<{ id: string; notes: StickyNote[] }>('notes:create', {
+      color: 'yellow',
+    });
+    const second = await call<{ id: string; notes: StickyNote[] }>('notes:create', {
+      color: 'blue',
+    });
+    expect(second.notes.map((note) => note.id)).toEqual([second.id, first.id]);
+
+    const texted = await call<StickyNote[]>('notes:update', { id: first.id, text: 'Chapter 3' });
+    expect(texted[1]).toMatchObject({ text: 'Chapter 3', color: 'yellow' });
+    const moved = await call<StickyNote[]>('notes:move', { id: first.id, toIndex: 0 });
+    expect(moved.map((note) => note.id)).toEqual([first.id, second.id]);
+    const left = await call<StickyNote[]>('notes:delete', { id: second.id });
+    expect(left.map((note) => note.id)).toEqual([first.id]);
+
+    expect(await dispatch('notes:update', { id: second.id, text: 'late' })).toMatchObject({
+      ok: false,
+      code: 'not-found',
+    });
+    for (const [channel, input] of [
+      ['notes:create', {}],
+      ['notes:create', { color: 'red' }],
+      ['notes:update', { id: first.id, text: 'x'.repeat(2001) }],
+      ['notes:update', { id: '', text: 'x' }],
+      ['notes:move', { id: first.id, toIndex: -1 }],
+      ['notes:delete', {}],
+    ] as const) {
+      expect(await dispatch(channel, input)).toMatchObject({ ok: false, code: 'invalid-input' });
+    }
+  });
+});
+
+describe('calendar calls', () => {
+  it('saves an entry from the form and shows it on its day', async () => {
+    const test = setup();
+    const dispatch = createIpcDispatcher(test.handlers);
+    const call = async <Value>(channel: string, input: unknown): Promise<Value> => {
+      const answered = await dispatch(channel, input);
+      if (!answered.ok) throw new Error(`${answered.code}: ${answered.message}`);
+      return answered.value as Value;
+    };
+    const form = {
+      title: 'Mock exam',
+      date: '2031-03-10',
+      time: '09:00',
+      duration: '90',
+      kind: 'exam',
+      notes: '',
+      collectionId: null,
+    };
+    const bad = await call<{ ok: boolean; errors?: Record<string, string> }>('calendar:saveEvent', {
+      id: null,
+      form: { ...form, title: ' ', time: '9h' },
+    });
+    expect(bad).toEqual({
+      ok: false,
+      errors: { title: 'Give the entry a title.', time: 'Use a time such as 09:30.' },
+    });
+
+    const saved = await call<{ ok: true; event: { id: string } }>('calendar:saveEvent', {
+      id: null,
+      form,
+    });
+    expect(saved).toMatchObject({ ok: true, event: { title: 'Mock exam', durationMinutes: 90 } });
+    await call('calendar:saveEvent', { id: saved.event.id, form: { ...form, title: 'Final' } });
+
+    const month = await call<CalendarMonth>('calendar:month', { year: 2031, month: 3 });
+    const day = month.weeks.flat().find((entry) => entry.date === '2031-03-10');
+    expect(day?.events.map((event) => event.title)).toEqual(['Final']);
+    // With no month given, the one that contains today.
+    const now = new Date();
+    expect(await call<CalendarMonth>('calendar:month', null)).toMatchObject({
+      year: now.getFullYear(),
+      month: now.getMonth() + 1,
+    });
+
+    expect(await call('calendar:deleteEvent', { id: saved.event.id })).toBeNull();
+    expect(await dispatch('calendar:saveEvent', { id: saved.event.id, form })).toMatchObject({
+      ok: false,
+      code: 'not-found',
+    });
+    for (const [channel, input] of [
+      ['calendar:month', { year: 2031, month: 13 }],
+      ['calendar:month', { year: 2031 }],
+      ['calendar:saveEvent', { id: null, form: { ...form, kind: 'party' } }],
+      ['calendar:saveEvent', { form }],
+      ['calendar:deleteEvent', {}],
     ] as const) {
       expect(await dispatch(channel, input)).toMatchObject({ ok: false, code: 'invalid-input' });
     }

@@ -7,6 +7,8 @@ import type {
   QUESTION_LENGTHS,
   QUESTION_STYLES,
 } from '../schema/profile';
+import type { EVENT_KINDS, NOTE_COLORS } from '../schema/study';
+import type { POMODORO_PHASES } from '../viewmodels/pomodoro';
 
 type Labels<Values extends readonly string[]> = Record<Values[number], string>;
 
@@ -168,6 +170,39 @@ export const coreEn = {
     image: (id: number) => `Image ${String(id)}`,
     screenshot: 'Screenshot',
     menus: 'Menus and footer',
+  },
+  study: {
+    pomodoro: {
+      phases: { focus: 'Focus', shortBreak: 'Short break', longBreak: 'Long break' } as Labels<
+        typeof POMODORO_PHASES
+      >,
+      finished: {
+        focus: { title: 'Focus period finished', body: 'Time for a break.' },
+        shortBreak: { title: 'The break is over', body: 'Ready for the next focus period?' },
+        longBreak: { title: 'The long break is over', body: 'Ready for a new round?' },
+      } as Record<(typeof POMODORO_PHASES)[number], { title: string; body: string }>,
+    },
+    noteColors: {
+      yellow: 'Yellow',
+      green: 'Green',
+      blue: 'Blue',
+      pink: 'Pink',
+      gray: 'Gray',
+    } as Labels<typeof NOTE_COLORS>,
+    eventKinds: { study: 'Study session', exam: 'Exam', other: 'Other' } as Labels<
+      typeof EVENT_KINDS
+    >,
+    eventForm: {
+      titleRequired: 'Give the entry a title.',
+      titleTooLong: 'The title is too long.',
+      dateInvalid: 'Choose a date.',
+      timeInvalid: 'Use a time such as 09:30.',
+      durationInvalid: 'Use a length from 5 minutes to 24 hours.',
+      durationNeedsTime: 'Set a start time to give the entry a length.',
+      notesTooLong: 'The notes are too long.',
+    },
+    noteGone: 'This note does not exist any more.',
+    eventGone: 'This calendar entry does not exist any more.',
   },
 };
 
