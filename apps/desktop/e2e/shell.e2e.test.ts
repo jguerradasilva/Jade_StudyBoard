@@ -32,7 +32,13 @@ describe('desktop shell', () => {
     expect(page.url()).toBe('jade://app/index.html');
     expect(await page.title()).toBe('Jade Flashcards');
     const sections = page.getByRole('navigation', { name: 'Sections' }).getByRole('button');
-    expect(await sections.allTextContents()).toEqual(['Review', 'Create', 'Drafts', 'Settings']);
+    expect(await sections.allTextContents()).toEqual([
+      'Review',
+      'Create',
+      'Drafts',
+      'Stats',
+      'Settings',
+    ]);
     await page.getByRole('heading', { level: 1, name: 'Review' }).waitFor();
     await page.getByText('There are no cards yet.').waitFor();
     await page.getByText('Sync is not set up').waitFor();

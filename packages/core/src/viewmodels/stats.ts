@@ -85,25 +85,27 @@ export function getStudyStats(
           .orderBy(asc(reviewLogs.reviewedAt), asc(reviewLogs.id))
           .all();
 
+  // Noon of each local day, today first: an hour gained or lost to daylight saving time never
+  // moves noon into another day.
+  const noonOf = (daysBack: number) =>
+    new Date(todayEnd.getTime() - DAY_MS / 2 - daysBack * DAY_MS);
+  const dates = Array.from({ length: STATS_DAYS }, (_, back) => localDateOf(noonOf(back), tz));
+  // The window is the same local days as the chart, whatever daylight saving time did.
+  const firstDate = dates[dates.length - 1] ?? '';
+
   const perDay = new Map<string, number>();
-  const windowStart = new Date(todayEnd.getTime() - STATS_DAYS * DAY_MS).toISOString();
   const seenCards = new Set<string>();
   const retention = { remembered: 0, reviewed: 0 };
   for (const log of logs) {
     const date = localDateOf(new Date(log.at), tz);
     perDay.set(date, (perDay.get(date) ?? 0) + 1);
-    if (seenCards.has(log.cardId) && log.at >= windowStart) {
+    if (seenCards.has(log.cardId) && date >= firstDate) {
       retention.reviewed += 1;
       if (log.rating !== 'Again') retention.remembered += 1;
     }
     seenCards.add(log.cardId);
   }
 
-  // Noon of each local day, today first: an hour gained or lost to daylight saving time never
-  // moves noon into another day.
-  const noonOf = (daysBack: number) =>
-    new Date(todayEnd.getTime() - DAY_MS / 2 - daysBack * DAY_MS);
-  const dates = Array.from({ length: STATS_DAYS }, (_, back) => localDateOf(noonOf(back), tz));
   const today = localDateOf(noonOf(0), tz);
 
   let streakDays = 0;

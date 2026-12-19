@@ -414,6 +414,18 @@ describe('draft triage', () => {
     ]);
   });
 
+  it('scores an earlier draft like a saved card, and labels it only in the match', () => {
+    const { context, capture } = triageSetup();
+    addDrafts(context, capture.id, [
+      draft('What controls cache expiration?', 'Rating a card Again sends it back'),
+      draft('What controls cache lifetime?', 'Rating a card Again sends it back'),
+    ]);
+    const state = createDraftTriage({ context, captureId: capture.id }).getState();
+    const last = state.drafts.at(-1)?.similarTo;
+    expect(last?.cardId).toBe(state.drafts.at(-2)?.id);
+    expect(last?.question).toBe('What controls cache expiration? (draft)');
+  });
+
   it('keeps, discards and resets a draft, and remembers it', () => {
     const { triage, stored, context, capture } = triageSetup();
     const [first, second, third] = stored.map((entry) => entry.id);

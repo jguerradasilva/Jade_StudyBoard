@@ -89,4 +89,27 @@ describe('study statistics', () => {
       getStudyStats(context, { collectionId: null, timezoneOffsetMinutes: SAO_PAULO }).streakDays,
     ).toBe(0);
   });
+
+  it('counts the same local days for retention as the chart, across a change of clock time', () => {
+    const zone = process.env.TZ;
+    process.env.TZ = 'America/New_York';
+    try {
+      const { context, clock, collection, made } = deck(1);
+      const card = made[0];
+      if (!card) throw new Error('one card');
+      // 2026-10-17 00:30 in New York (summer time): a first review, then a repeat.
+      clock.advance(Date.parse('2026-10-17T04:30:00Z') - clock.now().getTime());
+      rateCard(context, { cardId: card.id, rating: 'Good', deviceId });
+      clock.advance(60_000);
+      rateCard(context, { cardId: card.id, rating: 'Good', deviceId });
+      // 2026-11-15, winter time: October 17 is the first day of the chart.
+      clock.advance(Date.parse('2026-11-15T17:00:00Z') - clock.now().getTime());
+      const stats = getStudyStats(context, { collectionId: collection.id });
+      expect(stats.activity[0]).toEqual({ date: '2026-10-17', reviews: 2 });
+      expect(stats.retention).toEqual({ remembered: 1, reviewed: 1, rate: 1 });
+    } finally {
+      if (zone === undefined) delete process.env.TZ;
+      else process.env.TZ = zone;
+    }
+  });
 });

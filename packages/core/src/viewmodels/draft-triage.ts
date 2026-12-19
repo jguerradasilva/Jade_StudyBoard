@@ -92,15 +92,16 @@ export function createDraftTriage(options: { context: DbContext; captureId: stri
       const earlier = drafts
         .slice(0, index)
         .filter((other) => other.decision !== 'discard')
-        .map((other) => ({
-          ...other.card,
-          id: other.id,
-          question: `${other.card.question} (draft)`,
-        }));
+        .map((other) => ({ ...other.card, id: other.id }));
+      // The label goes on the match only: in the index it would change the words compared.
+      const draftMatch = indexCards(earlier).closest(draft.card);
       return {
         ...draft,
         excerptFound: wanted.length > 0 && pageText.includes(wanted),
-        similarTo: closer(savedIndex.closest(draft.card), indexCards(earlier).closest(draft.card)),
+        similarTo: closer(
+          savedIndex.closest(draft.card),
+          draftMatch && { ...draftMatch, question: `${draftMatch.question} (draft)` },
+        ),
       };
     });
   };
