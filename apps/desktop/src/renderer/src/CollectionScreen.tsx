@@ -7,14 +7,18 @@ import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } fr
 
 import type { CollectionDetails } from '../../shared/capture';
 import { call, IpcError, messageOf } from './api';
-import { CardEditor, contentOf, formOf, type CardForm } from './CardEditor';
+import { CardEditor } from './CardEditor';
+import { contentOf, formOf, type CardForm } from './cardForm';
 import { ProfileEditor } from './ProfileEditor';
 import { plural } from './text';
 
-/** Edits that were not stored when the screen was left. They live while the app is open. */
+/**
+ * Edits that were not stored when the screen was left, by collection id: what is typed in one
+ * collection does not touch what waits in another. They live while the app is open.
+ */
 export interface UnsavedCollectionEdits {
-  profile: { collectionId: string; profile: GenerationProfile } | null;
-  card: { collectionId: string; cardId: string; form: CardForm } | null;
+  profiles: Map<string, GenerationProfile>;
+  cards: Map<string, { cardId: string; form: CardForm }>;
 }
 
 interface CollectionScreenProps {
@@ -170,11 +174,11 @@ export function CollectionScreen({
         if (restored.current) return;
         restored.current = true;
         // Back from another section: the editor is as it was left, with the edit still to store.
-        const unsaved = unsavedRef.current.card;
-        if (unsaved?.collectionId !== collectionId) return;
+        const unsaved = unsavedRef.current.cards.get(collectionId);
+        if (!unsaved) return;
         const entry = next.cards.find((candidate) => candidate.card.id === unsaved.cardId);
         if (!entry) {
-          unsavedRef.current.card = null;
+          unsavedRef.current.cards.delete(collectionId);
           return;
         }
         setSelected(entry);
@@ -192,7 +196,7 @@ export function CollectionScreen({
   }, [collectionId, query, stateFilter, sourceFilter, revision, unsavedRef]);
 
   const open = (entry: CollectionCard | null) => {
-    unsavedRef.current.card = null;
+    unsavedRef.current.cards.delete(collectionId);
     setSelected(entry);
     setForm(entry ? formOf(entry) : null);
     setDirty(false);
@@ -207,14 +211,14 @@ export function CollectionScreen({
     try {
       const result = await call('cards:update', {
         cardId: selected.card.id,
-        content: contentOf(form),
+        content: contentOf(form, selected.card.tags),
       });
       if (!result.ok) {
         setIssues(result.issues);
         return false;
       }
       const entry = { ...selected, card: result.card };
-      unsavedRef.current.card = null;
+      unsavedRef.current.cards.delete(collectionId);
       setSelected(entry);
       setForm(formOf(entry));
       setDirty(false);
@@ -276,9 +280,8 @@ export function CollectionScreen({
   const deleteCollection = async () => {
     try {
       await call('collections:delete', { id: collectionId });
-      const unsaved = unsavedRef.current;
-      if (unsaved.card?.collectionId === collectionId) unsaved.card = null;
-      if (unsaved.profile?.collectionId === collectionId) unsaved.profile = null;
+      unsavedRef.current.cards.delete(collectionId);
+      unsavedRef.current.profiles.delete(collectionId);
       onDeleted();
     } catch (caught) {
       setMenuError(messageOf(caught));
@@ -311,7 +314,7 @@ export function CollectionScreen({
   }
 
   const filtering = query.trim() !== '' || stateFilter !== null || sourceFilter !== null;
-  const unsavedProfile = unsavedRef.current.profile;
+  const unsavedProfile = unsavedRef.current.profiles.get(collectionId) ?? null;
 
   return (
     <>
@@ -557,7 +560,7 @@ export function CollectionScreen({
             optionRange={optionRange}
             confirmingDelete={confirmingCardDelete}
             onChange={(next) => {
-              unsavedRef.current.card = { collectionId, cardId: selected.card.id, form: next };
+              unsavedRef.current.cards.set(collectionId, { cardId: selected.card.id, form: next });
               setForm(next);
               setDirty(true);
               setNotice('');
@@ -575,9 +578,10 @@ export function CollectionScreen({
           <ProfileEditor
             details={details}
             optionRange={optionRange}
-            unsaved={unsavedProfile?.collectionId === collectionId ? unsavedProfile.profile : null}
+            unsaved={unsavedProfile}
             onUnsavedChange={(profile) => {
-              unsavedRef.current.profile = profile ? { collectionId, profile } : null;
+              if (profile) unsavedRef.current.profiles.set(collectionId, profile);
+              else unsavedRef.current.profiles.delete(collectionId);
             }}
             onSaved={setDetails}
           />

@@ -1,53 +1,11 @@
 // The editor of a saved card (F16, screen D6): question, options with the correct one, the
 // explanation, where it came from (F12) and its tags. The rules of a card are core's: a save
 // that breaks one comes back with the reason, and the card stays as it was.
-import type { CollectionCard, DraftCard } from '@jade/core';
+import type { CollectionCard } from '@jade/core';
 import { useId } from 'react';
 
+import type { CardForm } from './cardForm';
 import { CrossIcon } from './icons';
-
-/** The working copy of the editor. Tags are text while they are typed: "caching, pricing". */
-export interface CardForm {
-  question: string;
-  options: { id: string; text: string }[];
-  correctOptionIds: string[];
-  explanation: string;
-  section: string;
-  excerpt: string;
-  tags: string;
-}
-
-export function formOf(entry: CollectionCard): CardForm {
-  const { card } = entry;
-  return {
-    question: card.question,
-    options: card.options.map((option) => ({ id: option.id, text: option.text })),
-    correctOptionIds: [...card.correctOptionIds],
-    explanation: card.explanation,
-    section: card.source.section,
-    excerpt: card.source.excerpt,
-    tags: card.tags.join(', '),
-  };
-}
-
-/** What the form says, as the content of a card. */
-export function contentOf(form: CardForm): DraftCard {
-  return {
-    question: form.question.trim(),
-    options: form.options.map((option) => ({ id: option.id, text: option.text.trim() })),
-    correctOptionIds: form.correctOptionIds,
-    explanation: form.explanation.trim(),
-    source: { section: form.section.trim(), excerpt: form.excerpt.trim() },
-    tags: [
-      ...new Set(
-        form.tags
-          .split(',')
-          .map((tag) => tag.trim())
-          .filter((tag) => tag !== ''),
-      ),
-    ],
-  };
-}
 
 /** An id no option of the card has: the first free letter, as the drafts use them. */
 function freeOptionId(options: readonly { id: string }[]): string {
