@@ -9,6 +9,7 @@ import {
   getCollection,
   LIMITS,
   regenerateDrafts,
+  checkCaptureQuality,
   type CardForm,
   type TriageDraft,
 } from '@jade/core';
@@ -43,6 +44,8 @@ export function DraftsScreen() {
   const [issues, setIssues] = useState<string[]>([]);
   const [adjustment, setAdjustment] = useState('');
   const [regenerating, setRegenerating] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const busy = regenerating || checking;
   const [notice, setNotice] = useState<string | null>(arrived ?? null);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -102,6 +105,30 @@ export function DraftsScreen() {
       setProblem(error instanceof Error ? error.message : String(error));
     } finally {
       setRegenerating(false);
+    }
+  };
+
+  const checkQuality = async () => {
+    setChecking(true);
+    setProblem(null);
+    setNotice(null);
+    try {
+      const result = await checkCaptureQuality(context, drafter, captureId);
+      if (!result.ok) {
+        setProblem(result.message);
+        return;
+      }
+      // The verdicts are stored with the drafts: read them again.
+      setVersion((value) => value + 1);
+      setNotice(
+        result.weakCount === 0
+          ? `Checked ${plural(result.checkedCount, 'draft', 'drafts')}: no problem found.`
+          : `Checked ${plural(result.checkedCount, 'draft', 'drafts')}: ${plural(result.weakCount, 'looks', 'look')} weak.`,
+      );
+    } catch (error) {
+      setProblem(error instanceof Error ? error.message : String(error));
+    } finally {
+      setChecking(false);
     }
   };
 
@@ -167,7 +194,7 @@ export function DraftsScreen() {
               key={draft.id}
               draft={draft}
               index={index}
-              disabled={regenerating}
+              disabled={busy}
               onKeep={() => {
                 if (draft.decision === 'keep') triage.reset(draft.id);
                 else triage.keep(draft.id);
@@ -185,13 +212,27 @@ export function DraftsScreen() {
         )}
 
         <View style={common.card}>
+          <Text style={common.heading}>Check quality</Text>
+          <Text style={common.muted}>
+            Asks Claude to look for weak drafts: two right answers, an implausible option, an answer
+            the page does not support. One more request with your API key.
+          </Text>
+          <Button
+            label="Check quality"
+            busy={checking}
+            disabled={busy || editing !== null}
+            onPress={() => void checkQuality()}
+          />
+        </View>
+
+        <View style={common.card}>
           <Text style={common.heading}>Regenerate</Text>
           <Field
             label="What to change (optional)"
             placeholder="For example: harder questions, fewer about dates"
             value={adjustment}
             maxLength={LIMITS.maxFocusLength}
-            editable={!regenerating}
+            editable={!busy}
             onChangeText={setAdjustment}
           />
           {problem !== null && (
@@ -202,6 +243,7 @@ export function DraftsScreen() {
           <Button
             label="Draft again"
             busy={regenerating}
+            disabled={checking}
             accessibilityLabel="Regenerate the drafts"
             onPress={() => void regenerate()}
           />
@@ -218,10 +260,10 @@ export function DraftsScreen() {
         <Button
           label={`Save ${plural(toSave, 'card', 'cards')} to the collection`}
           kind="primary"
-          disabled={toSave === 0 || regenerating || editing !== null}
+          disabled={toSave === 0 || busy || editing !== null}
           onPress={save}
         />
-        <Button label="Discard all" kind="danger" disabled={regenerating} onPress={discardAll} />
+        <Button label="Discard all" kind="danger" disabled={busy} onPress={discardAll} />
       </ScrollView>
     </View>
   );
@@ -266,6 +308,19 @@ function DraftCard({
       </Text>
       {!draft.excerptFound && (
         <Text style={styles.warning}>The excerpt was not found on the page: check this card.</Text>
+      )}
+      {draft.quality?.verdict === 'weak' && (
+        <View accessible accessibilityLabel={`Weak: ${draft.quality.problems.join(' ')}`}>
+          <Text style={styles.warning}>The quality check found:</Text>
+          {draft.quality.problems.map((text) => (
+            <Text key={text} style={styles.warning}>
+              • {text}
+            </Text>
+          ))}
+        </View>
+      )}
+      {draft.quality?.verdict === 'ok' && (
+        <Text style={common.muted}>The quality check found no problem.</Text>
       )}
       {draft.similarTo !== null && (
         <Text style={styles.warning}>

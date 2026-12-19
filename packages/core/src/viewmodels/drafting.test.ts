@@ -2,11 +2,16 @@ import { describe, expect, it } from 'vitest';
 
 import { captureFromText } from '../capture/capture';
 import { createCollection, deleteCollection } from '../db/repositories/collections';
-import { listCapturesWithDrafts, listDrafts } from '../db/repositories/drafts';
+import {
+  listCapturesWithDrafts,
+  listDrafts,
+  setDraftDecision,
+  updateDraft,
+} from '../db/repositories/drafts';
 import { ClaudeError } from '../claude/errors';
 import { createTestDatabase } from '../testing/db';
 import { createFakeClaudeApi, makeResponse } from '../testing/fake-claude';
-import { createDrafter, draftFromCapture, regenerateDrafts } from './drafting';
+import { checkCaptureQuality, createDrafter, draftFromCapture, regenerateDrafts } from './drafting';
 
 const PAGE = [
   'A review log records the rating you gave and the time of the review.',
@@ -118,5 +123,77 @@ describe('regenerateDrafts', () => {
       ['Three?', 'Four?'],
     );
     expect(JSON.stringify(test.fake.requests[1])).toContain('Harder, please.');
+  });
+});
+
+const reviews = (...entries: { number: number; verdict: 'ok' | 'weak'; problems: string[] }[]) =>
+  makeResponse({ text: JSON.stringify({ reviews: entries }) });
+
+describe('checkCaptureQuality', () => {
+  async function drafted(extra: ReturnType<typeof makeResponse>[]) {
+    const test = setup([answer('What does a log keep?', 'What does Again do?'), ...extra]);
+    const result = await draftFromCapture(test.context, test.drafter, test.job);
+    if (!result.ok) throw new Error(result.message);
+    return { ...test, captureId: result.captureId };
+  }
+
+  it('stores a verdict with each draft, with the profile as the system instruction', async () => {
+    const { context, drafter, captureId, fake } = await drafted([
+      reviews(
+        { number: 2, verdict: 'weak', problems: ['  Two options   are both right. '] },
+        { number: 1, verdict: 'ok', problems: [] },
+      ),
+    ]);
+    expect(await checkCaptureQuality(context, drafter, captureId)).toEqual({
+      ok: true,
+      checkedCount: 2,
+      weakCount: 1,
+    });
+    expect(listDrafts(context, captureId).map((draft) => draft.quality)).toEqual([
+      { verdict: 'ok', problems: [], promptVersion: 'q1' },
+      { verdict: 'weak', problems: ['Two options are both right.'], promptVersion: 'q1' },
+    ]);
+    const request = fake.requests[1];
+    expect(JSON.stringify(request?.system)).toContain('<generation_profile>');
+    expect(JSON.stringify(request?.messages)).toContain('What does Again do?');
+    expect(request?.output_config.effort).toBe('low');
+
+    // An edit drops the verdict: it was about the draft as it was.
+    const first = listDrafts(context, captureId)[0];
+    if (!first) throw new Error('no draft');
+    expect(
+      updateDraft(context, first.id, { ...first.card, question: 'What is in a log?' }).quality,
+    ).toBeNull();
+  });
+
+  it('leaves out discarded drafts, and a weak verdict with no reason counts as fine', async () => {
+    const { context, drafter, captureId, fake } = await drafted([
+      reviews(
+        { number: 1, verdict: 'weak', problems: [' '] },
+        { number: 7, verdict: 'weak', problems: ['x'] },
+      ),
+    ]);
+    const [first, second] = listDrafts(context, captureId);
+    if (!first || !second) throw new Error('two drafts');
+    setDraftDecision(context, first.id, 'discard');
+    expect(await checkCaptureQuality(context, drafter, captureId)).toEqual({
+      ok: true,
+      checkedCount: 1,
+      weakCount: 0,
+    });
+    expect(JSON.stringify(fake.requests[1]?.messages)).not.toContain('What does a log keep?');
+    expect(listDrafts(context, captureId).map((draft) => draft.quality?.verdict ?? null)).toEqual([
+      null,
+      'ok',
+    ]);
+  });
+
+  it('reports an answer that is not the asked JSON, and stores nothing', async () => {
+    const { context, drafter, captureId } = await drafted([makeResponse({ text: 'not json' })]);
+    expect(await checkCaptureQuality(context, drafter, captureId)).toMatchObject({
+      ok: false,
+      kind: 'invalid-response',
+    });
+    expect(listDrafts(context, captureId).every((draft) => draft.quality === null)).toBe(true);
   });
 });

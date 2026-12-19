@@ -40,7 +40,7 @@ afterEach(async () => {
   replay.dispose();
 });
 
-async function start(answers: unknown[][]) {
+async function start(answers: (unknown[] | { json: unknown })[]) {
   const started = await startWithReplay(userData.path, replay.path, answers, { withKey: true });
   launched = started;
   return started;
@@ -239,5 +239,38 @@ describe('Drafts screen', () => {
       .getByRole('button', { name: 'Prompt caching' })
       .click();
     await again.getByText(/^0 cards · /).waitFor();
+  });
+
+  it('checks the quality of the drafts and shows what was found on the weak one', async () => {
+    const { page, log } = await start([
+      [card('How long does a cache entry live?'), card('What is rendered first?')],
+      {
+        json: {
+          reviews: [
+            { number: 1, verdict: 'ok', problems: [] },
+            { number: 2, verdict: 'weak', problems: ['Two options could both be right.'] },
+          ],
+        },
+      },
+    ]);
+    await createCollection(page, 'Notes');
+    await openCreate(page);
+    await page.getByRole('button', { name: 'Paste text' }).click();
+    await page.getByLabel('Text to draft cards from').fill(PASTED);
+    await panel(page)
+      .getByRole('button', { name: /^Draft / })
+      .click();
+    await page.getByRole('heading', { level: 1, name: '2 drafts · Notes' }).waitFor();
+
+    await page.getByRole('button', { name: 'Check quality' }).click();
+    await page.getByRole('status').getByText('Checked 2 drafts: 1 looks weak.').waitFor();
+    expect(await rows(page).getByText('Weak').count()).toBe(1);
+    await editor(page).getByText('The quality check found no problem.').waitFor();
+    await rows(page).nth(1).locator('.row-button').click();
+    await editor(page).getByText('Two options could both be right.').waitFor();
+    // The check carries the generation profile, like every request (F4).
+    expect(JSON.stringify(log().requests[1]?.system)).toContain('<generation_profile>');
+    // Nothing was decided for the user: both drafts are still ticked.
+    await page.getByRole('button', { name: 'Save 2 to collection' }).waitFor();
   });
 });

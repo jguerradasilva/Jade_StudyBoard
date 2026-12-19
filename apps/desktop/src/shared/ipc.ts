@@ -33,6 +33,7 @@ import type {
   DraftEditResult,
   DraftsState,
   EditDraftInput,
+  QualityCheckOutcome,
   RegenerateResult,
   SaveDraftsResult,
 } from './drafts';
@@ -187,6 +188,11 @@ export interface IpcContract {
   'drafts:save': { input: { captureId: string }; output: SaveDraftsResult };
   /** Drops the capture and all its drafts. */
   'drafts:discardAll': { input: { captureId: string }; output: null };
+  /**
+   * Asks Claude to judge the drafts of a capture that are not discarded (MVP 2). One request with
+   * the user's key; each draft gets a verdict, and nothing is kept or discarded.
+   */
+  'drafts:checkQuality': { input: { captureId: string }; output: QualityCheckOutcome };
   /** Drafts again from the same capture and replaces all its drafts (F20, with F19's adjustment). */
   'drafts:regenerate': {
     input: { captureId: string; adjustment: string };
@@ -278,6 +284,7 @@ const CHANNELS: Record<IpcChannel, true> = {
   'drafts:edit': true,
   'drafts:save': true,
   'drafts:discardAll': true,
+  'drafts:checkQuality': true,
   'drafts:regenerate': true,
   'collections:rename': true,
   'collections:delete': true,

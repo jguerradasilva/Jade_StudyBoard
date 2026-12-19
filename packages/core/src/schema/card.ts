@@ -145,3 +145,17 @@ export type DraftCard = z.infer<typeof draftCardSchema>;
 export type Card = z.infer<typeof cardSchema>;
 export type ExportCard = z.infer<typeof exportCardSchema>;
 export type SyncCard = z.infer<typeof syncCardSchema>;
+
+/**
+ * What the quality check (MVP 2) said about a draft: "weak" with the problems found, or "ok". Kept
+ * with the draft on this device only, and dropped when the draft is edited.
+ */
+export const draftQualitySchema = z.object({
+  verdict: z.enum(['ok', 'weak']),
+  /** Short sentences for the user, at most three. Empty when the verdict is "ok". */
+  problems: z.array(z.string().max(300)).max(3),
+  /** The version of the prompt that judged it. */
+  promptVersion: z.string().max(20),
+});
+
+export type DraftQuality = z.infer<typeof draftQualitySchema>;

@@ -27,5 +27,11 @@ export const MIGRATIONS: readonly Migration[] = [
       "-- Review logs are the source of truth for scheduling and for sync: they only grow.\nCREATE TRIGGER `review_logs_no_update` BEFORE UPDATE ON `review_logs`\nBEGIN\n  SELECT RAISE(ABORT, 'review_logs is append-only');\nEND;",
       "CREATE TRIGGER `review_logs_no_delete` BEFORE DELETE ON `review_logs`\nBEGIN\n  SELECT RAISE(ABORT, 'review_logs is append-only');\nEND;"
     ]
+  },
+  {
+    "tag": "0002_draft_quality",
+    "statements": [
+      "ALTER TABLE `drafts` ADD `quality` text;"
+    ]
   }
 ];

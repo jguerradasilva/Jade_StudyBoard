@@ -23,6 +23,7 @@ import {
   draftFromCapture,
   editCard,
   regenerateDrafts,
+  checkCaptureQuality,
   removeCollection,
   exportCollection,
   editGenerationProfile,
@@ -679,6 +680,14 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
         createDraftTriage({ context, captureId: input.captureId }).discardAll();
         await removeFiles(input.captureId);
         return null;
+      },
+    },
+    'drafts:checkQuality': {
+      input: z.strictObject({ captureId }),
+      run: async ({ captureId: id }) => {
+        const result = await checkCaptureQuality(context, drafter, id);
+        if (!result.ok) return result;
+        return { ...result, state: draftsOf(id) };
       },
     },
     'drafts:regenerate': {

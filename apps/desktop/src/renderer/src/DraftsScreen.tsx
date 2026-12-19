@@ -159,6 +159,11 @@ function DraftTable({
                   <WarningIcon /> Similar card
                 </span>
               )}
+              {draft.quality?.verdict === 'weak' && (
+                <span className="source-flag" title={draft.quality.problems.join(' ')}>
+                  <WarningIcon /> Weak
+                </span>
+              )}
             </td>
             <td className="muted">{draft.card.source.section || '—'}</td>
             <td className="number-column">{draft.card.options.length}</td>
@@ -337,6 +342,19 @@ function DraftEditor({
               something.
             </p>
           )}
+          {draft.quality?.verdict === 'weak' && (
+            <div className="hint left warning-text">
+              <p>The quality check found:</p>
+              <ul className="quality-problems">
+                {draft.quality.problems.map((problem) => (
+                  <li key={problem}>{problem}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {draft.quality?.verdict === 'ok' && (
+            <p className="hint left">The quality check found no problem.</p>
+          )}
         </div>
       </div>
 
@@ -480,7 +498,8 @@ export function DraftsScreen({
 
   const selected = state?.drafts.find((draft) => draft.id === selectedId) ?? null;
   const keptCount = state ? state.drafts.filter(isKept).length : 0;
-  const busy = working || regeneration === 'running';
+  const [checking, setChecking] = useState(false);
+  const busy = working || checking || regeneration === 'running';
 
   /**
    * Stores what was typed in the editor. Gives the drafts as they are afterwards, or null when
@@ -573,6 +592,32 @@ export function DraftsScreen({
       setError(messageOf(caught));
     } finally {
       setWorking(false);
+    }
+  };
+
+  const checkQuality = async () => {
+    if (!state || busy) return;
+    setChecking(true);
+    setNotice(null);
+    try {
+      const result = await call('drafts:checkQuality', { captureId: state.captureId });
+      if (result.ok) {
+        show(result.state, null);
+        setError(null);
+        setNotice({
+          text:
+            result.weakCount === 0
+              ? `Checked ${plural(result.checkedCount, 'draft', 'drafts')}: no problem found.`
+              : `Checked ${plural(result.checkedCount, 'draft', 'drafts')}: ${plural(result.weakCount, 'looks', 'look')} weak.`,
+          collectionId: null,
+        });
+      } else if (result.kind !== 'cancelled') {
+        setError(result.message);
+      }
+    } catch (caught) {
+      setError(messageOf(caught));
+    } finally {
+      setChecking(false);
     }
   };
 
@@ -735,6 +780,16 @@ export function DraftsScreen({
             <p className="muted">{origin} · nothing is saved until you approve</p>
           </div>
           <div className="drafts-actions">
+            <button
+              type="button"
+              className="button"
+              disabled={busy}
+              aria-busy={checking}
+              title="Asks Claude to look for weak drafts. One more request with your API key."
+              onClick={() => void checkQuality()}
+            >
+              {checking ? 'Checking…' : 'Check quality'}
+            </button>
             <button
               type="button"
               className="button"

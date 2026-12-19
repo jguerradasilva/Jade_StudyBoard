@@ -1,7 +1,14 @@
 import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
 
 import { capturedPageSchema, type CapturedPage } from '../../capture/capture';
-import { draftCardSchema, type Card, type CardContent, type DraftCard } from '../../schema/card';
+import {
+  draftCardSchema,
+  draftQualitySchema,
+  type Card,
+  type CardContent,
+  type DraftCard,
+  type DraftQuality,
+} from '../../schema/card';
 import { LIMITS } from '../../schema/common';
 import { nextUpdatedAt, nowText, type DbContext } from '../database';
 import { RecordNotFoundError } from '../errors';
@@ -30,6 +37,8 @@ export interface StoredDraft {
   position: number;
   card: DraftCard;
   decision: DraftDecision;
+  /** What the quality check said, or null when it has not run since the last edit (MVP 2). */
+  quality: DraftQuality | null;
 }
 
 type DraftRow = typeof drafts.$inferSelect;
@@ -41,6 +50,7 @@ function toDraft(row: DraftRow): StoredDraft {
     position: row.position,
     card: row.card,
     decision: row.decision,
+    quality: row.quality ?? null,
   };
 }
 
@@ -139,6 +149,7 @@ function insertDrafts(
       position: firstPosition + index,
       card,
       decision: 'undecided',
+      quality: null,
     };
     context.db
       .insert(drafts)
@@ -197,8 +208,26 @@ export function updateDraft(context: DbContext, draftId: string, card: DraftCard
   const row = requireDraft(context, draftId);
   const parsed = draftCardSchema.parse(card);
   const updatedAt = nextUpdatedAt(context.clock, row.updatedAt);
-  context.db.update(drafts).set({ card: parsed, updatedAt }).where(eq(drafts.id, draftId)).run();
-  return toDraft({ ...row, card: parsed, updatedAt });
+  // An edited draft is not the one that was judged.
+  context.db
+    .update(drafts)
+    .set({ card: parsed, quality: null, updatedAt })
+    .where(eq(drafts.id, draftId))
+    .run();
+  return toDraft({ ...row, card: parsed, quality: null, updatedAt });
+}
+
+/** Records what the quality check said about a draft. */
+export function setDraftQuality(
+  context: DbContext,
+  draftId: string,
+  quality: DraftQuality,
+): StoredDraft {
+  const row = requireDraft(context, draftId);
+  const parsed = draftQualitySchema.parse(quality);
+  const updatedAt = nextUpdatedAt(context.clock, row.updatedAt);
+  context.db.update(drafts).set({ quality: parsed, updatedAt }).where(eq(drafts.id, draftId)).run();
+  return toDraft({ ...row, quality: parsed, updatedAt });
 }
 
 /** Drops a capture and its drafts. Nothing reaches the collection. */
