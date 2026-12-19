@@ -20,9 +20,10 @@ Each answer file says where it came from in `origin`:
 - `synthetic`: written by hand. It proves the pipeline, not the prompt.
 - `recorded`: a real answer from the API, with the model and the date.
 
-All answers of versions `v1` and `v2` are synthetic until someone records real ones. The `v2`
-answers are the `v1` ones under the new version: the change (screenshots) does not touch the
-cases here.
+All answers of versions `v1`, `v2` and `v3` are synthetic until someone records real ones. The
+`v2` answers are the `v1` ones under the new version: the change (screenshots) does not touch the
+cases here. The `v3` answers are the `v2` ones with the exam domain as the first tag of the
+lesson's cards, the case that now lists domains.
 
 ## Recording real answers
 

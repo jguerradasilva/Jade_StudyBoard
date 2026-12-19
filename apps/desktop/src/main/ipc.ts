@@ -206,6 +206,10 @@ const profileInput = z.strictObject({
   difficulty: z.enum(DIFFICULTIES),
   explanationLength: z.enum(EXPLANATION_LENGTHS),
   defaultOptionsPerCard: z.number().int().min(0).max(100),
+  examDomains: z
+    .array(z.string().max(LIMITS.maxTagLength * 2))
+    .max(LIMITS.maxExamDomains * 2)
+    .optional(),
 });
 
 /** Local to this device: not part of the sync file. */

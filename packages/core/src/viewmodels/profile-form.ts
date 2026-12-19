@@ -50,5 +50,30 @@ export function tidyProfile(profile: GenerationProfile): GenerationProfile {
     referenceQuestions: profile.referenceQuestions
       .map((question) => question.trim())
       .filter((question) => question !== ''),
+    examDomains: tidyDomains(profile.examDomains ?? []),
   };
+}
+
+/** Domains as saved: trimmed, without blanks or repeats (case ignored), in the order given. */
+export function tidyDomains(domains: readonly string[]): string[] {
+  const seen = new Set<string>();
+  const kept: string[] = [];
+  for (const domain of domains) {
+    const name = domain.trim().replace(/\s+/g, ' ');
+    const key = name.toLowerCase();
+    if (name === '' || seen.has(key)) continue;
+    seen.add(key);
+    kept.push(name);
+  }
+  return kept;
+}
+
+/** The domains of a profile as the text of the editor: one per line. */
+export function domainsText(profile: GenerationProfile): string {
+  return (profile.examDomains ?? []).join('\n');
+}
+
+/** The domains typed in the editor, one per line. */
+export function parseDomains(text: string): string[] {
+  return tidyDomains(text.split('\n'));
 }

@@ -261,7 +261,7 @@ describe('draftCards', () => {
       fake.api,
       input({ settings: { cardCount: 4, optionsPerCard: 3 } }),
     );
-    expect(result.promptVersion).toBe('v2');
+    expect(result.promptVersion).toBe('v3');
     expect(result.model).toBe('claude-sonnet-5-5');
     expect(result.fallbackUsed).toBe(false);
     expect(result.cards.map((drafted) => drafted.excerptFound)).toEqual([true, false]);

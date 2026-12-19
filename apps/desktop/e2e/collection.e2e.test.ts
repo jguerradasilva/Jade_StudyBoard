@@ -233,6 +233,9 @@ describe('Collection screen', () => {
     await profile(page).getByRole('button', { name: '+ Add' }).click();
     await profile(page).getByText('Reference questions · 2').waitFor();
     await profile(page).getByRole('button', { name: 'Remove reference question 2' }).click();
+    await profile(page)
+      .getByLabel('Exam domains · one per line')
+      .fill('Birds\n\n  Mammals \nbirds');
     await profile(page).getByLabel('Question language').selectOption('pt-BR');
     await profile(page).getByRole('group', { name: 'Default options' }).getByLabel('5').check();
     await profile(page).getByRole('group', { name: 'Question length' }).getByLabel('Long').check();
@@ -267,6 +270,8 @@ describe('Collection screen', () => {
     const system = JSON.stringify(log().requests[0]?.system);
     expect(system).toContain('Scenario questions about animals, one paragraph of context.');
     expect(system).toContain('A heron stands still in shallow water. What is it doing?');
+    // The domains go with the profile, tidied when it was saved.
+    expect(system).toContain('- Birds\\n- Mammals\\n');
     await sections(page).getByText('1 drafts waiting').waitFor({ state: 'attached' });
 
     // Rename, from the menu of the collection.

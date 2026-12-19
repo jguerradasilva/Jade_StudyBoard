@@ -147,6 +147,24 @@ export function ProfileEditor({
         </div>
 
         <div className="panel-section">
+          <label className="field-label" htmlFor={`${id}-domains`}>
+            Exam domains · one per line
+          </label>
+          <textarea
+            id={`${id}-domains`}
+            className="text-input editor-text"
+            rows={3}
+            placeholder="As the exam guide names them. Each drafted card is tagged with its domain."
+            // Kept as typed, blank lines included; the save tidies it.
+            value={(form.examDomains ?? []).join('\n')}
+            disabled={saving}
+            onChange={(event) => {
+              change({ ...form, examDomains: event.target.value.split('\n') });
+            }}
+          />
+        </div>
+
+        <div className="panel-section">
           <div className="section-heading">
             <h3 className="field-label">Reference questions · {form.referenceQuestions.length}</h3>
             <button

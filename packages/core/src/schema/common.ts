@@ -20,6 +20,7 @@ export const LIMITS = {
   maxSectionLength: 300,
   maxUrlLength: 2000,
   maxTags: 20,
+  maxExamDomains: 15,
   maxTagLength: 60,
   maxCollectionNameLength: 120,
   maxStyleInstructionsLength: 8000,
