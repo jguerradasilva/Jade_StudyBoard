@@ -13,8 +13,14 @@ import { studyItemSchema, studyLogSchema } from '../schema/study';
 import { schedulingParamsSchema } from '../scheduling/params';
 import { sourceSchema } from '../schema/card';
 
-/** Version of the sync file format. A file with a higher number is never merged or overwritten. */
-export const SYNC_SCHEMA_VERSION = 1;
+/**
+ * Version of the sync file format. A file with a higher number is never merged or overwritten.
+ * 2 (ADR 030): cards carry `media`. An app from before it would drop the field and could write
+ * the card back without it, so it has to stop at the number instead.
+ */
+export const SYNC_SCHEMA_VERSION = 2;
+/** The versions this app reads. A file of format 1 is a file of format 2 with no media. */
+const READABLE_SYNC_VERSIONS = [1, SYNC_SCHEMA_VERSION] as const;
 
 export const DEVICE_PLATFORMS = ['desktop', 'android'] as const;
 export const MAX_DEVICE_NAME_LENGTH = 120;
@@ -115,7 +121,7 @@ function checkReferences(file: WithIds, context: z.RefinementCtx): void {
 
 export const syncFileSchema = z
   .object({
-    syncSchemaVersion: z.literal(SYNC_SCHEMA_VERSION),
+    syncSchemaVersion: z.literal(READABLE_SYNC_VERSIONS),
     writtenAt: timestampSchema,
     /** The device that wrote the file. */
     writtenBy: deviceIdSchema,

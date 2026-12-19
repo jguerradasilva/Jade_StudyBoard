@@ -3,6 +3,13 @@ import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import { cardContentSchema, cardSchema, type Card, type CardContent } from '../../schema/card';
 import { LIMITS, nonBlankString, timestampSchema } from '../../schema/common';
 import { sourceSchema } from '../../schema/card';
+import {
+  cardMediaSchema,
+  noMedia,
+  type CardMedia,
+  type Media,
+  type MediaSide,
+} from '../../schema/media';
 import { nextUpdatedAt, nowText, type DbContext } from '../database';
 import { RecordNotFoundError } from '../errors';
 import { cards, collections, sources } from '../schema';
@@ -19,13 +26,15 @@ function toCard(row: CardRow): Card {
     explanation: row.explanation,
     source: { url: row.sourceUrl, section: row.sourceSection, excerpt: row.sourceExcerpt },
     tags: row.tags,
+    media: { question: row.questionMedia, explanation: row.explanationMedia },
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     deletedAt: row.deletedAt,
   };
 }
 
-function contentColumns(content: CardContent) {
+/** `media` is the media the row gets: the caller decides what a content without it means. */
+function contentColumns(content: CardContent, media: CardMedia) {
   return {
     question: content.question,
     options: content.options,
@@ -35,6 +44,8 @@ function contentColumns(content: CardContent) {
     sourceUrl: content.source.url,
     sourceSection: content.source.section,
     sourceExcerpt: content.source.excerpt,
+    questionMedia: media.question,
+    explanationMedia: media.explanation,
   };
 }
 
@@ -85,10 +96,12 @@ export function createCards(
 
     const now = nowText(context.clock);
     return parsed.map((content) => {
+      const media = content.media ?? noMedia();
       const card = cardSchema.parse({
         id: context.ids.next('card'),
         collectionId,
         ...content,
+        media,
         createdAt: now,
         updatedAt: now,
         deletedAt: null,
@@ -97,7 +110,7 @@ export function createCards(
         .values({
           id: card.id,
           collectionId,
-          ...contentColumns(content),
+          ...contentColumns(content, media),
           sourceId: options.sourceId ?? null,
           createdAt: now,
           updatedAt: now,
@@ -142,18 +155,44 @@ export function countCardsByCollection(context: DbContext): Map<string, number> 
   return new Map(rows.map((row) => [row.collectionId, row.count]));
 }
 
-/** Replaces the content of a saved card (F16). */
+/**
+ * Replaces the content of a saved card (F16). A content without `media` keeps the media the
+ * card has: a screen that does not edit media cannot remove it by saving the text.
+ */
 export function updateCard(context: DbContext, id: string, content: CardContent): Card {
   const current = getCard(context, id);
   if (!current) throw new RecordNotFoundError('cards', id);
   const parsed = cardContentSchema.parse(content);
+  const media = parsed.media ?? current.media;
   const updatedAt = nextUpdatedAt(context.clock, current.updatedAt);
   context.db
     .update(cards)
-    .set({ ...contentColumns(parsed), updatedAt })
+    .set({ ...contentColumns(parsed, media), updatedAt })
     .where(eq(cards.id, id))
     .run();
-  return { ...current, ...parsed, updatedAt };
+  return { ...current, ...parsed, media, updatedAt };
+}
+
+/**
+ * Sets or removes (`null`) the media of one side of a saved card (ADR 030). The file of a
+ * `file` item is in the media store already; the one it replaces is swept later.
+ */
+export function setCardMedia(
+  context: DbContext,
+  id: string,
+  side: MediaSide,
+  media: Media | null,
+): Card {
+  const current = getCard(context, id);
+  if (!current) throw new RecordNotFoundError('cards', id);
+  const next = cardMediaSchema.parse({ ...current.media, [side]: media });
+  const updatedAt = nextUpdatedAt(context.clock, current.updatedAt);
+  context.db
+    .update(cards)
+    .set({ questionMedia: next.question, explanationMedia: next.explanation, updatedAt })
+    .where(eq(cards.id, id))
+    .run();
+  return { ...current, media: next, updatedAt };
 }
 
 /** Deletes a saved card (F16) by setting `deletedAt`. Its review logs stay. */

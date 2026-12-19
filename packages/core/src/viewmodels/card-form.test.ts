@@ -17,6 +17,7 @@ function entry(tags: string[]): CollectionCard {
       explanation: 'It is the seat of the government.',
       source: { url: 'https://course.example/lesson-1', section: 'Capitals', excerpt: 'The seat.' },
       tags,
+      media: { question: null, explanation: null },
       createdAt: '2026-12-18T10:00:00.000Z',
       updatedAt: '2026-12-18T10:00:00.000Z',
       deletedAt: null,

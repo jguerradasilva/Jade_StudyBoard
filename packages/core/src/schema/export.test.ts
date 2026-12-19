@@ -52,7 +52,7 @@ function issuesOf(input: unknown): string[] {
 describe('export file v1', () => {
   it('has the shape of the brief', () => {
     const file = withScheduling();
-    expect(EXPORT_SCHEMA_VERSION).toBe(1);
+    expect(EXPORT_SCHEMA_VERSION).toBe(2);
     expect(Object.keys(file)).toEqual([
       'schemaVersion',
       'exportedAt',
@@ -153,8 +153,8 @@ describe('export file v1', () => {
   });
 
   it('refuses a file written in a newer format', () => {
-    expect(issuesOf({ ...contentOnly(), schemaVersion: 2 })).toEqual([
-      'schemaVersion: this file uses export format 2, and this version of the app reads format 1',
+    expect(issuesOf({ ...contentOnly(), schemaVersion: 3 })).toEqual([
+      'schemaVersion: this file uses export format 3, and this version of the app reads format 2',
     ]);
     expect(parseExportFile({ ...contentOnly(), schemaVersion: '1' }).ok).toBe(false);
   });

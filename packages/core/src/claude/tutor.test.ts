@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Card } from '../schema/card';
+import { noMedia } from '../schema/media';
 import { DEFAULT_GENERATION_PROFILE } from '../schema/profile';
 import { createFakeClaudeApi, makeResponse } from '../testing/fake-claude';
 import { makeCard } from '../testing/fixtures';
 import { ClaudeError } from './errors';
 import { askTutor } from './tutor';
 
-const card: Card = { ...makeCard(1), deletedAt: null };
+const card: Card = { ...makeCard(1), media: noMedia(), deletedAt: null };
 
 const profile = { ...DEFAULT_GENERATION_PROFILE, styleInstructions: 'Short scenario questions.' };
 

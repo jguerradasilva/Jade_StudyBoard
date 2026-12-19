@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { exportCardSchema, type ExportCard } from './card';
 import { exportCollectionSchema, type ExportCollection } from './collection';
 import { timestampSchema } from './common';
+import { hasMedia } from './media';
 import {
   reviewLogSchema,
   schedulingEntrySchema,
@@ -12,8 +13,13 @@ import {
 import { looksLikeApiKey } from '../claude/key-shapes';
 import { coreMessages } from '../i18n/index';
 
-/** Version of the JSON export format described in docs/brief.md. */
-export const EXPORT_SCHEMA_VERSION = 1;
+/**
+ * Version of the JSON export format described in docs/brief.md. Format 2 (ADR 030) is format 1
+ * with `media` on the cards that have some. A file is written as format 1 when no card has
+ * media, so it stays readable by a copy of the app from before.
+ */
+export const EXPORT_SCHEMA_VERSION = 2;
+const READABLE_EXPORT_VERSIONS: readonly number[] = [1, EXPORT_SCHEMA_VERSION];
 
 interface ExportFileShape {
   includesScheduling: boolean;
@@ -81,7 +87,7 @@ function checkExportFile(file: ExportFileShape, context: z.RefinementCtx): void 
  */
 export const exportFileSchema = z
   .object({
-    schemaVersion: z.literal(EXPORT_SCHEMA_VERSION),
+    schemaVersion: z.literal([1, EXPORT_SCHEMA_VERSION]),
     exportedAt: timestampSchema,
     includesScheduling: z.boolean(),
     collection: exportCollectionSchema,
@@ -137,7 +143,7 @@ export function describeImportIssue(issue: ImportIssue): string {
 export function parseExportFile(input: unknown): ImportResult {
   if (typeof input === 'object' && input !== null && 'schemaVersion' in input) {
     const version = input.schemaVersion;
-    if (typeof version === 'number' && version !== EXPORT_SCHEMA_VERSION) {
+    if (typeof version === 'number' && !READABLE_EXPORT_VERSIONS.includes(version)) {
       return {
         ok: false,
         issues: [
@@ -219,10 +225,13 @@ export interface BuildExportInput {
  * (`serializeExportFile` checks that again when the file is written).
  */
 export function buildExportFile(input: BuildExportInput): ExportFile {
-  const cards = input.cards.filter((card) => card.deletedAt == null);
+  const cards = input.cards
+    .filter((card) => card.deletedAt == null)
+    // A card without media is written as format 1 writes it: without the field.
+    .map(({ media, ...card }) => (hasMedia(media) ? { ...card, media } : card));
   const kept = new Set(cards.map((card) => card.id));
   const file = exportFileSchema.parse({
-    schemaVersion: EXPORT_SCHEMA_VERSION,
+    schemaVersion: cards.some((card) => 'media' in card) ? EXPORT_SCHEMA_VERSION : 1,
     exportedAt: input.exportedAt,
     includesScheduling: input.scheduling !== undefined,
     collection: input.collection,

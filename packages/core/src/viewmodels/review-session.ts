@@ -7,6 +7,7 @@ import { getCard } from '../db/repositories/cards';
 import type { RandomSource } from '../ports';
 import { listDueCards, previewRatings, rateCard } from '../scheduling/reviews';
 import type { Card, Source } from '../schema/card';
+import type { Media } from '../schema/media';
 import type { Rating } from '../schema/review';
 import { describeInterval } from './interval';
 import { shuffled } from './shuffle';
@@ -37,6 +38,8 @@ export interface ReviewCard {
   id: string;
   collectionId: string;
   question: string;
+  /** What plays with the question (ADR 030), or null. */
+  media: Media | null;
   /** In the order to show them: shuffled again every time a card is shown. */
   options: ReviewOption[];
   tags: string[];
@@ -72,6 +75,8 @@ export interface ReviewState {
   wasCorrect: boolean | null;
   /** Shown after the answer only. */
   explanation: string | null;
+  /** What plays with the explanation (ADR 030). Null until the answer, like the explanation. */
+  explanationMedia: Media | null;
   source: Source | null;
   /** The four ratings with what each would do. Empty until the answer. */
   ratings: RatingChoice[];
@@ -142,6 +147,7 @@ export function createReviewSession(options: ReviewSessionOptions): ReviewSessio
       selectedOptionIds: [],
       wasCorrect: null,
       explanation: null,
+      explanationMedia: null,
       source: null,
       ratings: [],
       lastRating,
@@ -155,6 +161,7 @@ export function createReviewSession(options: ReviewSessionOptions): ReviewSessio
         id: current.id,
         collectionId: current.collectionId,
         question: current.question,
+        media: current.media.question,
         options: shuffled(current.options, random).map((option) => ({ ...option, mark: 'none' })),
         tags: current.tags,
         answerCount: current.correctOptionIds.length,
@@ -197,6 +204,7 @@ export function createReviewSession(options: ReviewSessionOptions): ReviewSessio
           ? null
           : chosen.length === correct.size && chosen.every((id) => correct.has(id)),
       explanation: card.explanation,
+      explanationMedia: card.media.explanation,
       source: card.source,
       ratings,
       card: {

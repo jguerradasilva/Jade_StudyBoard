@@ -19,6 +19,7 @@ function answered(wasCorrect: boolean | null): ReviewState {
       id: 'card_1',
       collectionId: 'col_1',
       question: 'Which protocol?',
+      media: null,
       options: [
         { id: 'a', text: 'OpenAPI', mark: 'none' },
         { id: 'b', text: 'Agent SDK', mark: wasCorrect === false ? 'wrong' : 'none' },
@@ -30,6 +31,7 @@ function answered(wasCorrect: boolean | null): ReviewState {
     selectedOptionIds: wasCorrect === null ? [] : wasCorrect ? ['c'] : ['b'],
     wasCorrect,
     explanation: 'MCP is the open standard.',
+    explanationMedia: null,
     source: null,
     ratings: [],
     lastRating: null,

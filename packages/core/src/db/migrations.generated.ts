@@ -55,5 +55,12 @@ export const MIGRATIONS: readonly Migration[] = [
       "-- Study logs record what happened (a finished Pomodoro, an exam simulation): they only grow.\nCREATE TRIGGER `study_logs_no_update` BEFORE UPDATE ON `study_logs`\nBEGIN\n  SELECT RAISE(ABORT, 'study_logs is append-only');\nEND;",
       "CREATE TRIGGER `study_logs_no_delete` BEFORE DELETE ON `study_logs`\nBEGIN\n  SELECT RAISE(ABORT, 'study_logs is append-only');\nEND;"
     ]
+  },
+  {
+    "tag": "0006_card_media",
+    "statements": [
+      "ALTER TABLE `cards` ADD `question_media` text;",
+      "ALTER TABLE `cards` ADD `explanation_media` text;"
+    ]
   }
 ];

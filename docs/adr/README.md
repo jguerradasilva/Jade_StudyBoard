@@ -52,3 +52,4 @@ First ADRs to write: 001 build strategy (D16, D17), 002 monorepo and core bounda
 | [027](027-exam-simulation.md) | Exam simulation | accepted |
 | [028](028-model-providers.md) | Model providers: OpenAI and Gemini next to Claude | accepted |
 | [029](029-notebook-ink.md) | Notebook pages: text and ink on one sheet | accepted |
+| [030](030-card-media.md) | Video and audio on cards, and the collection package | accepted |

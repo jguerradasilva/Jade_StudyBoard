@@ -6,6 +6,7 @@ import {
   deleteCard,
   getCard,
   listCards,
+  setCardMedia,
   updateCard,
 } from '../db/repositories/cards';
 import {
@@ -31,6 +32,7 @@ import {
   saveSchedulingParams,
 } from '../scheduling/reviews';
 import type { CardContent } from '../schema/card';
+import type { MediaFile } from '../schema/media';
 import { createTestDatabase } from '../testing/db';
 import { ulid } from '../testing/fixtures';
 import { parseSyncJson, SYNC_SCHEMA_VERSION, type SyncFile } from './file';
@@ -448,6 +450,53 @@ describe('syncWithFile: other files in the folder', () => {
   });
 });
 
+describe('syncWithFile: card media (ADR 030)', () => {
+  const file: MediaFile = {
+    kind: 'file',
+    format: 'mp3',
+    sha256: 'ab'.repeat(32),
+    bytes: 1200,
+    name: 'word.mp3',
+  };
+  const link = { kind: 'link' as const, url: 'https://youtu.be/dQw4w9WgXcQ' };
+
+  it('carries what a card says about its media, and its removal', () => {
+    const { desktop, phone, sync, first } = pair();
+    setCardMedia(desktop.context, first.id, 'question', file);
+    setCardMedia(desktop.context, first.id, 'explanation', link);
+    ok(sync(desktop));
+    ok(sync(phone));
+    expect(getCard(phone.context, first.id)?.media).toEqual({ question: file, explanation: link });
+
+    phone.clock.advance(60_000);
+    setCardMedia(phone.context, first.id, 'question', null);
+    ok(sync(phone));
+    ok(sync(desktop));
+    expect(getCard(desktop.context, first.id)?.media).toEqual({
+      question: null,
+      explanation: link,
+    });
+    expect(readSnapshot(desktop.context)).toEqual(readSnapshot(phone.context));
+  });
+
+  it('reads a file written before cards had media', () => {
+    const { phone, folder, first } = pair();
+    const old = JSON.parse(folder.file ?? '') as {
+      syncSchemaVersion: number;
+      cards: Record<string, unknown>[];
+    };
+    old.syncSchemaVersion = 1;
+    for (const card of old.cards) delete card.media;
+    const result = syncWithFile(phone.context, { target: JSON.stringify(old), device: phone.info });
+    expect(result.ok).toBe(true);
+    expect(getCard(phone.context, first.id)?.media).toEqual({ question: null, explanation: null });
+    // What this device writes back is the current format.
+    if (result.ok && result.fileText !== null) {
+      expect(parsed(result.fileText).syncSchemaVersion).toBe(SYNC_SCHEMA_VERSION);
+    }
+  });
+});
+
 describe('syncWithFile: files that are refused', () => {
   function refusedWith(text: string) {
     const { phone, first } = pair();
@@ -465,7 +514,7 @@ describe('syncWithFile: files that are refused', () => {
   }
 
   it('refuses a file from a newer version of the app, and writes nothing', () => {
-    const result = refusedWith(JSON.stringify({ ...validFile(), syncSchemaVersion: 2, extra: [] }));
+    const result = refusedWith(JSON.stringify({ ...validFile(), syncSchemaVersion: 3, extra: [] }));
     expect(result.reason).toBe('newer-version');
     expect(result.message).toMatch(/newer version of the app/);
     expect('fileText' in result).toBe(false);

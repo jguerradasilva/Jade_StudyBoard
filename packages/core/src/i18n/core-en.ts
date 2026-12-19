@@ -160,6 +160,21 @@ export const coreEn = {
     otherFormat: (version: number, read: number) =>
       `this file uses export format ${String(version)}, and this version of the app reads format ${String(read)}`,
   },
+  media: {
+    linkNotAccepted:
+      'Use a YouTube address, or an https address that ends in .mp4, .webm, .mp3, .m4a, .ogg or .wav.',
+    fileTooLarge: (mb: number) =>
+      `The file is larger than ${String(mb)} MB. For a longer video, use a link.`,
+    fileEmpty: 'The file is empty.',
+    fileNotMedia:
+      'This is not a video or audio file the app can use. Use mp4, webm, mp3, m4a, ogg or wav.',
+    fileMismatch: (format: string) =>
+      `The file does not hold what its name says (.${format}). Check the file, or save it again in that format.`,
+    fileGone: 'The file is not in the app any more. Pick it again.',
+    packageNotZip: 'File: is not a package of the app (a zip file with collection.json in it).',
+    packageNoCollection: 'File: the package has no collection.json.',
+    packageTooLarge: 'The package would be larger than 4 GB. Export fewer cards, or use links.',
+  },
   robots: {
     allowed: (rule: string) =>
       `The site's robots.txt allows automated reading of this page (${rule}).`,

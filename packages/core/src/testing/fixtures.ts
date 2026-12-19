@@ -1,6 +1,8 @@
 // Sample records for tests. Not exported from the package, and outside the platform boundary check.
 import type { ExportCard } from '../schema/card';
+import type { ZipSource } from '../media/zip';
 import type { ExportCollection } from '../schema/collection';
+import type { MediaFormat } from '../schema/media';
 import type { ReviewLog, SchedulingEntry } from '../schema/review';
 
 /** A valid ULID body that differs per number. */
@@ -74,5 +76,57 @@ export function makeReviewLog(number: number, cardNumber: number): ReviewLog {
     rating: 'Good',
     reviewedAt: '2026-12-17T21:55:00.000Z',
     deviceId,
+  };
+}
+
+const MEDIA_HEADS: Record<MediaFormat, number[]> = {
+  // Box size, "ftyp", brand.
+  mp4: [0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d],
+  m4a: [0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x4d, 0x34, 0x41, 0x20],
+  webm: [0x1a, 0x45, 0xdf, 0xa3, 1, 0, 0, 0, 0, 0, 0, 0x1f],
+  mp3: [0x49, 0x44, 0x33, 4, 0, 0, 0, 0, 0, 0, 0, 0],
+  ogg: [0x4f, 0x67, 0x67, 0x53, 0, 2, 0, 0, 0, 0, 0, 0],
+  wav: [0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x41, 0x56, 0x45],
+};
+
+/**
+ * Bytes that start as a file of the format does. Nothing plays them: they are for the checks
+ * that read the first bytes. `seed` makes two files of one format differ.
+ */
+export function makeMediaBytes(format: MediaFormat, seed = 1, length = 64): Uint8Array {
+  const bytes = new Uint8Array(length);
+  bytes.set(MEDIA_HEADS[format]);
+  for (let index = 12; index < length; index += 1) bytes[index] = (seed * 31 + index * 7) & 0xff;
+  return bytes;
+}
+
+/** A file held in memory, read by ranges as the apps read a picked file. */
+export function sourceOf(bytes: Uint8Array): ZipSource {
+  return {
+    size: bytes.length,
+    read: (offset, length) => Promise.resolve(bytes.subarray(offset, offset + length)),
+  };
+}
+
+/** Collects what a writer sends to its sink. */
+export function createSink(): {
+  sink: (chunk: Uint8Array) => Promise<void>;
+  bytes: () => Uint8Array;
+} {
+  const chunks: Uint8Array[] = [];
+  return {
+    sink: (chunk) => {
+      chunks.push(chunk.slice());
+      return Promise.resolve();
+    },
+    bytes: () => {
+      const out = new Uint8Array(chunks.reduce((sum, chunk) => sum + chunk.length, 0));
+      let offset = 0;
+      for (const chunk of chunks) {
+        out.set(chunk, offset);
+        offset += chunk.length;
+      }
+      return out;
+    },
   };
 }

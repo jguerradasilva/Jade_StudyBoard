@@ -1,5 +1,6 @@
-// Export and import of one collection as a JSON file (F17), without any screen: both apps call
-// these and only pick and write the file. An import always makes a new collection (ADR 008).
+// Export and import of one collection (F17), without any screen: both apps call these and only
+// pick and write the file. The file is JSON, or a zip package when cards have media files
+// (ADR 030). An import always makes a new collection (ADR 008).
 import { nowText, type DbContext } from '../db/database';
 import { RecordNotFoundError } from '../db/errors';
 import { listCards } from '../db/repositories/cards';
@@ -19,8 +20,12 @@ import { collectionSchema } from '../schema/collection';
 import type { ReviewLog, SchedulingEntry } from '../schema/review';
 import { listCardSchedules, rebuildCardStates } from '../scheduling/reviews';
 import { coreMessages } from '../i18n/index';
+import { looksLikeZip, openCollectionPackage } from '../media/package';
+import { utf8Decode, type ZipSource } from '../media/zip';
+import type { MediaStore } from '../ports';
+import { mediaFileName, mediaFilesOf, type MediaFile } from '../schema/media';
 
-/** The largest file an import reads. A collection of 5,000 cards is far below it. */
+/** The largest JSON an import reads. A collection of 5,000 cards is far below it. */
 export const MAX_IMPORT_FILE_BYTES = 20 * 1024 * 1024;
 
 /** The problem reported for a file over `MAX_IMPORT_FILE_BYTES`, by core or by an app that did not read it. */
@@ -30,12 +35,17 @@ export function importTooLargeIssue(): string {
 }
 
 export interface CollectionExport {
-  /** A name for the file, for example `claude-associate-2026-12-19.json`. */
+  /**
+   * A name for the file, for example `claude-associate-2026-12-19.json`. It ends in `.zip` when
+   * `mediaFiles` is not empty: the file to write is then a package (`writeCollectionPackage`).
+   */
   fileName: string;
-  /** The text to write. */
+  /** The text of the export file: the whole file, or `collection.json` of the package. */
   text: string;
   cardCount: number;
   reviewCount: number;
+  /** The media files the cards name, each once. Links are not files. */
+  mediaFiles: MediaFile[];
 }
 
 /** "Claude Associate" → "claude-associate". Letters and digits of any script are kept. */
@@ -109,17 +119,25 @@ export function exportCollection(
       explanation: card.explanation,
       source: card.source,
       tags: card.tags,
+      media: card.media,
       createdAt: card.createdAt,
       updatedAt: card.updatedAt,
     })),
     ...(input.includeScheduling && { scheduling }),
   });
+  const mediaFiles = uniqueFiles(file.cards.flatMap((card) => mediaFilesOf(card.media)));
+  const extension = mediaFiles.length > 0 ? 'zip' : 'json';
   return {
-    fileName: `${fileSlug(collection.name)}-${exportedAt.slice(0, 10)}.json`,
+    fileName: `${fileSlug(collection.name)}-${exportedAt.slice(0, 10)}.${extension}`,
     text: serializeExportFile(file),
     cardCount: file.cards.length,
     reviewCount: file.reviewLogs?.length ?? 0,
+    mediaFiles,
   };
+}
+
+function uniqueFiles(files: readonly MediaFile[]): MediaFile[] {
+  return [...new Map(files.map((file) => [mediaFileName(file), file])).values()];
 }
 
 export type CollectionImportResult =
@@ -129,6 +147,14 @@ export type CollectionImportResult =
       name: string;
       cardCount: number;
       reviewCount: number;
+      /** The media files the imported cards name, each once. */
+      mediaFiles: MediaFile[];
+      /**
+       * How many of `mediaFiles` are not on this device after the import: the file had no
+       * package around it, or the package lacked them. Their cards say so where the player
+       * would be. Only `importCollectionFile` knows; `importCollection` leaves it at 0.
+       */
+      missingMedia: number;
     }
   /** `issues` are sentences, one per problem, naming the card where there is one. */
   | { ok: false; issues: string[] };
@@ -162,7 +188,47 @@ export function importCollection(context: DbContext, text: string): CollectionIm
   return storeImport(context, parsed.file);
 }
 
-function storeImport(context: DbContext, file: ExportFile): CollectionImportResult {
+/**
+ * Imports the file the user picked, whichever of the two it is: an export file of JSON, or a
+ * package with media (ADR 030). The file is read by ranges, so a package of any size never sits
+ * in memory. The JSON is checked first; only then are the media files of the package stored,
+ * and the collection after them.
+ */
+export async function importCollectionFile(
+  context: DbContext,
+  input: { source: ZipSource; store: MediaStore },
+): Promise<CollectionImportResult> {
+  const { source, store } = input;
+  const head = await source.read(0, 4);
+  if (!looksLikeZip(head)) {
+    if (source.size > MAX_IMPORT_FILE_BYTES) return { ok: false, issues: [importTooLargeIssue()] };
+    const result = importCollection(context, utf8Decode(await source.read(0, source.size)));
+    return result.ok ? withMissing(result, store) : result;
+  }
+  const opened = await openCollectionPackage(source, MAX_IMPORT_FILE_BYTES);
+  if (!opened.ok) return { ok: false, issues: [opened.message] };
+  const parsed = parseExportJson(opened.text);
+  if (!parsed.ok) return { ok: false, issues: parsed.issues.map(describeImportIssue) };
+  const wanted = uniqueFiles(parsed.file.cards.flatMap((card) => mediaFilesOf(card.media)));
+  await opened.storeMedia(wanted, store);
+  return withMissing(storeImport(context, parsed.file), store);
+}
+
+async function withMissing(
+  result: Extract<CollectionImportResult, { ok: true }>,
+  store: MediaStore,
+): Promise<CollectionImportResult> {
+  let missingMedia = 0;
+  for (const file of result.mediaFiles) {
+    if (!(await store.has(file))) missingMedia += 1;
+  }
+  return { ...result, missingMedia };
+}
+
+function storeImport(
+  context: DbContext,
+  file: ExportFile,
+): Extract<CollectionImportResult, { ok: true }> {
   const now = nowText(context.clock);
   const collectionId = context.ids.next('collection');
   const name = freeName(context, file.collection.name);
@@ -202,6 +268,8 @@ function storeImport(context: DbContext, file: ExportFile): CollectionImportResu
           sourceUrl: stored.source.url,
           sourceSection: stored.source.section,
           sourceExcerpt: stored.source.excerpt,
+          questionMedia: stored.media.question,
+          explanationMedia: stored.media.explanation,
           createdAt: stored.createdAt,
           updatedAt: stored.updatedAt,
           deletedAt: null,
@@ -243,5 +311,7 @@ function storeImport(context: DbContext, file: ExportFile): CollectionImportResu
     name,
     cardCount: importedCardIds.length,
     reviewCount: file.reviewLogs?.length ?? 0,
+    mediaFiles: uniqueFiles(file.cards.flatMap((card) => mediaFilesOf(card.media))),
+    missingMedia: 0,
   };
 }

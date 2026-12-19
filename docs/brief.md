@@ -114,7 +114,7 @@ O MVP 1 está pronto quando todos os itens “Obrigatório” abaixo passam num 
 | F14 | Depois do feedback, avaliar com Again / Hard / Good / Easy; o FSRS define a próxima data | Obrigatório |
 | F15 | A tela inicial mostra os cards do dia por coleção | Obrigatório |
 | F16 | Editar ou excluir um card salvo | Obrigatório |
-| F17 | Exportar uma coleção em JSON (com o perfil de geração e, se quiser, o agendamento); importar o mesmo JSON | Obrigatório |
+| F17 | Exportar uma coleção em JSON (com o perfil de geração e, se quiser, o agendamento); importar o mesmo JSON. Com mídia nos cards, o arquivo é um pacote zip com o JSON e as mídias (ADR 030) | Obrigatório |
 | F18 | Receber texto ou print de outros apps pelo menu Compartilhar do Android | Desejável |
 | F19 | Ajuste pontual numa importação (ex.: “mais difícil desta vez”) sem mudar o perfil | Desejável |
 | F20 | Regerar todos os rascunhos da mesma captura | Desejável |
@@ -210,6 +210,10 @@ Cada card é uma pergunta de múltipla escolha; o conteúdo e o agendamento são
       "explanation": "MCP is the open standard for tool and data connections; the Agent SDK builds agents.",
       "source": { "url": "https://...", "section": "Overview", "excerpt": "<= 300 chars" },
       "tags": ["mcp"],
+      "media": {
+        "question": { "kind": "file", "format": "mp3", "sha256": "<64 hex>", "bytes": 48213, "name": "word.mp3" },
+        "explanation": { "kind": "link", "url": "https://youtu.be/..." }
+      },
       "createdAt": "2026-12-17T21:40:00Z",
       "updatedAt": "2026-12-17T21:40:00Z"
     }
@@ -231,6 +235,7 @@ Cada card é uma pergunta de múltipla escolha; o conteúdo e o agendamento são
 - Com `includesScheduling`, a exportação leva também as revisões (`reviewLogs`) dos cards exportados. O bloco `scheduling` é só informativo: quem importa recalcula o estado do FSRS a partir das revisões (ADR 003). Os campos finais de `reviewLogs` são fechados junto com o schema do core.
 - A chave da API nunca faz parte de nenhuma exportação.
 - Uma mudança incompatível incrementa `schemaVersion` e vem com migração.
+- `media` é opcional (ADR 030): vídeo ou áudio na pergunta e na explicação, no máximo um item por lado, arquivo (mp4, webm, mp3, m4a, ogg, wav, até 50 MB) ou link (YouTube ou endereço https de um desses arquivos). Um arquivo sem nenhum card com mídia continua `schemaVersion` 1; com mídia, é `schemaVersion` 2. Quando algum card tem arquivo de mídia, a exportação é um pacote `.zip` com `collection.json` (este mesmo JSON) e `media/<sha256>.<formato>`; a importação lê os dois.
 
 **Pronto para sincronizar desde o MVP 1:** ids ULID gerados no aparelho; `updatedAt` em todo registro; exclusão como marca (`deletedAt`), não apagando a linha; `review_logs` só cresce e cada registro tem `deviceId`. Regras de mescla: cards, coleções e perfis pelo `updatedAt` mais recente; revisões pela união dos registros; o estado do FSRS é recalculado a partir das revisões.
 
@@ -276,7 +281,7 @@ Roadmap: MVP 1 (desktop + Android, ~13 semanas) → Portão 1: cria no PC e revi
 
 **MVP 3 · Produto.** Prontidão e cobertura por domínio da prova. Alertas quando a página de origem muda e os cards podem estar desatualizados. Questões de cenário, mais parecidas com as provas reais. Lançamento público na Google Play e do instalador desktop (Windows e Mac), depois uma versão iOS. A decisão de negócio: manter a chave própria do usuário ou criar um backend com assinatura; com assinatura, entra a conta própria com sincronização em tempo real.
 
-**MVP 4 · Jade StudyBoard, a suíte de estudos** (ADR 025). O app passa a se chamar Jade StudyBoard e ganha, em volta dos cards: navegador de estudo no desktop, com a aula e o chat de um assistente lado a lado (ADR 024); modo simulado, com quantidade de questões, tempo e coleções à escolha, em modo foco e com relatório por domínio (ADR 027); Pomodoro; notas adesivas; calendário; caderno com caneta, marca-texto e borracha (ADR 026, ADR 029); OpenAI e Gemini além do Claude, por chave de API ou pelo chat (ADR 028); e o Board, a tela inicial que junta o trabalho do dia. Identidade nova: verde jade `#00A86B` como cor base, o coração desenhado pela filha do autor como logo, e um visual sóbrio inspirado na suíte Adobe; os cards mantêm a apresentação atual, com o verde só na resposta correta. As regras fixas continuam valendo (local-first, core, cofre, licenças, só múltipla escolha). Três pontos do brief mudam de propósito: o produto deixa de ser só flashcards, D3 deixa de ter um único provedor, e o navegador de dois painéis é só do desktop.
+**MVP 4 · Jade StudyBoard, a suíte de estudos** (ADR 025). O app passa a se chamar Jade StudyBoard e ganha, em volta dos cards: navegador de estudo no desktop, com a aula e o chat de um assistente lado a lado (ADR 024); modo simulado, com quantidade de questões, tempo e coleções à escolha, em modo foco e com relatório por domínio (ADR 027); Pomodoro; notas adesivas; calendário; caderno com caneta, marca-texto e borracha (ADR 026, ADR 029); OpenAI e Gemini além do Claude, por chave de API ou pelo chat (ADR 028); o Board, a tela inicial que junta o trabalho do dia; e vídeo e áudio nos cards, por arquivo ou link, que viajam na exportação e na sincronização (ADR 030). Identidade nova: verde jade `#00A86B` como cor base, o coração desenhado pela filha do autor como logo, e um visual sóbrio inspirado na suíte Adobe; os cards mantêm a apresentação atual, com o verde só na resposta correta. As regras fixas continuam valendo (local-first, core, cofre, licenças, só múltipla escolha). Três pontos do brief mudam de propósito: o produto deixa de ser só flashcards, D3 deixa de ter um único provedor, e o navegador de dois painéis é só do desktop.
 
 ## Riscos e perguntas em aberto
 
