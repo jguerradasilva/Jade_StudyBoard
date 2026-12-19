@@ -15,6 +15,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { useAppData } from '../../db/DatabaseProvider';
+import { saveScreenshot } from '../../platform/capture-files';
 import { Message } from '../../ui/Message';
 import { Button, Field, Segmented } from '../../ui/controls';
 import { COLORS, common, MIN_TOUCH_TARGET, RADII, SPACING } from '../../ui/theme';
@@ -31,7 +32,10 @@ export function CaptureReviewScreen() {
   const [held] = useState(pendingCapture);
   const parts = useMemo(() => (held ? listCaptureParts(held.capture, extrasOf(held)) : []), [held]);
   const collection = held ? getCollection(context, held.collectionId) : null;
-  const [kept, setKept] = useState(() => new Set(defaultKeptParts(parts)));
+  // A screenshot is taken only when the user asked for one: it starts kept.
+  const [kept, setKept] = useState(
+    () => new Set([...defaultKeptParts(parts), ...(held?.screenshot ? ['screenshot'] : [])]),
+  );
   const [focus, setFocus] = useState('');
   const [cardCount, setCardCount] = useState(DEFAULT_CARDS_PER_IMPORT);
   const [options, setOptions] = useState(
@@ -80,6 +84,11 @@ export function CaptureReviewScreen() {
       if (!result.ok) {
         setProblem(result.message);
         return;
+      }
+      const sentScreenshot = selection.includeScreenshot ? held.screenshot : null;
+      if (sentScreenshot) {
+        // Regenerate sends it again; without the file it drafts from the text only.
+        await saveScreenshot(result.captureId, sentScreenshot.base64).catch(() => undefined);
       }
       dropCapture(held.id);
       router.replace({

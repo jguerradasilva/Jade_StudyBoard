@@ -67,13 +67,16 @@ async function getText(url: string): Promise<{ status: number; text: string }> {
 function captureCode(request: string): string {
   return `(function () {
     var post = function (value) {
-      window.ReactNativeWebView.postMessage(JSON.stringify({ jadeCapture: ${JSON.stringify(request)}, value: value }));
+      window.ReactNativeWebView.postMessage(JSON.stringify({ jadeCapture: ${JSON.stringify(request)}, href: String(location.href), value: value }));
     };
     try { post(${buildExtractExpression()}); } catch (error) { post(null); }
   })(); true;`;
 }
 
 type Asking = { url: string; domain: string; robots: RobotsInfo };
+
+/** What the script answered, and the address of the page it ran in. */
+type Extracted = { raw: unknown; href: string | null };
 
 export function BrowserScreen() {
   const context = useDatabase();
@@ -90,7 +93,7 @@ export function BrowserScreen() {
   const [problem, setProblem] = useState<string | null>(null);
   const [asking, setAsking] = useState<Asking | null>(null);
   const [size, setSize] = useState({ width: 1, height: 1 });
-  const waiting = useRef<{ request: string; resolve: (raw: unknown) => void } | null>(null);
+  const waiting = useRef<{ request: string; resolve: (answer: Extracted) => void } | null>(null);
 
   const go = () => {
     const url = toWebUrl(address);
@@ -126,22 +129,23 @@ export function BrowserScreen() {
       return;
     }
     waiting.current = null;
-    expected.resolve((message as { value?: unknown }).value ?? null);
+    const { value, href } = message as { value?: unknown; href?: unknown };
+    expected.resolve({ raw: value ?? null, href: typeof href === 'string' ? href : null });
   };
 
-  /** Runs the extraction script in the page; null when it did not answer in time. */
-  const extract = (): Promise<unknown> =>
+  /** Runs the extraction script in the page; no answer when it did not answer in time. */
+  const extract = (): Promise<Extracted> =>
     new Promise((resolve) => {
       const request = `${String(Date.now())}-${String(Math.random()).slice(2)}`;
       const timer = setTimeout(() => {
         if (waiting.current?.request === request) waiting.current = null;
-        resolve(null);
+        resolve({ raw: null, href: null });
       }, CAPTURE_TIMEOUT_MS);
       waiting.current = {
         request,
-        resolve: (raw) => {
+        resolve: (answer) => {
           clearTimeout(timer);
-          resolve(raw);
+          resolve(answer);
         },
       };
       webView.current?.injectJavaScript(captureCode(request));
@@ -182,10 +186,16 @@ export function BrowserScreen() {
         setAsking({ url, domain, robots });
         return;
       }
-      const raw = await extract();
+      const { raw, href } = await extract();
+      // The page may have moved on between the tap and the script: what was read must come
+      // from the site the user confirmed, and is filed under the address it was read at.
+      if (href !== null && (domainOf(href) !== domain || needsDomainConsent(context, href))) {
+        setProblem('The page changed while it was being captured. Try again.');
+        return;
+      }
       const result = assembleCapture({
         capturedAt: context.clock.now().toISOString(),
-        frames: [{ url, isMain: true, raw }],
+        frames: [{ url: href ?? url, isMain: true, raw }],
       });
       if (!result.ok) {
         setProblem(

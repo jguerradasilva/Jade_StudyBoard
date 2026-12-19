@@ -17,6 +17,7 @@ import { useMemo, useState, useSyncExternalStore } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useAppData } from '../../db/DatabaseProvider';
+import { loadScreenshot, removeCaptureFiles } from '../../platform/capture-files';
 import { Message } from '../../ui/Message';
 import { Button, Field, Issues, Status } from '../../ui/controls';
 import { COLORS, common, RADII, SPACING } from '../../ui/theme';
@@ -61,6 +62,7 @@ export function DraftsScreen() {
     // On this screen a draft is kept unless the user discarded it.
     triage.keepAllUndecided();
     const saved = triage.save();
+    removeCaptureFiles(captureId);
     router.replace({
       pathname: '/collection/[id]',
       params: { id: state.collectionId ?? '', saved: String(saved.length) },
@@ -69,6 +71,7 @@ export function DraftsScreen() {
 
   const discardAll = () => {
     triage.discardAll();
+    removeCaptureFiles(captureId);
     router.back();
   };
 
@@ -77,7 +80,12 @@ export function DraftsScreen() {
     setProblem(null);
     setNotice(null);
     try {
-      const result = await regenerateDrafts(context, drafter, { captureId, adjustment });
+      const screenshot = await loadScreenshot(captureId).catch(() => null);
+      const result = await regenerateDrafts(context, drafter, {
+        captureId,
+        adjustment,
+        screenshots: screenshot === null ? [] : [{ mediaType: 'image/jpeg', base64: screenshot }],
+      });
       if (!result.ok) {
         setProblem(result.message);
         return;
