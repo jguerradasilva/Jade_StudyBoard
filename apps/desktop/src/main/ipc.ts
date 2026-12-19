@@ -21,6 +21,7 @@ import {
   domainOf,
   DRAFT_DECISIONS,
   editCard,
+  exportCollection,
   editGenerationProfile,
   endOfLocalDay,
   EXPLANATION_LENGTHS,
@@ -31,6 +32,7 @@ import {
   getCollectionCards,
   getSetting,
   getWorkspaceSummary,
+  importCollection,
   isChrome,
   LIMITS,
   listCaptureParts,
@@ -38,6 +40,7 @@ import {
   listDrafts,
   MAX_DRAFT_IMAGES,
   MAX_DRAFT_SCREENSHOTS,
+  MAX_IMPORT_FILE_BYTES,
   needsDomainConsent,
   parseApiKey,
   QUESTION_LENGTHS,
@@ -73,6 +76,7 @@ import {
 import type { CaptureOutcome, CollectionDetails } from '../shared/capture';
 import type { DraftsState } from '../shared/drafts';
 import type { CaptureFiles } from './capture/files';
+import type { UserFiles } from './user-files';
 import type { CaptureBrowser, PageCapture, StoredImage } from './capture/service';
 import { isWebUrl, toWebUrl } from './capture/web-url';
 import { createDrafter } from './drafting';
@@ -93,6 +97,8 @@ export interface IpcServices {
   createClaudeApi: (apiKey: string) => ClaudeApi;
   /** Opens a page in the system browser. */
   openExternal: (url: string) => Promise<void>;
+  /** The save and open dialogs of the system, for export and import (F17). */
+  userFiles: UserFiles;
   captureBrowser: CaptureBrowser;
   /** Where the images of a stored capture are kept. */
   captureFiles: CaptureFiles;
@@ -209,7 +215,7 @@ const coordinate = z.number().min(-MAX_COORDINATE).max(MAX_COORDINATE);
 
 export function createIpcHandlers(services: IpcServices): IpcHandlers {
   const { context, appInfo, keyVault, createClaudeApi, openExternal, captureBrowser } = services;
-  const { captureFiles, thumbnailOf, reportError, deviceId, random } = services;
+  const { captureFiles, thumbnailOf, reportError, deviceId, random, userFiles } = services;
 
   // The last capture, with its image bytes, until the user keeps or discards it. One at a time:
   // a new capture replaces the one before.
@@ -696,6 +702,38 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
       run: ({ id, profile }) => {
         const result = editGenerationProfile(context, id, profile);
         return result.ok ? { ok: true, collection: detailsOf(result.collection) } : result;
+      },
+    },
+    'collections:export': {
+      input: z.strictObject({ id: z.string().max(MAX_ID_LENGTH), includeScheduling: z.boolean() }),
+      run: async ({ id, includeScheduling }) => {
+        const exported = exportCollection(context, { collectionId: id, includeScheduling });
+        const saved = await userFiles.save(exported.fileName, exported.text);
+        return saved
+          ? {
+              saved: true,
+              fileName: exported.fileName,
+              cardCount: exported.cardCount,
+              reviewCount: exported.reviewCount,
+            }
+          : { saved: false };
+      },
+    },
+    'collections:import': {
+      input: noInput,
+      run: async () => {
+        const opened = await userFiles.openText(MAX_IMPORT_FILE_BYTES);
+        if (opened === null) return { status: 'cancelled' };
+        if (!opened.ok) {
+          return {
+            status: 'refused',
+            issues: [`File: is larger than ${String(MAX_IMPORT_FILE_BYTES / 1024 / 1024)} MB.`],
+          };
+        }
+        const result = importCollection(context, opened.text);
+        if (!result.ok) return { status: 'refused', issues: result.issues };
+        review = null;
+        return { status: 'imported', ...result };
       },
     },
     'cards:list': {

@@ -161,6 +161,11 @@ export function App() {
           onAddCards={() => {
             setView({ name: 'create', collectionId: view.collectionId });
           }}
+          onImported={(collectionId) => {
+            void refresh().then(() => {
+              setView({ name: 'collection', collectionId });
+            });
+          }}
           onDeleted={() => {
             void refresh().then(() => {
               setView({ name: 'review' });

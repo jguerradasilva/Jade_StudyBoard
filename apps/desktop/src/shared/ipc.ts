@@ -44,6 +44,21 @@ export interface CardListInput {
   sourceKey: string | null;
 }
 
+export type ExportResult =
+  { saved: false } | { saved: true; fileName: string; cardCount: number; reviewCount: number };
+
+/** `issues` are sentences, one per problem, naming the card where there is one. */
+export type ImportResult =
+  | { status: 'cancelled' }
+  | { status: 'refused'; issues: string[] }
+  | {
+      status: 'imported';
+      collectionId: string;
+      name: string;
+      cardCount: number;
+      reviewCount: number;
+    };
+
 /** `issues` says, in words, which rule of a profile the edit broke. */
 export type ProfileSaveResult =
   { ok: true; collection: CollectionDetails } | { ok: false; issues: string[] };
@@ -153,6 +168,16 @@ export interface IpcContract {
     input: { id: string; profile: GenerationProfile };
     output: ProfileSaveResult;
   };
+  /**
+   * Writes the collection as a JSON file where the user chooses (F17). With `includeScheduling`,
+   * the review history goes too. The API key is never part of it.
+   */
+  'collections:export': {
+    input: { id: string; includeScheduling: boolean };
+    output: ExportResult;
+  };
+  /** Reads a JSON file the user chooses and imports it as a new collection (F17, ADR 008). */
+  'collections:import': { input: null; output: ImportResult };
   /** The cards of a collection with their schedule, after the search and the filters (F15, F16). */
   'cards:list': { input: CardListInput; output: CollectionCardsView };
   /** Replaces what a saved card says (F16). The address of its source is not part of an edit. */
@@ -216,6 +241,8 @@ const CHANNELS: Record<IpcChannel, true> = {
   'collections:rename': true,
   'collections:delete': true,
   'collections:updateProfile': true,
+  'collections:export': true,
+  'collections:import': true,
   'cards:list': true,
   'cards:update': true,
   'cards:delete': true,

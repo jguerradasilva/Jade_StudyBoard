@@ -30,6 +30,8 @@ interface CollectionScreenProps {
   onReview: () => void;
   onAddCards: () => void;
   onDeleted: () => void;
+  /** A file was imported as a new collection: show it. */
+  onImported: (collectionId: string) => void;
 }
 
 // A record, so that the compiler asks for a label when core gains a state.
@@ -42,7 +44,7 @@ const STATE_LABELS: Record<FsrsState, string> = {
 
 const ALL = '__all__';
 
-type Menu = 'closed' | 'open' | 'renaming' | 'deleting';
+type Menu = 'closed' | 'open' | 'renaming' | 'deleting' | 'exporting';
 
 function CardTable({
   cards,
@@ -115,6 +117,7 @@ export function CollectionScreen({
   onReview,
   onAddCards,
   onDeleted,
+  onImported,
 }: CollectionScreenProps) {
   const [details, setDetails] = useState<CollectionDetails | null>(null);
   const [missing, setMissing] = useState(false);
@@ -137,6 +140,9 @@ export function CollectionScreen({
   const [menu, setMenu] = useState<Menu>('closed');
   const [nameDraft, setNameDraft] = useState('');
   const [menuError, setMenuError] = useState<string | null>(null);
+  const [withReviews, setWithReviews] = useState(false);
+  const [transferring, setTransferring] = useState(false);
+  const [importIssues, setImportIssues] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
   const restored = useRef(false);
@@ -277,6 +283,42 @@ export function CollectionScreen({
     }
   };
 
+  const exportFile = async () => {
+    setTransferring(true);
+    setMenuError(null);
+    try {
+      const result = await call('collections:export', {
+        id: collectionId,
+        includeScheduling: withReviews,
+      });
+      if (!result.saved) return;
+      setMenu('closed');
+      setNotice(
+        `Exported ${plural(result.cardCount, 'card', 'cards')}` +
+          (withReviews ? ` and ${plural(result.reviewCount, 'review', 'reviews')}` : '') +
+          ` to ${result.fileName}.`,
+      );
+    } catch (caught) {
+      setMenuError(messageOf(caught));
+    } finally {
+      setTransferring(false);
+    }
+  };
+
+  const importFile = async () => {
+    setTransferring(true);
+    setImportIssues([]);
+    try {
+      const result = await call('collections:import', null);
+      if (result.status === 'refused') setImportIssues(result.issues);
+      if (result.status === 'imported') onImported(result.collectionId);
+    } catch (caught) {
+      setImportIssues([messageOf(caught)]);
+    } finally {
+      setTransferring(false);
+    }
+  };
+
   const deleteCollection = async () => {
     try {
       await call('collections:delete', { id: collectionId });
@@ -344,6 +386,26 @@ export function CollectionScreen({
             </button>
             <button type="button" className="button" onClick={onAddCards}>
               Add cards
+            </button>
+            <button
+              type="button"
+              className="button"
+              aria-expanded={menu === 'exporting'}
+              disabled={transferring}
+              onClick={() => {
+                setMenuError(null);
+                setMenu(menu === 'exporting' ? 'closed' : 'exporting');
+              }}
+            >
+              Export JSON
+            </button>
+            <button
+              type="button"
+              className="button"
+              disabled={transferring}
+              onClick={() => void importFile()}
+            >
+              Import JSON
             </button>
             <div
               className="menu-anchor"
@@ -434,6 +496,79 @@ export function CollectionScreen({
               </button>
             </div>
           </form>
+        )}
+
+        {menu === 'exporting' && (
+          <form
+            className="card inline-form"
+            aria-label="Export this collection"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void exportFile();
+            }}
+          >
+            <p>
+              Saves “{details.name}” with its generation profile and{' '}
+              {plural(view.cardCount, 'card', 'cards')} as a JSON file. Your API key is never part
+              of it.
+            </p>
+            <label className="check-line">
+              <input
+                type="checkbox"
+                checked={withReviews}
+                onChange={(event) => {
+                  setWithReviews(event.target.checked);
+                }}
+              />
+              <span>Include the review history, so the schedule comes along</span>
+            </label>
+            {menuError && (
+              <p className="hint left warning-text" role="alert">
+                {menuError}
+              </p>
+            )}
+            <div className="form-actions">
+              <button type="submit" className="button small primary" disabled={transferring}>
+                Export…
+              </button>
+              <button
+                type="button"
+                className="button small"
+                onClick={() => {
+                  setMenu('closed');
+                }}
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        )}
+
+        {importIssues.length > 0 && (
+          <div className="card inline-form notice warning" role="alert">
+            <div>
+              <p>This file was not imported. Nothing was changed:</p>
+              <ul className="issue-list">
+                {importIssues.slice(0, 20).map((issue) => (
+                  <li key={issue}>{issue}</li>
+                ))}
+              </ul>
+              {importIssues.length > 20 && (
+                <p>And {plural(importIssues.length - 20, 'more problem', 'more problems')}.</p>
+              )}
+            </div>
+            <div className="form-actions">
+              <button
+                type="button"
+                className="button small"
+                onClick={() => {
+                  setImportIssues([]);
+                }}
+              >
+                Close
+              </button>
+            </div>
+          </div>
         )}
 
         {menu === 'deleting' && (

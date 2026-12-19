@@ -14,6 +14,7 @@ import { systemKeyCipher } from './electron-cipher';
 import { createIpcDispatcher, createIpcHandlers, registerIpc } from './ipc';
 import { createKeyVault } from './key-vault';
 import { createReplayClaudeApi } from './replay-claude';
+import { createUserFiles } from './user-files';
 import {
   APP_HOST,
   APP_SCHEME,
@@ -182,6 +183,7 @@ function start(): void {
       ? () => createReplayClaudeApi(claudeReplayFile)
       : (apiKey) => createSdkClaudeApi({ apiKey }),
     openExternal: (url) => shell.openExternal(url),
+    userFiles: createUserFiles(() => mainWindow),
     // Next to the database, outside it: image bytes never enter an export or the sync file.
     captureFiles: createCaptureFiles(join(app.getPath('userData'), 'captures')),
     thumbnailOf,
