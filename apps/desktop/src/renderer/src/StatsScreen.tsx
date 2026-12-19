@@ -1,8 +1,9 @@
-import type { CollectionReadiness, StudyStats } from '@jade/core';
+import { getLocale, type CollectionReadiness, type StudyStats } from '@jade/core';
 import { useEffect, useId, useState } from 'react';
 
 import { call, messageOf } from './api';
 import { WarningIcon } from './icons';
+import { t } from './i18n';
 
 interface StatsScreenProps {
   collections: readonly { id: string; name: string }[];
@@ -13,7 +14,7 @@ function percent(rate: number | null): string {
 }
 
 function shortDate(date: string): string {
-  return new Date(`${date}T12:00:00Z`).toLocaleDateString(undefined, {
+  return new Date(`${date}T12:00:00Z`).toLocaleDateString(getLocale(), {
     month: 'short',
     day: 'numeric',
     timeZone: 'UTC',
@@ -26,10 +27,11 @@ function ActivityChart({ activity }: { activity: StudyStats['activity'] }) {
   const [showTable, setShowTable] = useState(false);
   const max = Math.max(1, ...activity.map((day) => day.reviews));
   const total = activity.reduce((sum, day) => sum + day.reviews, 0);
+  const m = t().stats;
   return (
     <section className="card" aria-labelledby={`${tableId}-heading`}>
       <div className="card-heading-row">
-        <h2 id={`${tableId}-heading`}>Reviews, last {activity.length} days</h2>
+        <h2 id={`${tableId}-heading`}>{m.reviewsLastDays(activity.length)}</h2>
         <button
           type="button"
           className="button small"
@@ -39,16 +41,16 @@ function ActivityChart({ activity }: { activity: StudyStats['activity'] }) {
             setShowTable((shown) => !shown);
           }}
         >
-          {showTable ? 'Show chart' : 'Show table'}
+          {showTable ? m.showChart : m.showTable}
         </button>
       </div>
-      <p className="muted">{total} reviews in all.</p>
+      <p className="muted">{m.reviewsInAll(total)}</p>
       {showTable ? (
         <table id={tableId} className="stats-table">
           <thead>
             <tr>
-              <th scope="col">Day</th>
-              <th scope="col">Reviews</th>
+              <th scope="col">{m.day}</th>
+              <th scope="col">{m.reviews}</th>
             </tr>
           </thead>
           <tbody>
@@ -61,17 +63,13 @@ function ActivityChart({ activity }: { activity: StudyStats['activity'] }) {
           </tbody>
         </table>
       ) : (
-        <div
-          className="bar-chart"
-          role="img"
-          aria-label={`Reviews per day, ${String(total)} in all`}
-        >
+        <div className="bar-chart" role="img" aria-label={m.chartLabel(total)}>
           <div className="bar-chart-plot">
             {activity.map((day) => (
               <div
                 key={day.date}
                 className="bar-slot"
-                data-tooltip={`${shortDate(day.date)}: ${String(day.reviews)} ${day.reviews === 1 ? 'review' : 'reviews'}`}
+                data-tooltip={m.dayReviews(shortDate(day.date), day.reviews)}
               >
                 {day.reviews > 0 && (
                   <span
@@ -84,7 +82,7 @@ function ActivityChart({ activity }: { activity: StudyStats['activity'] }) {
           </div>
           <div className="bar-chart-axis muted">
             <span>{shortDate(activity[0]?.date ?? '')}</span>
-            <span>Today</span>
+            <span>{m.today}</span>
           </div>
         </div>
       )}
@@ -98,34 +96,32 @@ function ActivityChart({ activity }: { activity: StudyStats['activity'] }) {
  */
 function DomainReadinessView({ readiness }: { readiness: CollectionReadiness }) {
   const headingId = useId();
+  const m = t().stats;
   if (readiness.domains.length === 0) {
     return (
       <section className="card">
-        <h2>Exam domains</h2>
-        <p className="muted">
-          Add the domains of the exam guide to this collection&apos;s profile to see how ready you
-          are in each one.
-        </p>
+        <h2>{m.domainsTitle}</h2>
+        <p className="muted">{m.domainsEmpty}</p>
       </section>
     );
   }
   const gaps = readiness.domains.filter((domain) => domain.cards === 0);
   return (
     <section className="card" aria-labelledby={headingId}>
-      <h2 id={headingId}>Exam domains</h2>
+      <h2 id={headingId}>{m.domainsTitle}</h2>
       <p>
-        Ready: <strong>{percent(readiness.overall)}</strong> · {readiness.coverage.covered} of{' '}
-        {readiness.coverage.total} domains have cards
-        {readiness.outsideDomains > 0 &&
-          ` · ${String(readiness.outsideDomains)} cards in no domain`}
+        {m.ready}
+        <strong>{percent(readiness.overall)}</strong>
+        {m.covered(readiness.coverage.covered, readiness.coverage.total)}
+        {readiness.outsideDomains > 0 && m.outside(readiness.outsideDomains)}
       </p>
       <table className="domain-table">
         <thead>
           <tr>
-            <th scope="col">Domain</th>
-            <th scope="col">Cards</th>
-            <th scope="col">Studied</th>
-            <th scope="col">Ready</th>
+            <th scope="col">{m.domain}</th>
+            <th scope="col">{m.cards}</th>
+            <th scope="col">{m.studied}</th>
+            <th scope="col">{m.readyColumn}</th>
           </tr>
         </thead>
         <tbody>
@@ -150,7 +146,7 @@ function DomainReadinessView({ readiness }: { readiness: CollectionReadiness }) 
         </tbody>
       </table>
       {gaps.length > 0 && (
-        <p className="muted">No cards yet: {gaps.map((domain) => domain.name).join(', ')}.</p>
+        <p className="muted">{m.gaps(gaps.map((domain) => domain.name).join(', '))}</p>
       )}
     </section>
   );
@@ -190,12 +186,13 @@ export function StatsScreen({ collections }: StatsScreenProps) {
     };
   }, [collectionId]);
 
+  const m = t().stats;
   return (
     <main className="work-area">
       <header className="work-header">
-        <h1>Stats</h1>
+        <h1>{m.title}</h1>
         <div className="field inline">
-          <label htmlFor={selectId}>Collection</label>
+          <label htmlFor={selectId}>{m.collection}</label>
           <select
             id={selectId}
             value={collectionId ?? ''}
@@ -203,7 +200,7 @@ export function StatsScreen({ collections }: StatsScreenProps) {
               setCollectionId(event.target.value === '' ? null : event.target.value);
             }}
           >
-            <option value="">All collections</option>
+            <option value="">{m.all}</option>
             {collections.map((collection) => (
               <option key={collection.id} value={collection.id}>
                 {collection.name}
@@ -223,30 +220,32 @@ export function StatsScreen({ collections }: StatsScreenProps) {
           <ul className="stat-tiles">
             <li className="stat-tile">
               <span className="stat-value">{stats.dueToday}</span>
-              <span className="muted">due today</span>
+              <span className="muted">{m.dueToday}</span>
             </li>
             <li className="stat-tile">
               <span className="stat-value">{stats.reviewsToday}</span>
-              <span className="muted">reviewed today</span>
+              <span className="muted">{m.reviewedToday}</span>
             </li>
             <li className="stat-tile">
               <span className="stat-value">{stats.streakDays}</span>
-              <span className="muted">
-                {stats.streakDays === 1 ? 'day in a row' : 'days in a row'}
-              </span>
+              <span className="muted">{m.streak(stats.streakDays)}</span>
             </li>
             <li className="stat-tile">
               <span className="stat-value">{percent(stats.retention.rate)}</span>
               <span className="muted">
-                remembered ({stats.retention.remembered} of {stats.retention.reviewed}, 30 days)
+                {m.remembered(stats.retention.remembered, stats.retention.reviewed)}
               </span>
             </li>
           </ul>
           <section className="card">
-            <h2>Cards</h2>
+            <h2>{m.cardsTitle}</h2>
             <p>
-              {stats.cards.total} cards: {stats.cards.new} new, {stats.cards.learning} learning,{' '}
-              {stats.cards.review} in review.
+              {m.cardStates(
+                stats.cards.total,
+                stats.cards.new,
+                stats.cards.learning,
+                stats.cards.review,
+              )}
             </p>
           </section>
           {readiness && <DomainReadinessView readiness={readiness} />}

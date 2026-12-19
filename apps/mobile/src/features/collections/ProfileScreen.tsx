@@ -3,14 +3,11 @@
 // reason, and leaving with changes not saved asks first.
 import {
   choicesOf,
-  DIFFICULTY_LABELS,
   editGenerationProfile,
-  EXPLANATION_LENGTH_LABELS,
   getCollection,
   languageChoices,
   LIMITS,
-  QUESTION_LENGTH_LABELS,
-  QUESTION_STYLE_LABELS,
+  profileLabels,
   tidyProfile,
   type GenerationProfile,
 } from '@jade/core';
@@ -164,7 +161,7 @@ export function ProfileScreen() {
         <Segmented
           legend="Kind of question"
           value={form.questionStyle ?? 'direct'}
-          choices={choicesOf(QUESTION_STYLE_LABELS)}
+          choices={choicesOf(profileLabels().questionStyle)}
           onChange={(questionStyle) => {
             change({ ...form, questionStyle });
           }}
@@ -172,7 +169,7 @@ export function ProfileScreen() {
         <Segmented
           legend="Question length"
           value={form.questionLength}
-          choices={choicesOf(QUESTION_LENGTH_LABELS)}
+          choices={choicesOf(profileLabels().questionLength)}
           onChange={(questionLength) => {
             change({ ...form, questionLength });
           }}
@@ -180,7 +177,7 @@ export function ProfileScreen() {
         <Segmented
           legend="Difficulty"
           value={form.difficulty}
-          choices={choicesOf(DIFFICULTY_LABELS)}
+          choices={choicesOf(profileLabels().difficulty)}
           onChange={(difficulty) => {
             change({ ...form, difficulty });
           }}
@@ -188,7 +185,7 @@ export function ProfileScreen() {
         <Segmented
           legend="Explanation"
           value={form.explanationLength}
-          choices={choicesOf(EXPLANATION_LENGTH_LABELS)}
+          choices={choicesOf(profileLabels().explanationLength)}
           onChange={(explanationLength) => {
             change({ ...form, explanationLength });
           }}

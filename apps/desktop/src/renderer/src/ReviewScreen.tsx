@@ -9,7 +9,7 @@ import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'rea
 import { call, messageOf } from './api';
 import { focusOnMount } from './focus';
 import { CheckIcon, CrossIcon } from './icons';
-import { plural } from './text';
+import { t } from './i18n';
 
 interface ReviewScreenProps {
   summary: WorkspaceSummary;
@@ -52,17 +52,18 @@ function outcomeText(state: ReviewState): string {
   if (state.phase !== 'answered' || !state.card) return '';
   const correctOptions = state.card.options.filter((option) => option.mark === 'correct');
   const correct = correctOptions.map((option) => option.text).join('; ');
-  const answerWord = correctOptions.length > 1 ? 'answers' : 'answer';
-  if (state.wasCorrect === true) return 'Correct.';
-  if (state.wasCorrect === false) return `Not correct. The correct ${answerWord}: ${correct}.`;
-  return `The correct ${answerWord}: ${correct}.`;
+  const several = correctOptions.length > 1;
+  const m = t().review;
+  if (state.wasCorrect === true) return m.correct;
+  if (state.wasCorrect === false) return m.notCorrect(correct, several);
+  return m.theCorrect(correct, several);
 }
 
 function hostOf(url: string): string {
   try {
     return new URL(url).hostname;
   } catch {
-    return 'the page';
+    return t().review.thePage;
   }
 }
 
@@ -172,11 +173,12 @@ export function ReviewScreen({
     : summary.collections.reduce((sum, entry) => sum + entry.cardCount, 0);
   const todayOf = (entry: { dueCount: number; newCount: number }) =>
     entry.dueCount + entry.newCount;
+  const m = t().review;
 
   const scope = summary.collections.length > 0 && (
     <div className="review-scope">
       <label className="visually-hidden" htmlFor="review-scope">
-        Collection to review
+        {m.scopeLabel}
       </label>
       <select
         id="review-scope"
@@ -186,10 +188,10 @@ export function ReviewScreen({
           onScopeChange(event.target.value === '' ? null : event.target.value);
         }}
       >
-        <option value="">All collections · {summary.reviewCount} today</option>
+        <option value="">{m.allToday(summary.reviewCount)}</option>
         {summary.collections.map((entry) => (
           <option key={entry.id} value={entry.id}>
-            {entry.name} · {todayOf(entry)} today
+            {m.collectionToday(entry.name, todayOf(entry))}
           </option>
         ))}
       </select>
@@ -220,23 +222,23 @@ export function ReviewScreen({
           <header className="review-header">
             {scope}
             {state && state.reviewed > 0 && (
-              <p className="muted">{plural(state.reviewed, 'card', 'cards')} reviewed</p>
+              <p className="muted">{m.reviewedCount(state.reviewed)}</p>
             )}
           </header>
-          <h1 className="visually-hidden">Review</h1>
+          <h1 className="visually-hidden">{m.title}</h1>
           {state && (
             <div className="empty-state">
               {state.reviewed > 0 ? (
-                <p>Done for today. Nothing else is due.</p>
+                <p>{m.done}</p>
               ) : cardCount === 0 ? (
                 <>
-                  <p>{scoped ? 'This collection has no cards yet.' : 'There are no cards yet.'}</p>
+                  <p>{scoped ? m.collectionEmpty : m.noCards}</p>
                   <button type="button" className="text-link" onClick={onOpenCreate}>
-                    Capture a page or paste text in Create
+                    {m.goCreate}
                   </button>
                 </>
               ) : (
-                <p>Nothing to review today.</p>
+                <p>{m.nothingToday}</p>
               )}
             </div>
           )}
@@ -258,20 +260,18 @@ export function ReviewScreen({
       <div className="review-column">
         <header className="review-header">
           {scope}
-          <p className="muted">
-            {state.remaining} due today · {state.reviewed} reviewed
-          </p>
+          <p className="muted">{m.progress(state.remaining, state.reviewed)}</p>
         </header>
         <progress
           className="review-progress"
-          aria-label="Cards reviewed in this session"
+          aria-label={m.progressLabel}
           max={total}
           value={state.reviewed}
         />
-        <h1 className="visually-hidden">Review</h1>
+        <h1 className="visually-hidden">{m.title}</h1>
 
-        <section className="review-card" aria-label="Card">
-          <ul className="chips" aria-label="Collection and tags">
+        <section className="review-card" aria-label={m.card}>
+          <ul className="chips" aria-label={m.chips}>
             {collectionId === null && collection && <li className="chip">{collection.name}</li>}
             {card.tags.slice(0, 3).map((tag) => (
               <li key={tag} className="chip">
@@ -280,7 +280,7 @@ export function ReviewScreen({
             ))}
           </ul>
           <h2 className="review-question">{card.question}</h2>
-          {several && <p className="muted">Choose {card.answerCount}.</p>}
+          {several && <p className="muted">{m.choose(card.answerCount)}</p>}
           <ol className="review-options">
             {card.options.map((option, index) => (
               <li key={option.id}>
@@ -305,19 +305,19 @@ export function ReviewScreen({
                   <span className="option-text">{option.text}</span>
                   {option.mark === 'correct' && (
                     <span className="option-mark">
-                      <CheckIcon /> Correct
+                      <CheckIcon /> {m.markCorrect}
                     </span>
                   )}
                   {option.mark === 'wrong' && (
                     <span className="option-mark">
-                      <CrossIcon /> Your answer
+                      <CrossIcon /> {m.markYours}
                     </span>
                   )}
                   {option.mark === 'correct' &&
                     several &&
                     !state.selectedOptionIds.includes(option.id) &&
                     state.selectedOptionIds.length > 0 && (
-                      <span className="option-mark">Missed</span>
+                      <span className="option-mark">{m.missed}</span>
                     )}
                 </button>
               </li>
@@ -331,10 +331,10 @@ export function ReviewScreen({
               {state.explanation && <p>{state.explanation}</p>}
               {state.source?.url ? (
                 <button type="button" className="text-link" onClick={openSource}>
-                  Source · {state.source.section || hostOf(state.source.url)}
+                  {m.source(state.source.section || hostOf(state.source.url))}
                 </button>
               ) : (
-                <p className="muted">Source · {state.source?.section || 'pasted text'}</p>
+                <p className="muted">{m.source(state.source?.section || m.pastedText)}</p>
               )}
             </div>
           )}
@@ -344,7 +344,7 @@ export function ReviewScreen({
         </section>
 
         {answered ? (
-          <div className="review-ratings" role="group" aria-label="How well did you know it?">
+          <div className="review-ratings" role="group" aria-label={m.ratingsGroup}>
             {state.ratings.map((choice) => (
               <button
                 key={choice.rating}
@@ -354,7 +354,7 @@ export function ReviewScreen({
                   rate(choice.rating);
                 }}
               >
-                {choice.rating} · {choice.interval}
+                {m.ratings[choice.rating]} · {choice.interval}
               </button>
             ))}
           </div>
@@ -369,18 +369,16 @@ export function ReviewScreen({
                   if (ready) check();
                 }}
               >
-                Check
+                {m.check}
               </button>
             )}
             <button type="button" className="button" onClick={reveal}>
-              Show the answer
+              {m.show}
             </button>
           </div>
         )}
         <p className="hint">
-          {several
-            ? `1–${String(card.options.length)} selects options · Enter checks · Space shows the answer · then 1–4 rates`
-            : `1–${String(card.options.length)} picks an option · Space shows the answer · then 1–4 rates`}
+          {several ? m.hintSeveral(card.options.length) : m.hintOne(card.options.length)}
         </p>
       </div>
     </main>
@@ -418,6 +416,7 @@ function TutorPanel({ onAdded }: { onAdded: () => void }) {
     }
   };
 
+  const m = t().review;
   if (answer === null) {
     return (
       <div className="tutor">
@@ -426,10 +425,10 @@ function TutorPanel({ onAdded }: { onAdded: () => void }) {
           className="text-link"
           aria-busy={asking}
           disabled={asking}
-          title="Asks Claude. One request with your API key."
+          title={m.tutorTitle}
           onClick={() => void ask()}
         >
-          {asking ? 'Asking the tutor…' : 'Why was my answer wrong?'}
+          {asking ? m.tutorAsking : m.tutorAsk}
         </button>
       </div>
     );
@@ -443,27 +442,27 @@ function TutorPanel({ onAdded }: { onAdded: () => void }) {
   }
   const contrast = answer.contrast;
   return (
-    <section className="tutor" aria-label="Tutor">
+    <section className="tutor" aria-label={m.tutor}>
       <p>{answer.explanation}</p>
       {contrast && (
         <div className="tutor-contrast">
-          <p className="field-label">A card to tell them apart</p>
+          <p className="field-label">{m.contrast}</p>
           <p>{contrast.question}</p>
           <ul>
             {contrast.options.map((option) => (
               <li key={option.id}>
                 {option.text}
                 {contrast.correctOptionIds.includes(option.id) && (
-                  <span className="muted"> · correct</span>
+                  <span className="muted">{m.contrastCorrect}</span>
                 )}
               </li>
             ))}
           </ul>
           {added ? (
-            <p role="status">Added to the collection.</p>
+            <p role="status">{m.added}</p>
           ) : (
             <button type="button" className="button" onClick={() => void add()}>
-              Add this card
+              {m.addCard}
             </button>
           )}
         </div>

@@ -1611,3 +1611,14 @@ textarea {
   padding-top: 16px;
   border-top: 1px solid var(--border);
 }
+
+.language-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 320px;
+}
+
+.setup .language-picker {
+  align-self: flex-end;
+}

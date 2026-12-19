@@ -14,14 +14,15 @@ import { Sidebar } from './Sidebar';
 import { useSync } from './useSync';
 import { useWorkspace } from './useWorkspace';
 import type { View } from './view';
+import { t, useLocale } from './i18n';
 
 function SettingsArea({ banner, children }: { banner: ReactNode; children: ReactNode }) {
   return (
     <main className="work-area">
       {banner}
       <header className="work-header">
-        <h1>Settings</h1>
-        <p className="muted">API key, model, sync and export.</p>
+        <h1>{t().app.settingsTitle}</h1>
+        <p className="muted">{t().app.settingsLead}</p>
       </header>
       {children}
     </main>
@@ -50,6 +51,8 @@ function useApiKeyStatus() {
 }
 
 export function App() {
+  // Every screen reads its texts while it draws: a new language draws them all again (ADR 023).
+  useLocale();
   const [view, setView] = useState<View>({ name: 'review' });
   const [setupClosed, setSetupClosed] = useState(false);
   /** Goes up on each click of the daily reminder: the review starts again from what is due now. */

@@ -15,8 +15,9 @@ Em caso de conflito, o brief vale.
 ## Como trabalhar comigo
 
 - Fale comigo sempre em português do Brasil: planos, perguntas, explicações e resumos.
-- Escreva todo o código, comentários, commits, PRs, documentação técnica e textos do app
-  em inglês. A interface do app é só em inglês por enquanto.
+- Escreva todo o código, comentários, commits, PRs e documentação técnica em inglês. A interface
+  do app tem inglês e português do Brasil (ADR 023): todo texto novo de tela entra nos dois
+  catálogos (`en` e `pt-BR`); os prompts enviados ao Claude ficam em inglês.
 - Seja crítico e pragmático. Não concorde por padrão. Quando importar, diga se algo é
   fato, hipótese ou recomendação.
 - Planeje antes de codar: para cada feature, proponha a abordagem, os arquivos afetados e

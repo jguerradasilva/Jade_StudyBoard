@@ -1,6 +1,7 @@
 import { useId, useState, type SubmitEvent } from 'react';
 
 import { call, messageOf } from './api';
+import { t } from './i18n';
 
 interface ApiKeyFormProps {
   submitLabel: string;
@@ -43,7 +44,7 @@ export function ApiKeyForm({ submitLabel, onSaved, onCancel, autoFocus, wide }: 
   return (
     <form className="key-form" onSubmit={(event) => void submit(event)}>
       <label className="field-label" htmlFor={`${id}-key`}>
-        API key
+        {t().apiKeyForm.label}
       </label>
       <input
         id={`${id}-key`}
@@ -72,11 +73,11 @@ export function ApiKeyForm({ submitLabel, onSaved, onCancel, autoFocus, wide }: 
           className={wide ? 'button primary large' : 'button primary'}
           disabled={busy}
         >
-          {busy ? 'Verifying…' : submitLabel}
+          {busy ? t().apiKeyForm.verifying : submitLabel}
         </button>
         {onCancel && (
           <button type="button" className="button" disabled={busy} onClick={onCancel}>
-            Cancel
+            {t().common.cancel}
           </button>
         )}
       </div>

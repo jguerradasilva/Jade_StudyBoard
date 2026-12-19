@@ -139,6 +139,17 @@ export const coreEn = {
     languageTag: 'must be a language tag such as "en" or "pt-BR"',
   },
   capture: {
+    pageText: 'Page text',
+    text: 'Text',
+    words: (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'word' : 'words'}`,
+    hiddenBlocks: (n: number) =>
+      `${String(n)} ${n === 1 ? 'block' : 'blocks'} · flip cards, tabs, closed panels`,
+    drawing: 'drawing',
+    imageKind: 'image',
+    hiddenFlag: 'hidden',
+    wholePage: (n: number) => `whole page · ${String(n)} ${n === 1 ? 'part' : 'parts'}`,
+    visibleArea: 'visible area',
+    navigation: (n: number) => `${String(n)} ${n === 1 ? 'block' : 'blocks'} · navigation`,
     paste: {
       tooLong: 'the text is too long',
       tooManyParagraphs: 'the text has too many paragraphs',

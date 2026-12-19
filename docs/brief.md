@@ -32,8 +32,9 @@ monorepo TypeScript com um pacote core compartilhado.
 
 Como trabalhar comigo:
 - Fale comigo sempre em português do Brasil: planos, perguntas, explicações e resumos.
-- Escreva todo o código, comentários, commits, PRs, documentação técnica e textos do app
-  em inglês. A interface do app é só em inglês por enquanto.
+- Escreva todo o código, comentários, commits, PRs e documentação técnica em inglês. A interface
+  do app tem inglês e português do Brasil (ADR 023): todo texto novo de tela entra nos dois
+  catálogos (`en` e `pt-BR`); os prompts enviados ao Claude ficam em inglês.
 - Seja crítico e pragmático. Não concorde por padrão. Quando importar, diga se algo é
   fato, hipótese ou recomendação.
 - Planeje antes de codar: para cada feature, proponha a abordagem, os arquivos afetados e
@@ -78,7 +79,7 @@ Estas decisões estão fechadas para o MVP 1. Mudar qualquer uma exige um novo A
 | D8 | “Coleção” em vez de “deck” | Vocabulário próprio do produto | Nunca |
 | D9 | Layout por plataforma: Android usa o Focus (opção A, revisão é a tela inicial); desktop usa o Workspace de 3 painéis (opção B, feito para criar e curar) | Cada aparelho otimizado para o uso principal, com as mesmas funções | Suporte a tablet |
 | D10 | Agendamento com FSRS via `ts-fsrs` (MIT) | Agendador moderno, licença permissiva | Nunca no MVP 1 |
-| D11 | Claude Code fala em português; código e interface do app em inglês | Conversa no idioma do autor; produto pronto para o mercado internacional | Quando testers pedirem interface em português |
+| D11 | Claude Code fala em português; código em inglês; interface em inglês e português do Brasil, à escolha em Configurações (ADR 023) | Conversa no idioma do autor; produto pronto para o mercado internacional; o primeiro tester pediu português | Quando pedirem um terceiro idioma |
 | D12 | Importação por navegador dentro do app com botão Capturar: texto renderizado + conteúdo escondido + imagens + print; texto colado como alternativa. No Android, WebView; no desktop, navegador embutido do Electron | Baixar só o HTML perde conteúdo montado por JavaScript, páginas com login e o verso de cards clicáveis; o print cobre diagramas e fluxos | O spike mostrar que uma fonte importante não é capturável |
 | D13 | Perfil de geração por coleção, enviado em toda chamada como instrução de sistema, com prompt caching | O Claude não se desvia do estilo da prova; o cache reduz o custo de repetir o perfil a cada chamada | Perfis ficarem grandes demais (muitas questões de referência) |
 | D14 | Permissão de site: sem veredito da IA. Checagem informativa do robots.txt + confirmação do usuário uma vez por domínio. O conteúdo capturado é só para estudo pessoal e não é compartilhado | Os termos geralmente ficam atrás do login; um “permitido” dito pela IA daria falsa segurança e custaria uma chamada por site | O app ganhar recurso de compartilhar coleções |
@@ -164,7 +165,7 @@ A tabela acima é o **Android** (layout Focus, `docs/prototype/android/`). O **d
 | D5 | Collection & profile | Tabela de cards com busca e filtros, ações da coleção (Review, Add cards, exportar/importar) e o perfil de geração editável à direita | F2, F3, F15, F17 |
 | D6 | Edit card | Mesma tabela, com o card selecionado aberto no editor à direita: pergunta, alternativas, correta, explicação, fonte, tags | F12, F16 |
 
-Todas as telas do MVP 1 estão desenhadas: 10 no Android e 6 no desktop. Os textos da interface ficam em inglês.
+Todas as telas do MVP 1 estão desenhadas: 10 no Android e 6 no desktop. Os textos da interface têm inglês e português do Brasil (ADR 023).
 
 ## Modelo de dados e schema JSON
 
@@ -258,7 +259,7 @@ TypeScript de ponta a ponta, sobre o Expo. Os itens marcados *verificar* são hi
 
 **Convenções**
 
-- Idiomas: o Claude Code conversa com o autor em português. Código, comentários, commits, PRs, ADRs e textos da interface ficam em inglês.
+- Idiomas: o Claude Code conversa com o autor em português. Código, comentários, commits, PRs e ADRs ficam em inglês. A interface tem inglês e português do Brasil (ADR 023).
 - Conventional Commits; uma feature por branch; a descrição do PR cita os IDs de requisito cobertos (F1…F28) e as plataformas afetadas.
 - Estrutura: `packages/core/src/` (`db/`, `schema/`, `scheduling/`, `claude/`, `capture/`, `sync/`, `viewmodels/`), `apps/desktop/` (Electron: `main/`, `preload/`, `renderer/`), `apps/mobile/` (Expo Router: `app/`, `src/features/`), `docs/adr/`.
 - Os prompts ficam em arquivos versionados em `packages/core/src/claude/prompts/`, com um pequeno conjunto de páginas de referência e as propriedades esperadas dos cards, para testes de regressão.
@@ -301,6 +302,6 @@ Os dois maiores riscos são a qualidade dos cards e a leitura das páginas; os d
 **Perguntas em aberto**
 
 - Nome do app: Jade Flashcards (decidido). Falta definir o package id (proposta: com.jguerra.jadeflashcards) e fazer a busca de marca no INPI antes de vender.
-- Idioma da interface: só inglês por enquanto (decidido). Quando adicionar português, se os testers pedirem?
+- Idioma da interface: inglês e português do Brasil, à escolha do usuário (decidido, ADR 023).
 - Quantidade padrão de cards por importação (proposta: 10) e máxima (proposta: 30).
 - Antes de publicar na Google Play: escrever a política de privacidade e os termos de uso, e preencher o formulário de segurança de dados (Data safety). Este brief não é aconselhamento jurídico; um advogado deve revisar esses textos antes de um lançamento pago.

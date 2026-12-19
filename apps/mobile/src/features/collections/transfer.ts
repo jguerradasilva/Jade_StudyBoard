@@ -2,7 +2,7 @@
 // share sheet and the file picker move it.
 import {
   exportCollection,
-  IMPORT_TOO_LARGE_ISSUE,
+  importTooLargeIssue,
   importCollection,
   MAX_IMPORT_FILE_BYTES,
   type DbContext,
@@ -29,7 +29,7 @@ export type PickedImport =
 export async function importPickedFile(context: DbContext): Promise<PickedImport> {
   const opened = await openTextFile(MAX_IMPORT_FILE_BYTES);
   if (opened === null) return { status: 'cancelled' };
-  if (!opened.ok) return { status: 'refused', issues: [IMPORT_TOO_LARGE_ISSUE] };
+  if (!opened.ok) return { status: 'refused', issues: [importTooLargeIssue()] };
   const result = importCollection(context, opened.text);
   if (!result.ok) return { status: 'refused', issues: result.issues };
   return {

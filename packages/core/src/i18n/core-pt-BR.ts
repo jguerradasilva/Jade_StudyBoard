@@ -140,6 +140,17 @@ export const corePtBR: CoreMessages = {
     languageTag: 'precisa ser uma tag de idioma, como "en" ou "pt-BR"',
   },
   capture: {
+    pageText: 'Texto da página',
+    text: 'Texto',
+    words: (n) => `${n.toLocaleString('pt-BR')} ${n === 1 ? 'palavra' : 'palavras'}`,
+    hiddenBlocks: (n) =>
+      `${String(n)} ${n === 1 ? 'bloco' : 'blocos'} · cards de virar, abas, painéis fechados`,
+    drawing: 'desenho',
+    imageKind: 'imagem',
+    hiddenFlag: 'oculta',
+    wholePage: (n) => `página inteira · ${String(n)} ${n === 1 ? 'parte' : 'partes'}`,
+    visibleArea: 'área visível',
+    navigation: (n) => `${String(n)} ${n === 1 ? 'bloco' : 'blocos'} · navegação`,
     paste: {
       tooLong: 'o texto é longo demais',
       tooManyParagraphs: 'o texto tem parágrafos demais',

@@ -46,8 +46,8 @@ function wordCount(blocks: readonly Block[]): number {
   return blocks.reduce((sum, block) => sum + block.text.split(/\s+/).filter(Boolean).length, 0);
 }
 
-function plural(count: number, one: string, many: string): string {
-  return `${count.toLocaleString('en-US')} ${count === 1 ? one : many}`;
+function say() {
+  return coreMessages().capture;
 }
 
 function previewOf(blocks: readonly Block[]): string {
@@ -92,8 +92,8 @@ export function listCaptureParts(capture: CapturedPage, extras: CaptureExtras = 
     parts.push({
       id: 'text',
       kind: 'text',
-      label: capture.kind === 'page' ? 'Page text' : 'Text',
-      detail: plural(wordCount(text), 'word', 'words'),
+      label: capture.kind === 'page' ? say().pageText : say().text,
+      detail: say().words(wordCount(text)),
       preview: previewOf(text),
       imageId: null,
       keptByDefault: true,
@@ -105,7 +105,7 @@ export function listCaptureParts(capture: CapturedPage, extras: CaptureExtras = 
       id: 'hidden-text',
       kind: 'hidden-text',
       label: coreMessages().capture.hidden,
-      detail: `${plural(hidden.length, 'block', 'blocks')} · flip cards, tabs, closed panels`,
+      detail: say().hiddenBlocks(hidden.length),
       preview: previewOf(hidden),
       imageId: null,
       keptByDefault: true,
@@ -119,7 +119,7 @@ export function listCaptureParts(capture: CapturedPage, extras: CaptureExtras = 
       id: `frame:${String(frame.index)}`,
       kind: 'frame',
       label: coreMessages().capture.embedded,
-      detail: [host, plural(wordCount(blocks), 'word', 'words')].filter(Boolean).join(' · '),
+      detail: [host, say().words(wordCount(blocks))].filter(Boolean).join(' · '),
       preview: previewOf(blocks),
       imageId: null,
       keptByDefault: true,
@@ -131,7 +131,7 @@ export function listCaptureParts(capture: CapturedPage, extras: CaptureExtras = 
       id: `image:${String(image.id)}`,
       kind: 'image',
       label: image.alt?.trim() || coreMessages().capture.image(image.id),
-      detail: [drawn ? 'drawing' : 'image', image.hidden ? 'hidden' : '']
+      detail: [drawn ? say().drawing : say().imageKind, image.hidden ? say().hiddenFlag : '']
         .filter(Boolean)
         .join(' · '),
       preview: '',
@@ -145,10 +145,7 @@ export function listCaptureParts(capture: CapturedPage, extras: CaptureExtras = 
       id: 'screenshot',
       kind: 'screenshot',
       label: coreMessages().capture.screenshot,
-      detail:
-        screenshot.mode === 'full'
-          ? `whole page · ${plural(screenshot.count, 'part', 'parts')}`
-          : 'visible area',
+      detail: screenshot.mode === 'full' ? say().wholePage(screenshot.count) : say().visibleArea,
       preview: '',
       imageId: null,
       // Asked for on purpose when it is the whole page; the visible area comes with every capture.
@@ -161,7 +158,7 @@ export function listCaptureParts(capture: CapturedPage, extras: CaptureExtras = 
       id: 'furniture',
       kind: 'furniture',
       label: coreMessages().capture.menus,
-      detail: `${plural(furniture.length, 'block', 'blocks')} · navigation`,
+      detail: say().navigation(furniture.length),
       preview: previewOf(furniture),
       imageId: null,
       keptByDefault: false,

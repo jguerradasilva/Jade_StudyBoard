@@ -2,7 +2,12 @@
 // draft cards: the collection and its profile, the captured parts to keep or cut, a focus and
 // the counts. The browser itself is not part of this page: the main process draws it over the
 // rectangle of the stage (see useBrowserStage), so nothing of this page may overlap the stage.
-import type { CapturePart, GenerationProfile, WorkspaceSummary } from '@jade/core';
+import {
+  getLocale,
+  type CapturePart,
+  type GenerationProfile,
+  type WorkspaceSummary,
+} from '@jade/core';
 import {
   useCallback,
   useEffect,
@@ -23,8 +28,8 @@ import type {
 } from '../../shared/capture';
 import { call, messageOf } from './api';
 import { captureNotes } from './captureNotes';
-import { plural } from './text';
 import { BackIcon, ForwardIcon, ReloadIcon, StopIcon, WarningIcon } from './icons';
+import { t } from './i18n';
 
 interface CreateScreenProps {
   /** False while another section is on show: the screen keeps its state and hides the browser. */
@@ -55,15 +60,9 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
-const DIFFICULTY_LABELS: Record<GenerationProfile['difficulty'], string> = {
-  foundational: 'foundational',
-  exam: 'exam style',
-  hard: 'hard',
-};
-
 function languageName(tag: string): string {
   try {
-    return new Intl.DisplayNames(['en'], { type: 'language' }).of(tag) ?? tag;
+    return new Intl.DisplayNames([getLocale()], { type: 'language' }).of(tag) ?? tag;
   } catch {
     return tag;
   }
@@ -71,10 +70,11 @@ function languageName(tag: string): string {
 
 /** The active profile in one line (F4), as on the prototype. */
 export function describeProfile(profile: GenerationProfile): string {
+  const m = t().create;
   return [
-    DIFFICULTY_LABELS[profile.difficulty],
+    m.difficulty[profile.difficulty],
     languageName(profile.questionLanguage),
-    plural(profile.defaultOptionsPerCard, 'option', 'options'),
+    m.options(profile.defaultOptionsPerCard),
   ].join(' · ');
 }
 
@@ -218,13 +218,14 @@ function BrowserBar({
     void call('capture:history', { action }).catch(() => undefined);
   };
 
+  const m = t().create;
   return (
     <div className="browser-bar">
-      <div className="browser-controls" role="toolbar" aria-label="Capture browser">
+      <div className="browser-controls" role="toolbar" aria-label={m.browser}>
         <button
           type="button"
           className="icon-button"
-          aria-label="Back"
+          aria-label={m.back}
           disabled={!browser.canGoBack || mode === 'paste'}
           onClick={() => {
             history('back');
@@ -235,7 +236,7 @@ function BrowserBar({
         <button
           type="button"
           className="icon-button"
-          aria-label="Forward"
+          aria-label={m.forward}
           disabled={!browser.canGoForward || mode === 'paste'}
           onClick={() => {
             history('forward');
@@ -246,7 +247,7 @@ function BrowserBar({
         <button
           type="button"
           className="icon-button"
-          aria-label={browser.loading ? 'Stop loading' : 'Reload'}
+          aria-label={browser.loading ? m.stop : m.reload}
           disabled={browser.url === '' || mode === 'paste'}
           onClick={() => {
             history(browser.loading ? 'stop' : 'reload');
@@ -256,7 +257,7 @@ function BrowserBar({
         </button>
         <form className="address-form" onSubmit={(event) => void go(event)}>
           <label className="visually-hidden" htmlFor="capture-address">
-            Web address
+            {m.address}
           </label>
           <input
             ref={field}
@@ -266,7 +267,7 @@ function BrowserBar({
             inputMode="url"
             autoComplete="off"
             spellCheck={false}
-            placeholder="Type the address of a lesson, for example example.com/course"
+            placeholder={m.addressPlaceholder}
             value={address}
             aria-invalid={error !== null}
             aria-describedby={error ? 'capture-address-error' : undefined}
@@ -291,7 +292,7 @@ function BrowserBar({
             }}
           />
           <button type="submit" className="button">
-            Go
+            {m.go}
           </button>
         </form>
         <button
@@ -303,7 +304,7 @@ function BrowserBar({
             onModeChange(mode === 'paste' ? 'page' : 'paste');
           }}
         >
-          Paste text
+          {m.pasteText}
         </button>
       </div>
       {error && (
@@ -481,7 +482,7 @@ export function CreateScreen({
       const { confirmed } = await call('capture:confirmConsent', { domain: asked.domain });
       setConsent(null);
       if (confirmed) await capture();
-      else setCaptureProblem('The page changed meanwhile. Capture it again.');
+      else setCaptureProblem(t().create.pageChangedMeanwhile);
     } catch (caught) {
       setCaptureProblem(messageOf(caught));
     }
@@ -555,12 +556,13 @@ export function CreateScreen({
   const canDraft = selectedId !== null && hasKey && hasContent && !drafting && !capturing;
   const notes = outcome && mode === 'page' ? captureNotes(outcome, kept, options) : [];
   const busy = capturing || drafting;
+  const m = t().create;
 
   return (
     <div className="create-screen" hidden={!active}>
       <main className="create-area">
         {banner}
-        <h1 className="visually-hidden">Create</h1>
+        <h1 className="visually-hidden">{m.title}</h1>
         <BrowserBar browser={browser} mode={mode} onModeChange={changeMode} />
         {mode === 'page' ? (
           <div ref={stage} className="browser-stage">
@@ -571,11 +573,8 @@ export function CreateScreen({
             ) : (
               !hasPage && (
                 <div className="stage-message">
-                  <p>Open the lesson you are studying.</p>
-                  <p className="muted">
-                    Type its address above and sign in on the site as you would in any browser. The
-                    sign-in stays in this browser; the app never sees your password.
-                  </p>
+                  <p>{m.openLesson}</p>
+                  <p className="muted">{m.openLessonHint}</p>
                 </div>
               )
             )}
@@ -583,13 +582,13 @@ export function CreateScreen({
         ) : (
           <div className="paste-stage">
             <label className="field-label" htmlFor={`${ids}-paste`}>
-              Text to draft cards from
+              {m.pasteLabel}
             </label>
             <textarea
               id={`${ids}-paste`}
               ref={pasteField}
               className="text-input paste-input"
-              placeholder="Paste the content of the lesson here. No web address is needed."
+              placeholder={m.pastePlaceholder}
               value={text}
               disabled={drafting}
               onChange={(event) => {
@@ -601,16 +600,14 @@ export function CreateScreen({
         )}
       </main>
 
-      <aside className="detail-panel capture-panel" aria-label="Capture">
+      <aside className="detail-panel capture-panel" aria-label={m.capture}>
         <div className="panel-scroll">
           <section className="panel-section">
             <label className="field-label" htmlFor={`${ids}-collection`}>
-              Collection
+              {m.collection}
             </label>
             {collections.length === 0 ? (
-              <p className="muted">
-                Create a collection in the sidebar first: the cards are drafted for a collection.
-              </p>
+              <p className="muted">{m.noCollection}</p>
             ) : (
               <>
                 <select
@@ -631,7 +628,7 @@ export function CreateScreen({
                 {profile && selectedId !== null && (
                   <p className="profile-line">
                     <span>
-                      <span className="muted">Profile: </span>
+                      <span className="muted">{m.profile}</span>
                       {describeProfile(profile)}
                     </span>
                     <button
@@ -641,7 +638,7 @@ export function CreateScreen({
                         onOpenCollection(selectedId);
                       }}
                     >
-                      Edit
+                      {m.edit}
                     </button>
                   </p>
                 )}
@@ -651,17 +648,17 @@ export function CreateScreen({
 
           {mode === 'page' && (
             <section className="panel-section" aria-labelledby={`${ids}-captured`}>
-              <h2 id={`${ids}-captured`}>
-                {outcome ? 'Captured from this page' : 'Capture this page'}
-              </h2>
+              <h2 id={`${ids}-captured`}>{outcome ? m.captured : m.captureThis}</h2>
               {consent ? (
-                <div className="consent" role="group" aria-label="First capture on this site">
+                <div className="consent" role="group" aria-label={m.firstCapture}>
                   <p>
-                    <strong>First capture on {consent.domain}.</strong> Confirm that you have the
-                    right to use this content for your own study. The app remembers your answer for
-                    this site.
+                    <strong>{m.firstOn(consent.domain)}</strong>
+                    {m.confirmRight}
                   </p>
-                  <p className="muted">{consent.robotsText} This is information only.</p>
+                  <p className="muted">
+                    {consent.robotsText}
+                    {m.infoOnly}
+                  </p>
                   <div className="form-actions">
                     <button
                       type="button"
@@ -669,7 +666,7 @@ export function CreateScreen({
                       disabled={capturing}
                       onClick={() => void confirmConsent(consent)}
                     >
-                      I confirm, capture
+                      {m.confirm}
                     </button>
                     <button
                       type="button"
@@ -679,7 +676,7 @@ export function CreateScreen({
                         setConsent(null);
                       }}
                     >
-                      Cancel
+                      {t().common.cancel}
                     </button>
                   </div>
                 </div>
@@ -689,17 +686,11 @@ export function CreateScreen({
                   {outcome.sourceChangedCount > 0 && (
                     <p className="notice warning" role="status">
                       <WarningIcon />
-                      This page changed:{' '}
-                      {plural(
-                        outcome.sourceChangedCount,
-                        'saved card quotes',
-                        'saved cards quote',
-                      )}{' '}
-                      text that is not on it any more. They are marked in their collection.
+                      {m.pageChanged(outcome.sourceChangedCount)}
                     </p>
                   )}
                   {outcome.parts.length === 0 ? (
-                    <p className="muted">Nothing could be read from this page.</p>
+                    <p className="muted">{m.nothingRead}</p>
                   ) : (
                     <PartList
                       parts={outcome.parts}
@@ -723,10 +714,7 @@ export function CreateScreen({
                 </>
               ) : (
                 <>
-                  <p className="muted">
-                    Reads the text of the page, including flip cards, tabs and closed panels, and
-                    its images. You choose what to keep before anything is sent.
-                  </p>
+                  <p className="muted">{m.captureLead}</p>
                   <label className="check-line">
                     <input
                       type="checkbox"
@@ -736,7 +724,7 @@ export function CreateScreen({
                         setFullPage(event.target.checked);
                       }}
                     />
-                    Also take screenshots of the whole page
+                    {m.fullPage}
                   </label>
                 </>
               )}
@@ -754,11 +742,11 @@ export function CreateScreen({
                     disabled={browser.url === '' || browser.loading || busy}
                     onClick={() => void capture()}
                   >
-                    {capturing ? 'Capturing…' : outcome ? 'Capture again' : 'Capture page'}
+                    {capturing ? m.capturing : outcome ? m.captureAgain : m.capturePage}
                   </button>
                   {outcome && (
                     <button type="button" className="button" disabled={busy} onClick={discard}>
-                      Discard
+                      {m.discard}
                     </button>
                   )}
                 </div>
@@ -768,12 +756,12 @@ export function CreateScreen({
 
           <section className="panel-section">
             <label className="field-label" htmlFor={`${ids}-focus`}>
-              Focus <span className="muted">(optional)</span>
+              {m.focus} <span className="muted">{m.optional}</span>
             </label>
             <textarea
               id={`${ids}-focus`}
               className="text-input focus-input"
-              placeholder="For example: only the section about caching"
+              placeholder={m.focusPlaceholder}
               maxLength={options?.maxFocusLength ?? 500}
               value={focus}
               disabled={drafting}
@@ -784,7 +772,7 @@ export function CreateScreen({
             <div className="count-fields">
               <div>
                 <label className="field-label" htmlFor={`${ids}-cards`}>
-                  Cards
+                  {m.cards}
                 </label>
                 <input
                   id={`${ids}-cards`}
@@ -806,7 +794,7 @@ export function CreateScreen({
               </div>
               <div>
                 <label className="field-label" htmlFor={`${ids}-options`}>
-                  Options per card
+                  {m.perCard}
                 </label>
                 <select
                   id={`${ids}-options`}
@@ -839,9 +827,9 @@ export function CreateScreen({
             <p className="notice warning">
               <WarningIcon />
               <span>
-                Drafting needs your Anthropic API key, or the Claude chat chosen in Settings.{' '}
+                {m.needsKey}{' '}
                 <button type="button" className="text-link inline" onClick={onOpenSettings}>
-                  Open Settings
+                  {m.openSettings}
                 </button>
               </span>
             </p>
@@ -853,7 +841,7 @@ export function CreateScreen({
                 {draftProblem.message}{' '}
                 {draftProblem.needsKey && (
                   <button type="button" className="text-link inline" onClick={onOpenSettings}>
-                    Open Settings
+                    {m.openSettings}
                   </button>
                 )}
               </span>
@@ -866,7 +854,7 @@ export function CreateScreen({
               disabled={!canDraft}
               onClick={() => void draft()}
             >
-              {drafting ? 'Drafting…' : `Draft ${plural(count, 'card', 'cards')}`}
+              {drafting ? m.drafting : m.draft(count)}
             </button>
             {drafting && (
               <button
@@ -874,20 +862,16 @@ export function CreateScreen({
                 className="button"
                 onClick={() => void call('drafts:cancel', null).catch(() => undefined)}
               >
-                Cancel
+                {t().common.cancel}
               </button>
             )}
           </div>
           {drafting ? (
             <p className="hint" role="status">
-              Waiting for the cards. This can take a minute.
+              {m.waiting}
             </p>
           ) : (
-            <p className="hint">
-              {mode === 'paste'
-                ? 'The pasted text is sent with the profile of the collection.'
-                : 'Only the parts you keep are sent, with the profile of the collection.'}
-            </p>
+            <p className="hint">{mode === 'paste' ? m.pasteSent : m.partsSent}</p>
           )}
         </section>
       </aside>

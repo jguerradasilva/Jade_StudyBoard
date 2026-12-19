@@ -7,11 +7,13 @@ import {
   removeOption,
   withSeveralAnswers,
   type CardForm,
+  getLocale,
   type CollectionCard,
 } from '@jade/core';
 import { useEffect, useId, useState } from 'react';
 
 import { CrossIcon, WarningIcon } from './icons';
+import { t } from './i18n';
 
 interface CardEditorProps {
   entry: CollectionCard;
@@ -56,6 +58,7 @@ export function CardEditor({
   }, [entry.card.id]);
   const several = wantSeveral || form.correctOptionIds.length > 1;
   const url = entry.card.source.url;
+  const m = t().cardEditor;
 
   return (
     <form
@@ -68,17 +71,12 @@ export function CardEditor({
       <div className="panel-scroll">
         <div className="section-heading">
           <div>
-            <h2 className="editor-title">Edit card</h2>
+            <h2 className="editor-title">{m.title}</h2>
             <p className="muted">
-              {entry.state === 'New' ? 'Not reviewed yet' : `Next review: ${entry.nextReview}`}
+              {entry.state === 'New' ? m.notReviewed : m.nextReview(entry.nextReview)}
             </p>
           </div>
-          <button
-            type="button"
-            className="icon-button"
-            aria-label="Close the editor"
-            onClick={onClose}
-          >
+          <button type="button" className="icon-button" aria-label={m.close} onClick={onClose}>
             <CrossIcon />
           </button>
         </div>
@@ -87,20 +85,20 @@ export function CardEditor({
           <div className="notice warning source-changed" role="note">
             <WarningIcon />
             <span className="grow">
-              When &ldquo;{entry.sourceChanged.pageTitle}&rdquo; was captured again on{' '}
-              {new Date(entry.sourceChanged.detectedAt).toLocaleDateString()}, the excerpt of this
-              card was not on it. The page may have changed: check the card, then save it or mark it
-              as checked.
+              {m.sourceChanged(
+                entry.sourceChanged.pageTitle,
+                new Date(entry.sourceChanged.detectedAt).toLocaleDateString(getLocale()),
+              )}
             </span>
             <button type="button" className="button" onClick={onDismissSourceAlert}>
-              Mark as checked
+              {m.markChecked}
             </button>
           </div>
         )}
 
         <div className="panel-section">
           <label className="field-label" htmlFor={`${id}-question`}>
-            Question
+            {m.question}
           </label>
           <textarea
             id={`${id}-question`}
@@ -115,9 +113,7 @@ export function CardEditor({
         </div>
 
         <fieldset className="panel-section option-fields">
-          <legend className="field-label">
-            Options · mark the correct {several ? 'ones' : 'one'}
-          </legend>
+          <legend className="field-label">{m.options(several)}</legend>
           <label className="check-row">
             <input
               type="checkbox"
@@ -128,14 +124,14 @@ export function CardEditor({
                 onChange(withSeveralAnswers(form, event.target.checked));
               }}
             />
-            More than one correct answer
+            {m.several}
           </label>
           {form.options.map((option, index) => (
             <div key={option.id} className="option-field">
               <input
                 type={several ? 'checkbox' : 'radio'}
                 name={`${id}-correct`}
-                aria-label={`Option ${String(index + 1)} is correct`}
+                aria-label={m.optionCorrect(index + 1)}
                 checked={form.correctOptionIds.includes(option.id)}
                 disabled={disabled}
                 onChange={(event) => {
@@ -145,7 +141,7 @@ export function CardEditor({
               <input
                 type="text"
                 className="text-input"
-                aria-label={`Option ${String(index + 1)}`}
+                aria-label={m.option(index + 1)}
                 value={option.text}
                 disabled={disabled}
                 onChange={(event) => {
@@ -160,7 +156,7 @@ export function CardEditor({
               <button
                 type="button"
                 className="icon-button"
-                aria-label={`Remove option ${String(index + 1)}`}
+                aria-label={m.removeOption(index + 1)}
                 disabled={disabled || form.options.length <= optionRange.min}
                 onClick={() => {
                   onChange(removeOption(form, option.id));
@@ -178,13 +174,13 @@ export function CardEditor({
               onChange(addOption(form));
             }}
           >
-            + Add option (max {optionRange.max})
+            {m.addOption(optionRange.max)}
           </button>
         </fieldset>
 
         <div className="panel-section">
           <label className="field-label" htmlFor={`${id}-explanation`}>
-            Explanation
+            {m.explanation}
           </label>
           <textarea
             id={`${id}-explanation`}
@@ -199,9 +195,9 @@ export function CardEditor({
         </div>
 
         <fieldset className="panel-section option-fields source-fields">
-          <legend className="field-label">Source</legend>
+          <legend className="field-label">{m.source}</legend>
           <label className="visually-hidden" htmlFor={`${id}-excerpt`}>
-            Source excerpt
+            {m.excerpt}
           </label>
           <textarea
             id={`${id}-excerpt`}
@@ -214,13 +210,13 @@ export function CardEditor({
             }}
           />
           <label className="visually-hidden" htmlFor={`${id}-section`}>
-            Section of the page
+            {m.section}
           </label>
           <input
             id={`${id}-section`}
             type="text"
             className="text-input"
-            placeholder="Section of the page"
+            placeholder={m.section}
             value={form.section}
             disabled={disabled}
             onChange={(event) => {
@@ -228,17 +224,18 @@ export function CardEditor({
             }}
           />
           {url === null ? (
-            <p className="hint left">From pasted text: there is no page to open.</p>
+            <p className="hint left">{m.pasted}</p>
           ) : (
             <button type="button" className="text-link" onClick={onOpenSource}>
-              Open page{entry.card.source.section ? ` · § ${entry.card.source.section}` : ''}
+              {m.openPage}
+              {entry.card.source.section ? ` · § ${entry.card.source.section}` : ''}
             </button>
           )}
         </fieldset>
 
         <div className="panel-section">
           <label className="field-label" htmlFor={`${id}-tags`}>
-            Tags
+            {m.tags}
           </label>
           <input
             id={`${id}-tags`}
@@ -253,7 +250,7 @@ export function CardEditor({
             }}
           />
           <p id={`${id}-tags-hint`} className="hint left">
-            Separate tags with commas.
+            {m.tagsHint}
           </p>
         </div>
       </div>
@@ -262,7 +259,7 @@ export function CardEditor({
         {issues.length > 0 && (
           <div className="notice warning" role="alert">
             <div>
-              <p>This card cannot be saved as it is:</p>
+              <p>{m.cannotSave}</p>
               <ul className="issue-list">
                 {issues.map((issue) => (
                   <li key={issue}>{issue}</li>
@@ -272,8 +269,8 @@ export function CardEditor({
           </div>
         )}
         {confirmingDelete ? (
-          <div role="group" aria-label="Delete this card" className="panel-section">
-            <p>Delete this card? Its review history stops counting.</p>
+          <div role="group" aria-label={m.deleteGroup} className="panel-section">
+            <p>{m.deleteAsk}</p>
             <div className="form-actions">
               <button
                 type="button"
@@ -281,7 +278,7 @@ export function CardEditor({
                 disabled={disabled}
                 onClick={onDelete}
               >
-                Delete card
+                {m.deleteCard}
               </button>
               <button
                 type="button"
@@ -290,7 +287,7 @@ export function CardEditor({
                   onAskDelete(false);
                 }}
               >
-                Cancel
+                {t().common.cancel}
               </button>
             </div>
           </div>
@@ -304,16 +301,16 @@ export function CardEditor({
                 onAskDelete(true);
               }}
             >
-              Delete
+              {t().common.delete}
             </button>
             <span className="form-actions">
               {dirty && (
                 <button type="button" className="button" disabled={disabled} onClick={onRevert}>
-                  Revert
+                  {m.revert}
                 </button>
               )}
               <button type="submit" className="button primary" disabled={disabled || !dirty}>
-                Save changes
+                {m.saveChanges}
               </button>
             </span>
           </div>

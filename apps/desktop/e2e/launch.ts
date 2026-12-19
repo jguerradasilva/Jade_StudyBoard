@@ -28,7 +28,9 @@ export async function launchApp(
   extraArgs: string[] = [],
   extraEnv: Record<string, string> = {},
 ): Promise<LaunchedApp> {
-  const args = [APP_DIR, `--user-data-dir=${userDataDir}`, ...extraArgs];
+  // The interface follows the system language (ADR 023): English, unless a test asks for another.
+  const lang = extraArgs.some((arg) => arg.startsWith('--lang=')) ? [] : ['--lang=en-US'];
+  const args = [APP_DIR, `--user-data-dir=${userDataDir}`, ...lang, ...extraArgs];
   // Test machines only: containers and CI runners do not allow Chromium's process sandbox, and
   // have no GPU. The renderer still runs as a sandboxed renderer (no Node, no preload access).
   if (process.platform === 'linux') args.push('--no-sandbox', '--disable-gpu');

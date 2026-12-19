@@ -45,3 +45,4 @@ First ADRs to write: 001 build strategy (D16, D17), 002 monorepo and core bounda
 | [020](020-source-change-alerts.md) | Alerts when a source page changes, checked on a new capture | proposed |
 | [021](021-release-builds.md) | Release builds for macOS and Google Play | proposed |
 | [022](022-chat-mode.md) | Asking Claude through the Claude chat, by copy and paste | proposed |
+| [023](023-interface-language.md) | Interface language: English and Brazilian Portuguese | proposed |

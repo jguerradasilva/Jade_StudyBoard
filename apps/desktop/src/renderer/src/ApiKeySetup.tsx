@@ -2,6 +2,8 @@ import type { ApiKeyStatus } from '../../shared/ipc';
 import { call } from './api';
 import { ApiKeyForm } from './ApiKeyForm';
 import { CheckIcon, WarningIcon } from './icons';
+import { t } from './i18n';
+import { LanguagePicker } from './LanguagePicker';
 
 interface ApiKeySetupProps {
   storage: ApiKeyStatus['storage'];
@@ -22,6 +24,7 @@ export function ApiKeySetup({ storage, onDone }: ApiKeySetupProps) {
       .then(onDone);
   };
 
+  const m = t().setup;
   return (
     <main className="setup">
       <div className="setup-card">
@@ -29,57 +32,52 @@ export function ApiKeySetup({ storage, onDone }: ApiKeySetupProps) {
           <span className="brand-mark" aria-hidden="true" />
           <span className="brand-name">Jade Flashcards</span>
         </div>
-        <h1>Connect your Anthropic API key</h1>
-        <p className="muted">
-          Jade drafts cards with Claude using your own key. You pay Anthropic directly for what you
-          use.
-        </p>
+        <LanguagePicker />
+        <h1>{m.title}</h1>
+        <p className="muted">{m.lead}</p>
 
-        <ApiKeyForm submitLabel="Verify & continue" onSaved={onDone} autoFocus wide />
-        <p className="hint">One small test call checks the key before it is saved.</p>
+        <ApiKeyForm submitLabel={m.verifyContinue} onSaved={onDone} autoFocus wide />
+        <p className="hint">{m.testCall}</p>
 
         <button
           type="button"
           className="text-link"
           onClick={() => void call('links:open', { link: 'create-api-key' }).catch(() => undefined)}
         >
-          How to create a key
+          {m.howToCreate}
         </button>
 
         <ul className="fact-list">
           {storage === 'vault' ? (
             <li>
               <CheckIcon />
-              Stored only on this computer, in the system keychain.
+              {m.inVault}
             </li>
           ) : (
             <li className="caution">
               <WarningIcon />
-              This system has no keychain, so the key is kept only until you close the app.
+              {m.noVault}
             </li>
           )}
           <li>
             <CheckIcon />
-            No account and no Jade server: requests go straight to Anthropic.
+            {m.noServer}
           </li>
           <li>
             <CheckIcon />
-            Never included in exports, backups or the sync file.
+            {m.neverExported}
           </li>
         </ul>
 
         <div className="setup-alternative">
-          <p className="muted">
-            No API key? Use your Claude subscription instead: Jade gives you a prompt to paste into
-            the Claude chat, and you paste Claude&apos;s answer back.
-          </p>
+          <p className="muted">{m.noKeyHint}</p>
           <button type="button" className="button" onClick={chooseChat}>
-            Use the Claude chat instead
+            {m.useChat}
           </button>
         </div>
 
         <button type="button" className="link-button centered" onClick={later}>
-          Set up later
+          {m.later}
         </button>
       </div>
     </main>
