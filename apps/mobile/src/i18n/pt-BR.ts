@@ -345,7 +345,7 @@ export const ptBR: MobileMessages = {
     discardAll: 'Descartar todos',
     draftLabel: (n, decision) =>
       `Rascunho ${String(n)}${decision === 'discard' ? ', descartado' : decision === 'keep' ? ', mantido' : ''}`,
-    correct: '✓ Correta',
+    correct: 'Correta',
     excerptMissing: 'O trecho não foi encontrado na página: confira este card.',
     weakLabel: (problems) => `Fraco: ${problems}`,
     qualityFound: 'A verificação de qualidade encontrou:',

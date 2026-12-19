@@ -429,12 +429,8 @@ function OptionButton({
   const label = markLabel(option.mark);
   const marked: StyleProp<ViewStyle> =
     option.mark === 'correct' ? styles.correct : option.mark === 'wrong' ? styles.wrong : null;
-  const color =
-    option.mark === 'correct'
-      ? COLORS.correct
-      : option.mark === 'wrong'
-        ? COLORS.wrong
-        : COLORS.text;
+  // Green marks the correct option (border, surface, check); its text stays black.
+  const color = option.mark === 'wrong' ? COLORS.wrong : COLORS.text;
   return (
     <Pressable
       accessibilityLabel={optionAccessibilityLabel(index, option.text, option.mark)}
@@ -454,7 +450,9 @@ function OptionButton({
       </Text>
       {label !== null && (
         <Text style={[styles.markLabel, { color }]}>
-          {option.mark === 'correct' ? '✓ ' : '✕ '}
+          <Text style={option.mark === 'correct' ? styles.check : null}>
+            {option.mark === 'correct' ? '✓ ' : '✕ '}
+          </Text>
           {label}
         </Text>
       )}
@@ -592,6 +590,7 @@ const styles = StyleSheet.create({
   },
   optionPressed: { backgroundColor: COLORS.selected },
   correct: { borderColor: COLORS.correct, backgroundColor: COLORS.correctSurface },
+  check: { color: COLORS.correct },
   wrong: { borderColor: COLORS.wrong, backgroundColor: COLORS.wrongSurface },
   optionText: { flex: 1, fontSize: 16, lineHeight: 22 },
   markLabel: { fontSize: 13, fontWeight: '600' },
