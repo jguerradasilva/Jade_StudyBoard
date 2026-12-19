@@ -34,6 +34,11 @@ function isChoosing(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && target.closest('select, input, textarea') !== null;
 }
 
+/** True for an option button of the card on show. */
+function isReviewOption(target: EventTarget | null): boolean {
+  return target instanceof HTMLElement && target.closest('.review-option') !== null;
+}
+
 /** True when Space already means something on the element that has the focus. */
 function usesSpace(target: EventTarget | null): boolean {
   return (
@@ -45,13 +50,12 @@ function usesSpace(target: EventTarget | null): boolean {
 /** What happened, in words, for someone who does not see the colours. */
 function outcomeText(state: ReviewState): string {
   if (state.phase !== 'answered' || !state.card) return '';
-  const correct = state.card.options
-    .filter((option) => option.mark === 'correct')
-    .map((option) => option.text)
-    .join('; ');
+  const correctOptions = state.card.options.filter((option) => option.mark === 'correct');
+  const correct = correctOptions.map((option) => option.text).join('; ');
+  const answerWord = correctOptions.length > 1 ? 'answers' : 'answer';
   if (state.wasCorrect === true) return 'Correct.';
-  if (state.wasCorrect === false) return `Not correct. The correct answer: ${correct}.`;
-  return `The correct answer: ${correct}.`;
+  if (state.wasCorrect === false) return `Not correct. The correct ${answerWord}: ${correct}.`;
+  return `The correct ${answerWord}: ${correct}.`;
 }
 
 function hostOf(url: string): string {
@@ -108,6 +112,7 @@ export function ReviewScreen({
 
   const answer = (optionId: string) => void run(() => call('review:answer', { optionId }));
   const reveal = () => void run(() => call('review:reveal', null));
+  const check = () => void run(() => call('review:check', null));
   const rate = (rating: Rating) =>
     void run(() => call('review:rate', { rating })).then((next) => {
       if (next) onChanged();
@@ -131,6 +136,15 @@ export function ReviewScreen({
         event.preventDefault();
       } else if (event.key === ' ' && !usesSpace(event.target)) {
         reveal();
+        event.preventDefault();
+      } else if (
+        event.key === 'Enter' &&
+        state.card.answerCount > 1 &&
+        state.selectedOptionIds.length === state.card.answerCount &&
+        // On an option, Enter checks the selection instead of unselecting that option.
+        (!usesSpace(event.target) || isReviewOption(event.target))
+      ) {
+        check();
         event.preventDefault();
       }
     } else if (state.phase === 'answered') {
@@ -233,6 +247,8 @@ export function ReviewScreen({
 
   const { card } = state;
   const answered = state.phase === 'answered';
+  const several = card.answerCount > 1;
+  const ready = several && state.selectedOptionIds.length === card.answerCount;
   const total = state.reviewed + state.remaining;
   const collection = summary.collections.find((entry) => entry.id === card.collectionId);
 
@@ -264,12 +280,18 @@ export function ReviewScreen({
             ))}
           </ul>
           <h2 className="review-question">{card.question}</h2>
+          {several && <p className="muted">Choose {card.answerCount}.</p>}
           <ol className="review-options">
             {card.options.map((option, index) => (
               <li key={option.id}>
                 <button
                   type="button"
-                  className={`review-option ${option.mark}`}
+                  className={`review-option ${option.mark}${
+                    !answered && state.selectedOptionIds.includes(option.id) ? ' chosen' : ''
+                  }`}
+                  aria-pressed={
+                    several && !answered ? state.selectedOptionIds.includes(option.id) : undefined
+                  }
                   // Not `disabled`: a button that is disabled while it has the focus takes the
                   // keyboard with it, and the next keys are the ratings.
                   aria-disabled={answered}
@@ -291,6 +313,12 @@ export function ReviewScreen({
                       <CrossIcon /> Your answer
                     </span>
                   )}
+                  {option.mark === 'correct' &&
+                    several &&
+                    !state.selectedOptionIds.includes(option.id) &&
+                    state.selectedOptionIds.length > 0 && (
+                      <span className="option-mark">Missed</span>
+                    )}
                 </button>
               </li>
             ))}
@@ -329,13 +357,27 @@ export function ReviewScreen({
           </div>
         ) : (
           <div className="review-ratings">
+            {several && (
+              <button
+                type="button"
+                className="button primary"
+                aria-disabled={!ready}
+                onClick={() => {
+                  if (ready) check();
+                }}
+              >
+                Check
+              </button>
+            )}
             <button type="button" className="button" onClick={reveal}>
               Show the answer
             </button>
           </div>
         )}
         <p className="hint">
-          1–{card.options.length} picks an option · Space shows the answer · then 1–4 rates
+          {several
+            ? `1–${String(card.options.length)} selects options · Enter checks · Space shows the answer · then 1–4 rates`
+            : `1–${String(card.options.length)} picks an option · Space shows the answer · then 1–4 rates`}
         </p>
       </div>
     </main>

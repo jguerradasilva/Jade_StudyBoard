@@ -53,6 +53,7 @@ import {
   setDraftModel,
   setReminder,
   setSyncFolder,
+  getStudyStats,
   setSetting,
   validateApiKey,
   type CaptureExtras,
@@ -368,6 +369,10 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
         setReminder(context, reminder);
         return preferencesOf(context);
       },
+    },
+    'stats:get': {
+      input: z.strictObject({ collectionId: z.string().max(MAX_ID_LENGTH).nullable() }),
+      run: ({ collectionId }) => getStudyStats(context, { collectionId }),
     },
     'sync:status': {
       input: noInput,
@@ -800,6 +805,14 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
       run: ({ optionId }) => {
         const session = reviewNow();
         session.selectOption(optionId);
+        return session.getState();
+      },
+    },
+    'review:check': {
+      input: noInput,
+      run: () => {
+        const session = reviewNow();
+        session.check();
         return session.getState();
       },
     },

@@ -17,6 +17,7 @@ const SECTIONS = [
   { name: 'review', label: 'Review' },
   { name: 'create', label: 'Create' },
   { name: 'drafts', label: 'Drafts' },
+  { name: 'stats', label: 'Stats' },
   { name: 'settings', label: 'Settings' },
 ] as const;
 

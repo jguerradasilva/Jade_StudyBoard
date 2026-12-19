@@ -80,6 +80,18 @@ export function markCorrect(
   return { ...form, correctOptionIds: correct ? [...others, optionId] : others };
 }
 
+/**
+ * Switches between one correct answer and several (F22). Back to one keeps the first that was
+ * marked.
+ */
+export function withSeveralAnswers<Form extends { correctOptionIds: string[] }>(
+  form: Form,
+  several: boolean,
+): Form {
+  if (several || form.correctOptionIds.length <= 1) return form;
+  return { ...form, correctOptionIds: form.correctOptionIds.slice(0, 1) };
+}
+
 /** The form with one more, empty option. */
 export function addOption(form: CardForm): CardForm {
   return { ...form, options: [...form.options, { id: freeOptionId(form.options), text: '' }] };

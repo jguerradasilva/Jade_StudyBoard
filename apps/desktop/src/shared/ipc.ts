@@ -11,6 +11,7 @@ import type {
   GenerationProfile,
   Rating,
   ReviewState,
+  StudyStats,
   SyncStatus,
   WorkspaceSummary,
 } from '@jade/core';
@@ -129,6 +130,8 @@ export interface IpcContract {
   /** Only a model from the tested list. */
   'preferences:setModel': { input: { model: string }; output: PreferencesView };
   'preferences:setReminder': { input: ReminderPreference; output: PreferencesView };
+  /** Study statistics of one collection, or of all with null (MVP 2). */
+  'stats:get': { input: { collectionId: string | null }; output: StudyStats };
   'sync:status': { input: null; output: SyncView };
   /** Syncs with the folder now. A call while a sync runs waits for that one. */
   'sync:now': { input: null; output: SyncView };
@@ -220,6 +223,8 @@ export interface IpcContract {
   'review:start': { input: { collectionId: string | null }; output: ReviewState };
   /** Answers the card on show (F13). The state then carries the marks and the explanation. */
   'review:answer': { input: { optionId: string }; output: ReviewState };
+  /** Answers a card with several answers (F22) once as many options are selected. */
+  'review:check': { input: null; output: ReviewState };
   /** Shows the answer without a choice (F28). */
   'review:reveal': { input: null; output: ReviewState };
   /** Rates the card on show (F14) and gives the next one. */
@@ -248,6 +253,7 @@ const CHANNELS: Record<IpcChannel, true> = {
   'preferences:get': true,
   'preferences:setModel': true,
   'preferences:setReminder': true,
+  'stats:get': true,
   'sync:status': true,
   'sync:now': true,
   'sync:chooseFolder': true,
@@ -284,6 +290,7 @@ const CHANNELS: Record<IpcChannel, true> = {
   'cards:openSource': true,
   'review:start': true,
   'review:answer': true,
+  'review:check': true,
   'review:reveal': true,
   'review:rate': true,
   'review:openSource': true,

@@ -2,7 +2,12 @@
 // selected one on the right. Nothing here is a card yet: one action saves the drafts that are
 // still ticked to the collection (F11). The rules of a card, the decisions and the saving are
 // core's draft triage, reached through the `drafts:*` calls; this file is only the screen.
-import type { CaptureSummary, DraftCard, WorkspaceSummary } from '@jade/core';
+import {
+  withSeveralAnswers,
+  type CaptureSummary,
+  type DraftCard,
+  type WorkspaceSummary,
+} from '@jade/core';
 import {
   useCallback,
   useEffect,
@@ -146,6 +151,14 @@ function DraftTable({
                   <WarningIcon /> Check the source
                 </span>
               )}
+              {draft.similarTo && (
+                <span
+                  className="source-flag"
+                  title={`Asks almost the same as: ${draft.similarTo.question}`}
+                >
+                  <WarningIcon /> Similar card
+                </span>
+              )}
             </td>
             <td className="muted">{draft.card.source.section || '—'}</td>
             <td className="number-column">{draft.card.options.length}</td>
@@ -184,8 +197,12 @@ function DraftEditor({
   onDecide: (decision: 'keep' | 'discard') => void;
 }) {
   const id = useId();
-  // A card drafted with several correct answers keeps check boxes; the usual card has one.
-  const several = draft.card.correctOptionIds.length > 1;
+  // A card with several correct answers (F22) has check boxes; the usual card has one.
+  const [wantSeveral, setWantSeveral] = useState(false);
+  useEffect(() => {
+    setWantSeveral(false);
+  }, [draft.id]);
+  const several = wantSeveral || form.correctOptionIds.length > 1;
   const section = draft.card.source.section;
 
   const leaveOnEscape = (event: React.KeyboardEvent<HTMLElement>) => {
@@ -231,6 +248,18 @@ function DraftEditor({
           <legend className="field-label">
             Options · mark the correct {several ? 'ones' : 'one'}
           </legend>
+          <label className="check-row">
+            <input
+              type="checkbox"
+              checked={several}
+              disabled={disabled}
+              onChange={(event) => {
+                setWantSeveral(event.target.checked);
+                onChange(withSeveralAnswers(form, event.target.checked));
+              }}
+            />
+            More than one correct answer
+          </label>
           {form.options.map((option, index) => (
             <div key={option.id} className="option-field">
               <input
@@ -300,6 +329,12 @@ function DraftEditor({
             <p id={`${id}-excerpt-flag`} className="hint left warning-text">
               This excerpt was not found in the captured text. Check the card against the page
               before keeping it.
+            </p>
+          )}
+          {draft.similarTo && (
+            <p className="hint left warning-text">
+              Asks almost the same as “{draft.similarTo.question}”. Keep it only if it adds
+              something.
             </p>
           )}
         </div>

@@ -14,13 +14,17 @@ import {
   type DraftDecision,
   type StoredDraft,
 } from '../db/repositories/drafts';
+import { listCards } from '../db/repositories/cards';
 import { draftCardSchema, type Card, type DraftCard } from '../schema/card';
+import { indexCards, type SimilarCard } from './duplicates';
 import { describeIssues } from './issues';
 import { createStore, type ReadableStore } from './store';
 
 export interface TriageDraft extends StoredDraft {
   /** False when the quoted excerpt is not in the captured text: worth a look before keeping. */
   excerptFound: boolean;
+  /** A saved card of the collection that asks almost the same thing, or another draft of this set. */
+  similarTo: SimilarCard | null;
 }
 
 export type TriageStatus =
@@ -68,14 +72,38 @@ export interface DraftTriage extends ReadableStore<DraftTriageState> {
   discardAll(): void;
 }
 
+function closer(a: SimilarCard | null, b: SimilarCard | null): SimilarCard | null {
+  if (a === null) return b;
+  if (b === null) return a;
+  return b.similarity > a.similarity ? b : a;
+}
+
 export function createDraftTriage(options: { context: DbContext; captureId: string }): DraftTriage {
   const { context, captureId } = options;
   const capture = getCapture(context, captureId);
   const pageText = capture ? normalizeForSearch(toPlainText(capture.payload)) : '';
 
-  const withFlag = (draft: StoredDraft): TriageDraft => {
-    const wanted = normalizeForSearch(draft.card.source.excerpt);
-    return { ...draft, excerptFound: wanted.length > 0 && pageText.includes(wanted) };
+  const withFlags = (drafts: readonly StoredDraft[]): TriageDraft[] => {
+    // The saved cards of the collection, then the drafts before each draft: a draft is compared
+    // with what is already there and with the drafts above it, never with itself.
+    const savedIndex = indexCards(capture ? listCards(context, capture.collectionId) : []);
+    return drafts.map((draft, index) => {
+      const wanted = normalizeForSearch(draft.card.source.excerpt);
+      const earlier = drafts
+        .slice(0, index)
+        .filter((other) => other.decision !== 'discard')
+        .map((other) => ({ ...other.card, id: other.id }));
+      // The label goes on the match only: in the index it would change the words compared.
+      const draftMatch = indexCards(earlier).closest(draft.card);
+      return {
+        ...draft,
+        excerptFound: wanted.length > 0 && pageText.includes(wanted),
+        similarTo: closer(
+          savedIndex.closest(draft.card),
+          draftMatch && { ...draftMatch, question: `${draftMatch.question} (draft)` },
+        ),
+      };
+    });
   };
 
   function build(
@@ -92,7 +120,7 @@ export function createDraftTriage(options: { context: DbContext; captureId: stri
       collectionId: capture?.collectionId ?? null,
       title: capture?.title ?? '',
       url: capture?.url ?? null,
-      drafts: drafts.map(withFlag),
+      drafts: withFlags(drafts),
       keptCount,
       undecidedCount: count('undecided'),
       discardedCount: count('discard'),

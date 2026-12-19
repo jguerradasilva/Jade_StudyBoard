@@ -137,6 +137,18 @@ describe('Review screen', () => {
     await page.getByText('Done for today. Nothing else is due.').waitFor();
     expect(await sections(page).getByText('cards to review today').count()).toBe(0);
 
+    // Stats (MVP 2): today's two reviews, the first day of a streak, and the chart as a table.
+    await sections(page).getByRole('button', { name: 'Stats' }).click();
+    const tile = (label: string) => page.locator('.stat-tile').filter({ hasText: label });
+    await tile('reviewed today').getByText('2', { exact: true }).waitFor();
+    await tile('day in a row').getByText('1', { exact: true }).waitFor();
+    await tile('due today').getByText('0', { exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Show table' }).click();
+    expect(await page.locator('.stats-table tbody tr').count()).toBe(30);
+    expect(
+      await page.locator('.stats-table tbody tr').last().locator('td').last().textContent(),
+    ).toBe('2');
+
     // The reviews carry the id of this device, kept in a file outside the database.
     const device = JSON.parse(readFileSync(join(userData.path, 'device.json'), 'utf8')) as {
       deviceId: string;
@@ -170,5 +182,53 @@ describe('Review screen', () => {
     await page.getByText('2 due today · 0 reviewed').waitFor();
     // With one collection on show, its name is not repeated on the card.
     expect(await reviewCard(page).locator('.chip').allTextContents()).toEqual(['prompt caching']);
+  });
+
+  it('reviews a question with two answers: select two, then check (F22)', async () => {
+    const page = await withTwoCards();
+    await page
+      .getByRole('navigation', { name: 'Collections' })
+      .getByRole('button', { name: /^Notes/ })
+      .click();
+    const editor = page.getByRole('complementary', { name: 'Edit card' });
+    await page.getByRole('button', { name: 'How long does a cache entry live?' }).click();
+    await editor.getByLabel('More than one correct answer').check();
+    await editor.getByLabel('Option 2 is correct').check();
+    await editor.getByRole('button', { name: 'Save changes' }).click();
+    await expect
+      .poll(() => editor.getByRole('button', { name: 'Save changes' }).isDisabled())
+      .toBe(true);
+
+    await sections(page).getByRole('button', { name: 'Review' }).click();
+    await page.getByText('2 due today · 0 reviewed').waitFor();
+    // The other card may come first: answer it and go on.
+    if (
+      (await reviewCard(page).getByRole('heading').textContent()) !==
+      'How long does a cache entry live?'
+    ) {
+      await options(page).first().click();
+      await ratings(page)
+        .getByRole('button', { name: /^Easy · / })
+        .click();
+      await page.getByText('1 due today · 1 reviewed').waitFor();
+    }
+    await reviewCard(page).getByText('Choose 2.').waitFor();
+    const check = page.getByRole('button', { name: 'Check' });
+    expect(await check.getAttribute('aria-disabled')).toBe('true');
+    await reviewCard(page)
+      .getByRole('button', { name: /Five minutes, renewed by each read/ })
+      .click();
+    await reviewCard(page)
+      .getByRole('button', { name: /Twenty-four hours/ })
+      .click();
+    await expect.poll(() => check.getAttribute('aria-disabled')).toBe('false');
+    await page.keyboard.press('Enter');
+    await reviewCard(page).getByText('Your answer').waitFor();
+    await reviewCard(page).getByText('Missed').waitFor();
+    expect(await reviewCard(page).locator('.review-option.correct').count()).toBe(2);
+    await page
+      .getByRole('status')
+      .getByText(/^Not correct\. The correct answers: /)
+      .waitFor({ state: 'attached' });
   });
 });

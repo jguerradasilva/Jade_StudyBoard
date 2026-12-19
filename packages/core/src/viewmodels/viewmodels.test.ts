@@ -141,7 +141,7 @@ describe('review session', () => {
     expect([...shown(state)].sort()).toEqual(['a', 'b', 'c', 'd']);
     expect(state.card?.options.every((option) => option.mark === 'none')).toBe(true);
     expect(state).toMatchObject({
-      selectedOptionId: null,
+      selectedOptionIds: [],
       wasCorrect: null,
       explanation: null,
       source: null,
@@ -172,7 +172,7 @@ describe('review session', () => {
     session.selectOption('c');
     const state = session.getState();
     expect(state.phase).toBe('answered');
-    expect(state.selectedOptionId).toBe('c');
+    expect(state.selectedOptionIds).toEqual(['c']);
     expect(state.wasCorrect).toBe(false);
     expect(shown(state)).toEqual(before);
     const marks = Object.fromEntries(
@@ -204,7 +204,7 @@ describe('review session', () => {
     const before = shown(session.getState());
     session.reveal();
     const state = session.getState();
-    expect(state).toMatchObject({ phase: 'answered', selectedOptionId: null, wasCorrect: null });
+    expect(state).toMatchObject({ phase: 'answered', selectedOptionIds: [], wasCorrect: null });
     expect(shown(state)).toEqual(before);
     expect(state.card?.options.filter((option) => option.mark !== 'none')).toEqual([
       { id: 'a', text: 'Tools', mark: 'correct' },
@@ -226,9 +226,50 @@ describe('review session', () => {
     expect(session.getState().phase).toBe('question');
     session.selectOption('b');
     session.selectOption('a');
-    expect(session.getState()).toMatchObject({ selectedOptionId: 'b', wasCorrect: false });
+    expect(session.getState()).toMatchObject({ selectedOptionIds: ['b'], wasCorrect: false });
     expect(phases).toEqual(['answered']);
     expect(listReviewLogs(context, cards[0]?.id ?? '')).toEqual([]);
+  });
+
+  it('takes a question with two answers as a selection, then checks it (F22)', () => {
+    const { session, context, cards } = reviewSetup(['Which two are cached?']);
+    const card = cards[0];
+    if (!card) throw new Error('no card');
+    updateCard(context, card.id, {
+      ...content('Which two are cached?'),
+      correctOptionIds: ['a', 'c'],
+    });
+    session.refresh();
+    expect(session.getState().card?.answerCount).toBe(2);
+    session.check();
+    session.selectOption('a');
+    session.selectOption('b');
+    session.selectOption('d');
+    expect(session.getState()).toMatchObject({ phase: 'question', selectedOptionIds: ['a', 'b'] });
+    session.selectOption('b');
+    session.selectOption('c');
+    session.check();
+    let state = session.getState();
+    expect(state).toMatchObject({
+      phase: 'answered',
+      selectedOptionIds: ['a', 'c'],
+      wasCorrect: true,
+    });
+
+    session.rate('Good');
+    // One right and one wrong is not correct; both right options are marked.
+    updateCard(context, card.id, {
+      ...content('Which two are cached?'),
+      correctOptionIds: ['a', 'c'],
+    });
+    session.refresh();
+    session.selectOption('a');
+    session.selectOption('b');
+    session.check();
+    state = session.getState();
+    expect(state.wasCorrect).toBe(false);
+    const marks = Object.fromEntries(state.card?.options.map((o) => [o.id, o.mark]) ?? []);
+    expect(marks).toEqual({ a: 'correct', b: 'wrong', c: 'correct', d: 'none' });
   });
 
   it('records the rating, passes through "rated" and moves to the next card, then to done', () => {
@@ -289,7 +330,7 @@ describe('review session', () => {
     session.refresh();
     expect(session.getState()).toMatchObject({
       phase: 'question',
-      selectedOptionId: null,
+      selectedOptionIds: [],
       card: { id: firstId, question: 'First, edited?' },
     });
 
@@ -353,6 +394,36 @@ describe('draft triage', () => {
     expect(state.drafts.map((entry) => entry.excerptFound)).toEqual([true, true, false]);
     expect(state.drafts.map((entry) => entry.position)).toEqual([0, 1, 2]);
     expect(listCapturesWithDrafts(context)).toMatchObject([{ id: capture.id, draftCount: 3 }]);
+  });
+
+  it('points a draft at a saved card or an earlier draft that asks almost the same', () => {
+    const { context, collection, capture } = triageSetup();
+    const logDraft = draft('What does a review log record?', 'A review log records the rating');
+    const [saved] = createCards(context, collection.id, [
+      { ...logDraft, source: { ...logDraft.source, url: null } },
+    ]);
+    addDrafts(context, capture.id, [
+      draft('What does Again do?', 'Rating a card Again sends it back'),
+    ]);
+    const state = createDraftTriage({ context, captureId: capture.id }).getState();
+    expect(state.drafts.map((entry) => entry.similarTo?.cardId ?? null)).toEqual([
+      saved?.id,
+      null,
+      null,
+      state.drafts[1]?.id,
+    ]);
+  });
+
+  it('scores an earlier draft like a saved card, and labels it only in the match', () => {
+    const { context, capture } = triageSetup();
+    addDrafts(context, capture.id, [
+      draft('What controls cache expiration?', 'Rating a card Again sends it back'),
+      draft('What controls cache lifetime?', 'Rating a card Again sends it back'),
+    ]);
+    const state = createDraftTriage({ context, captureId: capture.id }).getState();
+    const last = state.drafts.at(-1)?.similarTo;
+    expect(last?.cardId).toBe(state.drafts.at(-2)?.id);
+    expect(last?.question).toBe('What controls cache expiration? (draft)');
   });
 
   it('keeps, discards and resets a draft, and remembers it', () => {

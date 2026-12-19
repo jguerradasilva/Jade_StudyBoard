@@ -23,13 +23,18 @@ export function optionAccessibilityLabel(index: number, text: string, mark: Opti
 /** What happened, in words, for someone who does not see the colours. */
 export function outcomeText(state: ReviewState): string {
   if (state.phase !== 'answered' || !state.card) return '';
-  const correct = state.card.options
-    .filter((option) => option.mark === 'correct')
-    .map((option) => option.text)
-    .join('; ');
+  const correctOptions = state.card.options.filter((option) => option.mark === 'correct');
+  const correct = correctOptions.map((option) => option.text).join('; ');
+  const answerWord = correctOptions.length > 1 ? 'answers' : 'answer';
   if (state.wasCorrect === true) return 'Correct.';
-  if (state.wasCorrect === false) return `Not correct. The correct answer: ${correct}.`;
-  return `The correct answer: ${correct}.`;
+  if (state.wasCorrect === false) return `Not correct. The correct ${answerWord}: ${correct}.`;
+  return `The correct ${answerWord}: ${correct}.`;
+}
+
+/** "Choose 2." under a question with several answers (F22), with how many are selected. */
+export function chooseText(answerCount: number, selected: number): string | null {
+  if (answerCount <= 1) return null;
+  return `Choose ${String(answerCount)}. ${String(selected)} selected.`;
 }
 
 /** Share of today's session done, from 0 to 1. */

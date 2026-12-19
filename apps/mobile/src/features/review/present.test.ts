@@ -2,6 +2,7 @@ import type { ReviewState } from '@jade/core';
 import { describe, expect, it } from 'vitest';
 
 import {
+  chooseText,
   dueText,
   markLabel,
   optionAccessibilityLabel,
@@ -24,8 +25,9 @@ function answered(wasCorrect: boolean | null): ReviewState {
         { id: 'c', text: 'MCP', mark: 'correct' },
       ],
       tags: [],
+      answerCount: 1,
     },
-    selectedOptionId: wasCorrect === null ? null : wasCorrect ? 'c' : 'b',
+    selectedOptionIds: wasCorrect === null ? [] : wasCorrect ? ['c'] : ['b'],
     wasCorrect,
     explanation: 'MCP is the open standard.',
     source: null,
@@ -69,5 +71,24 @@ describe('review presentation', () => {
     expect(sourceText({ url: 'https://course.example/l4', section: '' })).toBe(
       'Source · course.example',
     );
+  });
+
+  it('asks for as many options as a question has answers (F22)', () => {
+    expect(chooseText(1, 0)).toBeNull();
+    expect(chooseText(2, 1)).toBe('Choose 2. 1 selected.');
+    const state = answered(false);
+    const card = state.card;
+    if (!card) throw new Error('no card');
+    const two = {
+      ...state,
+      card: {
+        ...card,
+        answerCount: 2,
+        options: card.options.map((option) =>
+          option.id === 'a' ? { ...option, mark: 'correct' as const } : option,
+        ),
+      },
+    };
+    expect(outcomeText(two)).toBe('Not correct. The correct answers: OpenAPI; MCP.');
   });
 });

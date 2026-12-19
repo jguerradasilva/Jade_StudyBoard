@@ -5,5 +5,6 @@ export type View =
   /** `collectionId`: the collection the new cards are for, already chosen. */
   | { name: 'create'; collectionId?: string }
   | { name: 'drafts' }
+  | { name: 'stats' }
   | { name: 'settings' }
   | { name: 'collection'; collectionId: string };

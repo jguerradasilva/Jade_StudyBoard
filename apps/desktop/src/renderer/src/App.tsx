@@ -8,6 +8,7 @@ import { CreateScreen } from './CreateScreen';
 import { DraftsScreen, type UnsavedDraftEdit } from './DraftsScreen';
 import { ReviewScreen } from './ReviewScreen';
 import { SettingsScreen } from './SettingsScreen';
+import { StatsScreen } from './StatsScreen';
 import { Sidebar } from './Sidebar';
 import { useSync } from './useSync';
 import { useWorkspace } from './useWorkspace';
@@ -194,6 +195,7 @@ export function App() {
           }}
         />
       )}
+      {view.name === 'stats' && <StatsScreen collections={summary.collections} />}
       {view.name === 'settings' && (
         <SettingsArea banner={banner}>
           <SettingsScreen
