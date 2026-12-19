@@ -43,4 +43,23 @@ describe('ids', () => {
     const later = ids.next('card');
     expect(later > first && later > second).toBe(true);
   });
+
+  it('keeps the order of ids made in the same millisecond, even with random bytes that fall', () => {
+    const clock = createTestClock();
+    let call = 0;
+    const falling = { bytes: (count: number) => new Uint8Array(count).fill(200 - call++) };
+    const ids = createIdFactory(clock, falling);
+    const made = Array.from({ length: 5 }, () => ids.next('card'));
+    expect([...made].sort()).toEqual(made);
+    expect(new Set(made).size).toBe(5);
+  });
+
+  it('carries over when the random part ends in 255', () => {
+    const ids = createIdFactory(createTestClock(), {
+      bytes: (count: number) => new Uint8Array(count).fill(255).fill(0, 0, 1),
+    });
+    const first = ids.next('card');
+    const second = ids.next('card');
+    expect(second > first).toBe(true);
+  });
 });

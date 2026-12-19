@@ -40,10 +40,34 @@ export interface IdFactory {
   next(kind: IdKind): string;
 }
 
+/**
+ * Ids made by one factory sort in the order they were made, as in the monotonic ULID of the
+ * specification: within one millisecond (or if the clock goes back), the random part of the last
+ * id is counted up by one. Records created together, such as the cards saved from one set of
+ * drafts, keep their order.
+ */
 export function createIdFactory(clock: Clock, random: RandomSource): IdFactory {
+  let lastTime = -1;
+  let lastRandom: Uint8Array | null = null;
   return {
     next(kind) {
-      return `${ID_PREFIXES[kind]}_${encodeUlid(clock.now().getTime(), random.bytes(RANDOM_BYTES))}`;
+      const now = clock.now().getTime();
+      let bytes: Uint8Array;
+      if (lastRandom !== null && now <= lastTime) {
+        bytes = Uint8Array.from(lastRandom);
+        let index = bytes.length - 1;
+        while (index >= 0 && bytes[index] === 255) {
+          bytes[index] = 0;
+          index -= 1;
+        }
+        if (index < 0) throw new RangeError('ULID random part overflowed in one millisecond');
+        bytes[index] = (bytes[index] ?? 0) + 1;
+      } else {
+        lastTime = now;
+        bytes = random.bytes(RANDOM_BYTES);
+      }
+      lastRandom = bytes;
+      return `${ID_PREFIXES[kind]}_${encodeUlid(lastTime, bytes)}`;
     },
   };
 }
