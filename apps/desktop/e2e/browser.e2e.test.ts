@@ -148,7 +148,7 @@ describe('the study browser', () => {
       JSON.stringify({ cards: [card('How long does a cache entry live?')] }),
       '```',
     ].join('\n');
-    await bar.getByLabel("Copy Claude's whole reply and paste it here.").fill(reply);
+    await bar.getByLabel('Copy the whole reply of Claude and paste it here.').fill(reply);
     await bar.getByRole('button', { name: 'Use this answer' }).click();
     await page.getByRole('heading', { level: 1, name: '1 draft · Notes' }).waitFor();
   });

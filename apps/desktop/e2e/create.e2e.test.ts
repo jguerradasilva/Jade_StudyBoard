@@ -288,7 +288,7 @@ describe('Create screen', () => {
     await page.getByLabel('Text to draft cards from').fill('Some text to draft from.');
 
     await panel(page)
-      .getByText('Drafting needs your Anthropic API key, or the Claude chat chosen in Settings.')
+      .getByText('Drafting needs an API key, or the chat mode chosen in Settings.')
       .waitFor();
     expect(
       await panel(page)

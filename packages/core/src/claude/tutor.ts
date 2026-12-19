@@ -8,7 +8,7 @@ import { LIMITS } from '../schema/common';
 import { generationProfileSchema, type GenerationProfile } from '../schema/profile';
 import type { ClaudeApi, MessageRequest, MessageUsage } from './api';
 import { cardRuleProblems } from './check';
-import { DEFAULT_DRAFT_MODEL, type DraftModel } from './draft';
+import { DEFAULT_DRAFT_MODEL } from './draft';
 import { ClaudeError } from './errors';
 import {
   buildTutorContent,
@@ -23,7 +23,8 @@ export interface TutorInput {
   chosenOptionIds: readonly string[];
   /** The generation profile of the card's collection. It goes in every request (F4). */
   profile: GenerationProfile;
-  model?: DraftModel;
+  /** A model id of the provider that `api` reaches. Without it, the default Claude model. */
+  model?: string;
   signal?: CancelSignal;
 }
 

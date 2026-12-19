@@ -55,6 +55,8 @@ import { t } from './i18n';
 
 /** How long after the last change a page is saved. */
 const SAVE_DELAY_MS = 800;
+/** How long after a save that failed the same content is sent again. */
+const RETRY_DELAY_MS = 5000;
 
 type Mode = 'text' | InkTool | 'eraser';
 const MODES: readonly Mode[] = ['text', ...INK_TOOLS, 'eraser'];
@@ -128,6 +130,9 @@ function PageEditor({ page, fresh, onPages, onProblem, onAskDelete }: PageEditor
   const [erasing, setErasing] = useState<Stroke[] | null>(null);
   const [textHeight, setTextHeight] = useState(0);
   const [saving, setSaving] = useState(false);
+  /** The last save did not reach the database: the content is still to be saved. */
+  const [unsaved, setUnsaved] = useState(false);
+  const retry = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [full, setFull] = useState(false);
 
   /** What the main process has. What differs from it is still to be saved. */
@@ -154,6 +159,8 @@ function PageEditor({ page, fresh, onPages, onProblem, onAskDelete }: PageEditor
         ...(next.strokes === before.strokes ? {} : { strokes: next.strokes }),
       };
       if (Object.keys(patch).length === 0) return;
+      if (retry.current !== null) clearTimeout(retry.current);
+      retry.current = null;
       saved.current = next;
       inFlight.current += 1;
       if (!leaving) setSaving(true);
@@ -162,11 +169,27 @@ function PageEditor({ page, fresh, onPages, onProblem, onAskDelete }: PageEditor
           (result) => {
             knownUpdatedAt.current = result.page.updatedAt;
             onPages(result.pages);
+            if (!leaving) setUnsaved(false);
           },
           (caught: unknown) => {
             // The page was deleted while this screen was closing: there is nothing to save to.
             if (leaving && caught instanceof IpcError && caught.code === 'not-found') return;
+            // Nothing was written: what this call carried is still to be saved, unless a later
+            // save already took the field further.
+            const now = saved.current;
+            saved.current = {
+              title: 'title' in patch && now.title === next.title ? before.title : now.title,
+              text: 'text' in patch && now.text === next.text ? before.text : now.text,
+              strokes:
+                'strokes' in patch && now.strokes === next.strokes ? before.strokes : now.strokes,
+            };
             onProblem(messageOf(caught));
+            if (leaving) return;
+            setUnsaved(true);
+            retry.current = setTimeout(() => {
+              retry.current = null;
+              save();
+            }, RETRY_DELAY_MS);
           },
         )
         .finally(() => {
@@ -186,10 +209,25 @@ function PageEditor({ page, fresh, onPages, onProblem, onAskDelete }: PageEditor
   }, [title, text, ink.strokes, save]);
   useEffect(
     () => () => {
+      if (retry.current !== null) clearTimeout(retry.current);
+      retry.current = null;
       save(true);
     },
     [save],
   );
+  // Closing the window takes the page down without unmounting this editor: what was typed in
+  // the last moment is sent while the page still can.
+  useEffect(() => {
+    const flush = () => {
+      save(true);
+    };
+    window.addEventListener('beforeunload', flush);
+    window.addEventListener('pagehide', flush);
+    return () => {
+      window.removeEventListener('beforeunload', flush);
+      window.removeEventListener('pagehide', flush);
+    };
+  }, [save]);
 
   // A sync brought a newer version of this page while nothing here waited to be saved.
   useEffect(() => {
@@ -331,7 +369,7 @@ function PageEditor({ page, fresh, onPages, onProblem, onAskDelete }: PageEditor
           }}
         />
         <span className="muted notebook-status" role="status">
-          {saving ? t().common.saving : m.saved}
+          {saving ? t().common.saving : unsaved ? m.notSaved : m.saved}
         </span>
         <button
           type="button"

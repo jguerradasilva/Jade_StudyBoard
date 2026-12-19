@@ -8,7 +8,7 @@ import type { CancelSignal } from '../ports';
 import type { DraftCard, DraftQuality } from '../schema/card';
 import { generationProfileSchema, type GenerationProfile } from '../schema/profile';
 import type { ClaudeApi, MessageRequest, MessageUsage } from './api';
-import { DEFAULT_DRAFT_MODEL, type DraftModel } from './draft';
+import { DEFAULT_DRAFT_MODEL } from './draft';
 import { ClaudeError } from './errors';
 import {
   buildQualityContent,
@@ -22,7 +22,8 @@ export interface QualityInput {
   /** The generation profile of the collection. It goes in every request (F4). */
   profile: GenerationProfile;
   drafts: readonly DraftCard[];
-  model?: DraftModel;
+  /** A model id of the provider that `api` reaches. Without it, the default Claude model. */
+  model?: string;
   signal?: CancelSignal;
 }
 

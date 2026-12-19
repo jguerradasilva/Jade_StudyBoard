@@ -22,6 +22,7 @@ import type {
   PageSummary,
   PomodoroSettings,
   PomodoroState,
+  Provider,
   Rating,
   ReviewState,
   StickyNote,
@@ -116,8 +117,13 @@ export interface CreatedCollection {
   name: string;
 }
 
-/** What the interface may know about the API key. The key itself never crosses the bridge. */
+/**
+ * What the interface may know about the API key of the provider chosen on this computer. The
+ * key itself never crosses the bridge.
+ */
 export interface ApiKeyStatus {
+  /** Whose key this is about (ADR 028). */
+  provider: Provider;
   hasKey: boolean;
   /**
    * `vault`: encrypted by the system keychain and kept between runs. `session`: this system has
@@ -137,11 +143,29 @@ export type ApiKeyCheck =
 /** Pages the app may open in the system browser. The renderer picks a name, never a URL. */
 export const EXTERNAL_LINKS = {
   'create-api-key': 'https://console.anthropic.com/settings/keys',
-  /** A new chat with Claude, for the chat mode (ADR 022). */
+  'create-openai-key': 'https://platform.openai.com/api-keys',
+  'create-gemini-key': 'https://aistudio.google.com/apikey',
+  /** A new chat with each assistant, for the chat mode (ADR 022). */
   'claude-chat': 'https://claude.ai/new',
+  'chatgpt-chat': 'https://chatgpt.com/',
+  'gemini-chat': 'https://gemini.google.com/app',
 } as const;
 
 export type ExternalLink = keyof typeof EXTERNAL_LINKS;
+
+/** Where the user gets a key of each provider (ADR 028). */
+export const KEY_LINKS: Record<Provider, ExternalLink> = {
+  anthropic: 'create-api-key',
+  openai: 'create-openai-key',
+  gemini: 'create-gemini-key',
+};
+
+/** Where a new chat with the assistant of each provider starts. */
+export const CHAT_LINKS: Record<Provider, ExternalLink> = {
+  anthropic: 'claude-chat',
+  openai: 'chatgpt-chat',
+  gemini: 'gemini-chat',
+};
 
 /** Chats the assistant pane of the study browser opens by name (ADR 024). */
 export const ASSISTANT_SITES = {
@@ -152,6 +176,26 @@ export const ASSISTANT_SITES = {
 
 export type AssistantSite = keyof typeof ASSISTANT_SITES;
 
+/** The chat the assistant pane opens for each provider. */
+export const PROVIDER_SITES: Record<Provider, AssistantSite> = {
+  anthropic: 'claude',
+  openai: 'chatgpt',
+  gemini: 'gemini',
+};
+
+/** A prompt that waits to be carried to a chat (ADR 022), and whose chat it is (ADR 028). */
+export interface ChatPrompt {
+  id: number;
+  text: string;
+  leftOutImages: number;
+  provider: Provider;
+}
+
+/** The models a provider lists for the stored key, or why they could not be listed. */
+export type ModelList =
+  | { ok: true; models: string[]; suggested: string | null }
+  | { ok: false; kind: ClaudeErrorKind | 'missing'; message: string };
+
 export interface ReminderPreference {
   enabled: boolean;
   /** `HH:MM`, 24-hour clock, local time. */
@@ -159,6 +203,15 @@ export interface ReminderPreference {
 }
 
 export interface PreferencesView {
+  /** Who answers on this computer (ADR 028). */
+  provider: Provider;
+  /** The providers, with the names of the company and of its assistant. */
+  providers: { id: Provider; company: string; assistant: string }[];
+  /**
+   * The model chosen for OpenAI or Gemini, whichever is the provider. Null for Anthropic (its
+   * model is `draftModel`) and until the user picked one.
+   */
+  providerModel: string | null;
   draftModel: string;
   /** How this computer asks Claude (ADR 022). */
   draftVia: 'api' | 'chat';
@@ -194,6 +247,11 @@ export interface IpcContract {
   'preferences:setModel': { input: { model: string }; output: PreferencesView };
   'preferences:setReminder': { input: ReminderPreference; output: PreferencesView };
   'preferences:setDraftVia': { input: { via: 'api' | 'chat' }; output: PreferencesView };
+  'preferences:setProvider': { input: { provider: Provider }; output: PreferencesView };
+  /** Asks the provider which models the stored key can use. Costs no tokens. */
+  'preferences:listModels': { input: null; output: ModelList };
+  /** A model of OpenAI or Gemini, whichever is the provider, as the provider lists it. */
+  'preferences:setProviderModel': { input: { model: string }; output: PreferencesView };
   /** Null follows the system language. The main process switches its own texts too. */
   'preferences:setLanguage': {
     input: { language: 'en' | 'pt-BR' | null };
@@ -205,10 +263,7 @@ export interface IpcContract {
    */
   'chat:answer': { input: { text: string }; output: { ok: true } | { ok: false; message: string } };
   /** The prompt waiting for the Claude chat now, for a window that opens while one waits. */
-  'chat:pending': {
-    input: null;
-    output: { id: number; text: string; leftOutImages: number } | null;
-  };
+  'chat:pending': { input: null; output: ChatPrompt | null };
   /** Puts a text on the system clipboard: the prompt for the Claude chat. */
   'clipboard:write': { input: { text: string }; output: null };
   /** Study statistics of one collection, or of all with null (MVP 2). */
@@ -416,6 +471,9 @@ const CHANNELS: Record<IpcChannel, true> = {
   'preferences:setModel': true,
   'preferences:setReminder': true,
   'preferences:setDraftVia': true,
+  'preferences:setProvider': true,
+  'preferences:listModels': true,
+  'preferences:setProviderModel': true,
   'preferences:setLanguage': true,
   'chat:answer': true,
   'chat:pending': true,
@@ -522,7 +580,7 @@ export interface IpcEvents {
   /** A sync ran: the data may have changed. */
   'sync:changed': SyncView;
   /** A prompt waits to be copied to the Claude chat, or none does any more (ADR 022). */
-  'chat:prompt': { id: number; text: string; leftOutImages: number } | null;
+  'chat:prompt': ChatPrompt | null;
   /** The Pomodoro timer moved: a second passed, a phase ended, the user acted. */
   'pomodoro:changed': PomodoroState;
 }

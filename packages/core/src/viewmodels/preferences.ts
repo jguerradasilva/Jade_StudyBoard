@@ -4,6 +4,16 @@
 import { z } from 'zod';
 
 import { DEFAULT_DRAFT_MODEL, DRAFT_MODELS, type DraftModel } from '../claude/draft';
+import {
+  DEFAULT_PROVIDER,
+  LISTED_PROVIDERS,
+  type ListedProvider,
+  MODEL_ID_PATTERN,
+  PROVIDER_NAMES,
+  PROVIDERS,
+  suggestModel,
+  type Provider,
+} from '../claude/providers';
 import type { DbContext } from '../db/database';
 import { getSetting, setSetting } from '../db/repositories/settings';
 import { endOfLocalDay } from '../scheduling/day';
@@ -12,6 +22,8 @@ import { coreMessages, LOCALES, resolveLocale, type Locale } from '../i18n/index
 
 const KEY_DRAFT_MODEL = 'device.draftModel';
 const KEY_DRAFT_VIA = 'device.draftVia';
+const KEY_PROVIDER = 'device.provider';
+const KEY_PROVIDER_MODELS = 'device.providerModels';
 const KEY_REMINDER = 'device.reminder';
 const KEY_LANGUAGE = 'device.language';
 const KEY_REMINDER_SHOWN_ON = 'device.reminderShownOn';
@@ -30,9 +42,11 @@ export interface ReminderPreference {
  */
 export const DRAFT_VIA = ['api', 'chat'] as const;
 export type DraftVia = (typeof DRAFT_VIA)[number];
-/** How Settings names each way, in the active language. */
-export function draftViaLabels(): Record<DraftVia, string> {
-  return coreMessages().draftVia;
+/** How Settings names each way for a provider, in the active language. */
+export function draftViaLabels(provider: Provider = DEFAULT_PROVIDER): Record<DraftVia, string> {
+  const names = PROVIDER_NAMES[provider];
+  const labels = coreMessages().draftVia;
+  return { api: labels.api(names.company), chat: labels.chat(names.assistant) };
 }
 
 export interface DevicePreferences {
@@ -41,6 +55,10 @@ export interface DevicePreferences {
   reminder: ReminderPreference;
   /** The interface language chosen on this device, or null to follow the system (ADR 023). */
   language: Locale | null;
+  /** Who answers on this device (ADR 028). `draftModel` is the model when it is Anthropic. */
+  provider: Provider;
+  /** The model chosen for each other provider. Null until the user chose one. */
+  providerModels: Record<ListedProvider, string | null>;
 }
 
 export const DEFAULT_REMINDER: ReminderPreference = { enabled: false, time: '09:00' };
@@ -49,6 +67,12 @@ const timeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const reminderSchema = z.strictObject({ enabled: z.boolean(), time: timeSchema });
 const modelSchema = z.enum(DRAFT_MODELS);
 const languageSchema = z.enum([...LOCALES, 'system']);
+const providerSchema = z.enum(PROVIDERS);
+const modelIdSchema = z.string().regex(MODEL_ID_PATTERN);
+const providerModelsSchema = z.object({
+  openai: modelIdSchema.nullable().catch(null),
+  gemini: modelIdSchema.nullable().catch(null),
+});
 
 function languageOf(stored: z.infer<typeof languageSchema> | null): Locale | null {
   return stored === null || stored === 'system' ? null : stored;
@@ -60,10 +84,61 @@ export function getDevicePreferences(context: DbContext): DevicePreferences {
     draftVia: getSetting(context, KEY_DRAFT_VIA, z.enum(DRAFT_VIA)) ?? 'api',
     reminder: getSetting(context, KEY_REMINDER, reminderSchema) ?? DEFAULT_REMINDER,
     language: languageOf(getSetting(context, KEY_LANGUAGE, languageSchema)),
+    provider: getSetting(context, KEY_PROVIDER, providerSchema) ?? DEFAULT_PROVIDER,
+    providerModels: getSetting(context, KEY_PROVIDER_MODELS, providerModelsSchema) ?? {
+      openai: null,
+      gemini: null,
+    },
   };
 }
 
+/** The model that answers with the API on this device, or null when none was chosen yet. */
+export function activeModel(preferences: DevicePreferences): string | null {
+  return preferences.provider === 'anthropic'
+    ? preferences.draftModel
+    : preferences.providerModels[preferences.provider];
+}
+
+/** Throws a `ZodError` for a provider the app does not have. */
+export function setProvider(context: DbContext, provider: string): DevicePreferences {
+  setSetting(context, KEY_PROVIDER, providerSchema.parse(provider));
+  return getDevicePreferences(context);
+}
+
+/**
+ * The model of OpenAI or Gemini to use, as the provider lists it. Throws a `ZodError` for
+ * Anthropic (its models are the tested list of `setDraftModel`) or for a text that cannot be a
+ * model id.
+ */
+export function setProviderModel(
+  context: DbContext,
+  provider: string,
+  model: string,
+): DevicePreferences {
+  const listed = z.enum(LISTED_PROVIDERS).parse(provider);
+  const models = { ...getDevicePreferences(context).providerModels };
+  models[listed] = modelIdSchema.parse(model);
+  setSetting(context, KEY_PROVIDER_MODELS, models);
+  return getDevicePreferences(context);
+}
+
 /** Throws a `ZodError` for a model outside the tested list. */
+/**
+ * After a key of OpenAI or Gemini worked: when no model was chosen for that provider yet, the
+ * one `suggestModel` picks from what the provider listed becomes the choice. A choice the user
+ * already made is left alone.
+ */
+export function adoptSuggestedModel(
+  context: DbContext,
+  provider: ListedProvider,
+  listed: readonly string[],
+): DevicePreferences {
+  const preferences = getDevicePreferences(context);
+  if (preferences.providerModels[provider] !== null) return preferences;
+  const suggested = suggestModel(provider, listed);
+  return suggested === null ? preferences : setProviderModel(context, provider, suggested);
+}
+
 export function setDraftModel(context: DbContext, model: string): DevicePreferences {
   setSetting(context, KEY_DRAFT_MODEL, modelSchema.parse(model));
   return getDevicePreferences(context);

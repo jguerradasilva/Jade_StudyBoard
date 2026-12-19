@@ -21,7 +21,7 @@ describe('the interface language', () => {
   it('follows a Portuguese system, switches to English in Settings and keeps it', async () => {
     launched = await launchApp(userData.path, ['--lang=pt-BR']);
     let page = launched.page;
-    await page.getByRole('heading', { name: 'Conecte sua chave da API da Anthropic' }).waitFor();
+    await page.getByRole('heading', { name: 'Conecte sua chave de API (Anthropic)' }).waitFor();
     expect(await page.evaluate(() => document.documentElement.lang)).toBe('pt-BR');
     await page.getByRole('button', { name: 'Configurar depois' }).click();
 

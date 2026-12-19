@@ -9,6 +9,7 @@ import {
   type ReviewLog,
   type SchedulingEntry,
 } from './review';
+import { looksLikeApiKey } from '../claude/key-shapes';
 import { coreMessages } from '../i18n/index';
 
 /** Version of the JSON export format described in docs/brief.md. */
@@ -168,12 +169,9 @@ export function parseExportJson(text: string): ImportResult {
   return parseExportFile(parsed);
 }
 
-// Anthropic API keys start with "sk-ant-".
-const API_KEY_PATTERN = /sk-ant-[A-Za-z0-9_-]{16,}/;
-
-/** Path of the first text that looks like an Anthropic API key, or null. */
+/** Path of the first text that looks like an API key of any provider (ADR 028), or null. */
 export function findApiKeyLikeText(value: unknown, path = ''): string | null {
-  if (typeof value === 'string') return API_KEY_PATTERN.test(value) ? path : null;
+  if (typeof value === 'string') return looksLikeApiKey(value) ? path : null;
   if (Array.isArray(value)) {
     for (const [index, item] of value.entries()) {
       const found = findApiKeyLikeText(item, `${path}[${String(index)}]`);

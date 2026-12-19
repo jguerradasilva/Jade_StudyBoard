@@ -13,7 +13,7 @@ import { createTestDatabase } from '../testing/db';
 import { createFakeClaudeApi, makeResponse } from '../testing/fake-claude';
 import { createChatRelayQueue } from './chat-relay';
 import { checkCaptureQuality, createDrafter, draftFromCapture, regenerateDrafts } from './drafting';
-import { setDraftVia } from './preferences';
+import { setDraftVia, setProvider, setProviderModel } from './preferences';
 
 const PAGE = [
   'A review log records the rating you gave and the time of the review.',
@@ -39,6 +39,9 @@ function card(question: string) {
 const answer = (...questions: string[]) =>
   makeResponse({ text: JSON.stringify({ cards: questions.map(card) }) });
 
+/** Each provider has a key of its own in the vault. */
+const suffix = (provider: string) => (provider === 'anthropic' ? '' : `-${provider}`);
+
 function setup(
   answers: (ReturnType<typeof makeResponse> | Error)[],
   key: string | null = 'sk-ant-test',
@@ -47,11 +50,13 @@ function setup(
   const collection = createCollection(context, { name: 'Memory' });
   const fake = createFakeClaudeApi(answers);
   const keys: string[] = [];
+  const providers: string[] = [];
   const drafter = createDrafter({
     context,
-    readKey: () => Promise.resolve(key),
-    createClaudeApi: (apiKey) => {
+    readKey: (provider) => Promise.resolve(key === null ? null : `${key}${suffix(provider)}`),
+    createClaudeApi: (apiKey, provider) => {
       keys.push(apiKey);
+      providers.push(provider);
       return fake.api;
     },
   });
@@ -65,10 +70,36 @@ function setup(
     includeChrome: false,
     settings: { cardCount: 2, optionsPerCard: 3 },
   };
-  return { context, collection, fake, keys, drafter, job };
+  return { context, collection, fake, keys, providers, drafter, job };
 }
 
 describe('draftFromCapture', () => {
+  it('asks the provider chosen on this device, with its key and its model (ADR 028)', async () => {
+    const { context, drafter, job, keys, providers, fake } = setup([
+      answer('What does a log keep?'),
+      answer('What does a log keep?'),
+    ]);
+    setProvider(context, 'openai');
+    // The key is there, but no model was picked from the list yet.
+    const early = await draftFromCapture(context, drafter, job);
+    expect(early).toMatchObject({ ok: false, kind: 'missing-key' });
+    if (!early.ok) expect(early.message).toContain('OpenAI');
+    expect(fake.requests).toHaveLength(0);
+
+    setProviderModel(context, 'openai', 'gpt-5.2');
+    expect(await draftFromCapture(context, drafter, job)).toMatchObject({ ok: true });
+    expect(keys).toEqual(['sk-ant-test-openai']);
+    expect(providers).toEqual(['openai']);
+    expect(fake.requests[0]?.model).toBe('gpt-5.2');
+    // The generation profile goes to every provider (F4).
+    expect(JSON.stringify(fake.requests[0]?.system)).toContain('<generation_profile>');
+
+    setProvider(context, 'anthropic');
+    expect(await draftFromCapture(context, drafter, job)).toMatchObject({ ok: true });
+    expect(providers).toEqual(['openai', 'anthropic']);
+    expect(fake.requests[1]?.model).toBe('claude-sonnet-5-5');
+  });
+
   it('stores the capture and its drafts with the key from the vault', async () => {
     const { context, drafter, job, keys, fake } = setup([answer('What does a log keep?', 'Why?')]);
     const result = await draftFromCapture(context, drafter, job);

@@ -18,7 +18,8 @@ export interface CancelSignal {
 }
 
 /**
- * The `fetch` of the platform. Core never calls it: it hands it to the Anthropic SDK, so the
- * Android app can supply a `fetch` that can read a response as a stream.
+ * The `fetch` of the platform. Core hands it to the Anthropic SDK and uses it for the requests
+ * to the other providers (ADR 028), so the Android app can supply a `fetch` that can read a
+ * response as a stream.
  */
 export type PlatformFetch = (input: never, init?: never) => Promise<unknown>;

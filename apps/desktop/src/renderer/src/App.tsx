@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
-import type { ApiKeyStatus } from '../../shared/ipc';
+import { PROVIDER_SITES, type ApiKeyStatus } from '../../shared/ipc';
 import { call, messageOf } from './api';
 import { ApiKeySetup } from './ApiKeySetup';
 import { CollectionScreen, type UnsavedCollectionEdits } from './CollectionScreen';
@@ -62,6 +62,8 @@ export function App() {
   useLocale();
   const [view, setView] = useState<View>({ name: 'review' });
   const [setupClosed, setSetupClosed] = useState(false);
+  /** The app got past the key setup in this run. */
+  const pastSetup = useRef(false);
   const lastCardsView = useRef<View>(view);
   if (areaOf(view) === 'cards') lastCardsView.current = view;
   /** Goes up on each click of the daily reminder: the review starts again from what is due now. */
@@ -135,9 +137,11 @@ export function App() {
   const keyStatus = apiKey.status;
   // In the chat mode no key is needed (ADR 022).
   const canAskClaude = keyStatus.hasKey || keyStatus.draftVia === 'chat';
-  if (!canAskClaude && !keyStatus.setupPostponed && !setupClosed) {
+  // Only at the start: choosing another provider in Settings must not bring this screen back.
+  if (!canAskClaude && !keyStatus.setupPostponed && !setupClosed && !pastSetup.current) {
     return (
       <ApiKeySetup
+        provider={keyStatus.provider}
         storage={keyStatus.storage}
         onDone={() => {
           setSetupClosed(true);
@@ -146,6 +150,8 @@ export function App() {
       />
     );
   }
+
+  pastSetup.current = true;
 
   const area = areaOf(view);
   const openArea = (next: Area) => {
@@ -178,7 +184,9 @@ export function App() {
                   if (browserLayout === 'lesson') setBrowserLayout('both');
                   void call('assistant:state', null)
                     .then((state) =>
-                      state.url === '' ? call('assistant:open', { site: 'claude' }) : null,
+                      state.url === ''
+                        ? call('assistant:open', { site: PROVIDER_SITES[chatPrompt.provider] })
+                        : null,
                     )
                     .catch(() => undefined);
                   setView({ name: 'browser' });

@@ -6,13 +6,13 @@ import { isChrome } from '../capture/linearize';
 import type { CapturedPage } from '../capture/capture';
 import {
   draftCards,
-  type DraftModel,
   MAX_DRAFT_IMAGES,
   MAX_DRAFT_SCREENSHOTS,
   type DraftResult,
 } from '../claude/draft';
 import type { ClaudeApi } from '../claude/api';
 import { createChatClaudeApi, type ChatRelay } from '../claude/chat';
+import { CHAT_MODELS, PROVIDER_NAMES, type Provider } from '../claude/providers';
 import { checkDraftsQuality, type QualityResult } from '../claude/quality';
 import { ClaudeError, type ClaudeErrorKind } from '../claude/errors';
 import type { DraftImage, DraftScreenshot } from '../claude/prompts/index';
@@ -31,7 +31,7 @@ import {
 import { LIMITS } from '../schema/common';
 import type { DraftSettings } from '../schema/profile';
 import { createDraftTriage } from './draft-triage';
-import { getDevicePreferences } from './preferences';
+import { activeModel, getDevicePreferences } from './preferences';
 import { coreMessages } from '../i18n/index';
 
 /**
@@ -74,7 +74,7 @@ export interface Drafter {
    * a time with the others (the tutor uses it).
    */
   ask: <T>(
-    request: (api: ClaudeApi, options: { signal: AbortSignal; model: DraftModel }) => Promise<T>,
+    request: (api: ClaudeApi, options: { signal: AbortSignal; model: string }) => Promise<T>,
   ) => Promise<{ ok: true; result: T } | DraftFailure>;
   /** Stops the request that is running, if any. */
   cancel: () => void;
@@ -88,9 +88,10 @@ const fail = (kind: DraftFailureKind, message: string): DraftFailure => ({
 
 export function createDrafter(services: {
   context: DbContext;
-  /** The API key from the system vault of the device. Null: there is none. */
-  readKey: () => Promise<string | null>;
-  createClaudeApi: (apiKey: string) => ClaudeApi;
+  /** The API key of a provider from the system vault of the device. Null: there is none. */
+  readKey: (provider: Provider) => Promise<string | null>;
+  /** A client for one use of a key, for the provider chosen on this device (ADR 028). */
+  createClaudeApi: (apiKey: string, provider: Provider) => ClaudeApi;
   /**
    * The chat mode of this device (ADR 022): `relay` carries each prompt to the user, `cancel`
    * gives up the one waiting. Without it, the device drafts with its API key only.
@@ -101,25 +102,48 @@ export function createDrafter(services: {
   const inChat = () => chat !== undefined && getDevicePreferences(context).draftVia === 'chat';
   let running: AbortController | null = null;
 
-  /** Runs one request with the key, unless another one is running. */
+  /**
+   * Runs one request with the provider chosen on this device, unless another one is running.
+   * `model` is that provider's model; the chat mode ignores it.
+   */
   async function withKey<T>(
-    request: (api: ClaudeApi, signal: AbortSignal) => Promise<T>,
+    request: (api: ClaudeApi, signal: AbortSignal, model: string) => Promise<T>,
   ): Promise<{ ok: true; result: T } | DraftFailure> {
     if (running) return fail('busy', coreMessages().drafting.busy);
     const controller = new AbortController();
     running = controller;
     try {
+      const preferences = getDevicePreferences(context);
+      const { provider } = preferences;
+      const names = PROVIDER_NAMES[provider];
       if (chat && inChat()) {
+        const model = CHAT_MODELS[provider];
         return {
           ok: true,
-          result: await request(createChatClaudeApi(chat.relay), controller.signal),
+          result: await request(
+            createChatClaudeApi(chat.relay, model),
+            controller.signal,
+            // A request names a model; through the chat nobody reads it.
+            activeModel(preferences) ?? model,
+          ),
         };
       }
-      const key = await readKey();
+      const key = await readKey(provider);
       if (key === null) {
-        return fail('missing-key', coreMessages().drafting.noKey);
+        return fail(
+          'missing-key',
+          coreMessages().drafting.noKeyFor(names.company, names.assistant),
+        );
       }
-      return { ok: true, result: await request(createClaudeApi(key), controller.signal) };
+      const model = activeModel(preferences);
+      // The key is there but no model was picked from the provider's list: Settings has it.
+      if (model === null) {
+        return fail('missing-key', coreMessages().drafting.noModelFor(names.company));
+      }
+      return {
+        ok: true,
+        result: await request(createClaudeApi(key, provider), controller.signal, model),
+      };
     } catch (error) {
       if (error instanceof ClaudeError) return fail(error.kind, error.message);
       throw error;
@@ -129,22 +153,19 @@ export function createDrafter(services: {
   }
 
   return {
-    ask: (request) =>
-      withKey((api, signal) =>
-        request(api, { signal, model: getDevicePreferences(context).draftModel }),
-      ),
+    ask: (request) => withKey((api, signal, model) => request(api, { signal, model })),
     review: async (captureId, drafts) => {
       const capture = getCapture(context, captureId);
       if (!capture) throw new RecordNotFoundError('captures', captureId);
       const collection = getCollection(context, capture.collectionId);
       if (!collection) throw new RecordNotFoundError('collections', capture.collectionId);
-      return withKey((api, signal) =>
+      return withKey((api, signal, model) =>
         checkDraftsQuality(api, {
           capture: capture.payload,
           // The generation profile of the collection goes in every request (F4).
           profile: collection.generationProfile,
           drafts: drafts.map((draft) => draft.card),
-          model: getDevicePreferences(context).draftModel,
+          model,
           signal,
         }),
       );
@@ -156,14 +177,14 @@ export function createDrafter(services: {
     run: async (job) => {
       const collection = getCollection(context, job.collectionId);
       if (!collection) throw new RecordNotFoundError('collections', job.collectionId);
-      const run = await withKey((api, signal) =>
+      const run = await withKey((api, signal, model) =>
         draftCards(api, {
           capture: job.capture,
           // The generation profile of the collection goes in every request (F4).
           profile: collection.generationProfile,
           settings: job.settings,
           // The model chosen in Settings on this device (F1).
-          model: getDevicePreferences(context).draftModel,
+          model,
           // The chat mode carries text only: a capture of images alone has nothing to draft from.
           images: inChat() ? [] : job.images.slice(0, MAX_DRAFT_IMAGES),
           screenshots: inChat() ? [] : job.screenshots.slice(0, MAX_DRAFT_SCREENSHOTS),

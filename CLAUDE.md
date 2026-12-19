@@ -57,7 +57,7 @@ Regras:
   de captura, mescla de sincronização). Os apps só têm interface e integração com a plataforma.
 - Desktop e Android têm as mesmas funcionalidades; só o layout muda.
 - Local-first: sem backend, sem contas, sem analytics, sem telemetria.
-- A chave da API da Anthropic do usuário fica só no cofre do sistema (Android Keystore via
+- As chaves de API do usuário (Anthropic e, desde o ADR 028, OpenAI e Google) ficam só no cofre do sistema (Android Keystore via
   `expo-secure-store`; `safeStorage` do Electron no desktop). Nunca logar, nunca gravar no banco,
   nunca incluir em exportações, backup ou arquivo de sincronização.
 - Electron seguro: `contextIsolation` ligado, `nodeIntegration` desligado, navegador de captura
