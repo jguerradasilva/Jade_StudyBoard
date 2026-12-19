@@ -60,6 +60,9 @@ Facts checked on 2026-12-18:
   alternative.
 - MPL-2.0 is allowed only for build-time tools named one by one in an exception list. Nothing
   under MPL-2.0 is bundled into the apps.
+- Another permissive licence is allowed only for a build-time tool named with it in the script
+  (today: `truncate-utf8-bytes`, WTFPL, used by electron-builder; added 2026-12-19). Nothing
+  under such an exception is bundled into the apps.
 - Denied: GPL, AGPL, LGPL, SSPL, and any package with a missing or unrecognised licence.
 - The desktop installer keeps Electron's `LICENSE` and `LICENSES.chromium.html`, which cover
   Chromium and FFmpeg.

@@ -1,0 +1,34 @@
+# Windows installer (F27, ADR 001). Built in CI on a Windows runner from a version tag; not
+# code-signed in MVP 1. Core and React are bundled into out/ by electron-vite; only the native
+# better-sqlite3 module is installed next to the app, rebuilt for Electron.
+appId: io.github.jguerradasilva.jadeflashcards
+productName: Jade Flashcards
+copyright: Copyright © 2026 Jade Flashcards contributors
+directories:
+  output: dist
+  buildResources: build
+files:
+  - out/**
+  - package.json
+asar: true
+asarUnpack:
+  - '**/*.node'
+npmRebuild: true
+extraResources:
+  - from: build/THIRD_PARTY_NOTICES.txt
+    to: THIRD_PARTY_NOTICES.txt
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  artifactName: Jade-Flashcards-Setup-${version}-x64.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  deleteAppDataOnUninstall: false
+linux:
+  target: dir
+  executableName: jade-flashcards
+publish: null

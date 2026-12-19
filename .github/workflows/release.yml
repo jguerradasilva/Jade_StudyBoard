@@ -1,0 +1,70 @@
+name: Release
+
+# The Windows installer (F27, ADR 001), built when a version tag such as v0.1.0 is pushed, or by
+# hand. It lands in a draft release for the owner to check and publish. Not code-signed in MVP 1.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows installer
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Take the version from the tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        working-directory: apps/desktop
+        run: npm pkg set "version=${GITHUB_REF_NAME#v}"
+      - name: Build the installer
+        run: pnpm --filter @jade/desktop dist:win
+      - name: Smoke test (the app starts and opens its database)
+        shell: pwsh
+        working-directory: apps/desktop/dist/win-unpacked
+        run: |
+          $data = Join-Path $env:RUNNER_TEMP 'jade-smoke'
+          $app = Start-Process -FilePath '.\Jade Flashcards.exe' -ArgumentList "--user-data-dir=$data" -PassThru
+          Start-Sleep -Seconds 25
+          Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
+          if (-not (Test-Path (Join-Path $data 'jade.db'))) { throw 'The app did not create its database.' }
+          if (-not (Test-Path '.\resources\THIRD_PARTY_NOTICES.txt')) { throw 'Licence notices are missing.' }
+          if (-not (Test-Path '.\LICENSES.chromium.html')) { throw 'Chromium licences are missing.' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: apps/desktop/dist/*.exe
+          if-no-files-found: error
+
+  draft-release:
+    name: Draft release
+    needs: windows
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-installer
+          path: installer
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" installer/*.exe
+          --repo "$GITHUB_REPOSITORY" --draft --title "Jade Flashcards $GITHUB_REF_NAME"
+          --notes "Windows installer, not code-signed: Windows SmartScreen will ask for confirmation."
