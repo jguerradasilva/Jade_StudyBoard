@@ -52,12 +52,14 @@ import {
   selectCaptureParts,
   setDraftModel,
   setReminder,
+  setSyncFolder,
   setSetting,
   validateApiKey,
   type CaptureExtras,
   type ClaudeApi,
   type Collection,
   type DbContext,
+  type FolderSyncer,
   type RandomSource,
   type ReviewSession,
   type RobotsInfo,
@@ -113,6 +115,10 @@ export interface IpcServices {
   deviceId: string;
   /** Where the shuffle of a card's options gets its randomness. */
   random: RandomSource;
+  /** Syncs with the folder of this computer (F25). */
+  syncer: FolderSyncer;
+  /** Asks for a folder with the system dialog. Null when the user cancelled. */
+  pickFolder: () => Promise<string | null>;
 }
 
 /** A capture waiting in the main process for the user to keep or drop it. */
@@ -224,6 +230,7 @@ const coordinate = z.number().min(-MAX_COORDINATE).max(MAX_COORDINATE);
 export function createIpcHandlers(services: IpcServices): IpcHandlers {
   const { context, appInfo, keyVault, createClaudeApi, openExternal, captureBrowser } = services;
   const { captureFiles, thumbnailOf, reportError, deviceId, random, userFiles } = services;
+  const { syncer, pickFolder } = services;
 
   // The last capture, with its image bytes, until the user keeps or discards it. One at a time:
   // a new capture replaces the one before.
@@ -360,6 +367,30 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
       run: (reminder) => {
         setReminder(context, reminder);
         return preferencesOf(context);
+      },
+    },
+    'sync:status': {
+      input: noInput,
+      run: () => syncer.status(),
+    },
+    'sync:now': {
+      input: noInput,
+      run: () => syncer.run(),
+    },
+    'sync:chooseFolder': {
+      input: noInput,
+      run: async () => {
+        const folder = await pickFolder();
+        if (folder === null) return syncer.status();
+        setSyncFolder(context, folder);
+        return syncer.run();
+      },
+    },
+    'sync:stop': {
+      input: noInput,
+      run: () => {
+        setSyncFolder(context, null);
+        return syncer.status();
       },
     },
     'links:open': {

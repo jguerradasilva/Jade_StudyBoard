@@ -37,6 +37,17 @@ export const DATA_ONLY_EXCEPTIONS = {
  */
 export const BUILD_TIME_EXCEPTIONS = ['lightningcss'];
 
+/**
+ * Build-time tools allowed under another permissive licence, named one by one with it. Nothing
+ * listed here may be bundled into the apps.
+ *
+ * - truncate-utf8-bytes (WTFPL): used by electron-builder to shorten file names while it packs the
+ *   installer. Build time only; not inside the installer.
+ */
+export const PERMISSIVE_BUILD_TIME_EXCEPTIONS = {
+  'truncate-utf8-bytes': 'WTFPL',
+};
+
 /** Packages of this repository; they are not third-party dependencies. */
 const OWN_SCOPE = '@jade/';
 
@@ -104,6 +115,7 @@ export function isPackageAllowed(name, license) {
   if (name.startsWith(OWN_SCOPE)) return true;
   if (isExpressionAllowed(license)) return true;
   if (DATA_ONLY_EXCEPTIONS[name] === license) return true;
+  if (PERMISSIVE_BUILD_TIME_EXCEPTIONS[name] === license) return true;
   if (
     license === 'MPL-2.0' &&
     BUILD_TIME_EXCEPTIONS.some((tool) => name === tool || name.startsWith(`${tool}-`))

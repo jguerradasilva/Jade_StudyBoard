@@ -17,6 +17,7 @@ import {
   updateGenerationProfile,
   type CapturedPage,
   type CardEditResult,
+  createFolderSyncer,
   type ClaudeApi,
   type CollectionCardsView,
   type MessageResponse,
@@ -197,6 +198,10 @@ function setup(
     cancelSave: false,
     written: [] as { name: string; text: string }[],
   };
+  /** The sync folders on disk, by path, and what the folder dialog answers. */
+  const syncFolders = Object.assign(new Map<string, Map<string, string>>(), {
+    picked: null as string | null,
+  });
   const files = {
     saved: new Map<string, CaptureFileSet>(),
     failWith: null as Error | null,
@@ -248,8 +253,30 @@ function setup(
     },
     deviceId: DEVICE_ID,
     random: systemRandom,
+    syncer: createFolderSyncer({
+      context: database.context,
+      device: { id: DEVICE_ID, name: 'Test PC', platform: 'desktop' },
+      access: {
+        list: (folder) =>
+          Promise.resolve(
+            [...(syncFolders.get(folder) ?? new Map<string, string>())].map(([name, text]) => ({
+              name,
+              text,
+            })),
+          ),
+        write: (folder, name, text) => {
+          const files = syncFolders.get(folder) ?? new Map<string, string>();
+          files.set(name, text);
+          syncFolders.set(folder, files);
+          return Promise.resolve();
+        },
+      },
+      describeError: () => 'The sync folder could not be read or written.',
+    }),
+    pickFolder: () => Promise.resolve(syncFolders.picked),
   });
   return {
+    syncFolders,
     handlers,
     files,
     userFiles,
@@ -1988,5 +2015,44 @@ describe('review calls', () => {
     ] as const) {
       expect(await dispatch(channel, input)).toMatchObject({ ok: false, code: 'invalid-input' });
     }
+  });
+});
+
+describe('sync', () => {
+  function syncing() {
+    const test = setup();
+    const dispatch = createIpcDispatcher(test.handlers);
+    const call = async <Value>(channel: string): Promise<Value> => {
+      const answered = await dispatch(channel, null);
+      if (!answered.ok) throw new Error(`${answered.code}: ${answered.message}`);
+      return answered.value as Value;
+    };
+    return { test, call };
+  }
+
+  it('starts with no folder and keeps it when the dialog is cancelled', async () => {
+    const { call } = syncing();
+    expect(await call('sync:status')).toMatchObject({ folder: null, lastSync: null });
+    expect(await call('sync:chooseFolder')).toMatchObject({ folder: null });
+  });
+
+  it('syncs with the chosen folder, writes this device file, and stops', async () => {
+    const { test, call } = syncing();
+    createCollection(test.context, { name: 'Caching' });
+    test.syncFolders.picked = '/drive/Jade';
+    const chosen = await call<{ folder: string; lastSync: { ok: boolean; message: string } }>(
+      'sync:chooseFolder',
+    );
+    expect(chosen.folder).toBe('/drive/Jade');
+    expect(chosen.lastSync).toMatchObject({ ok: true, message: 'Sent 1 collection.' });
+    expect([...(test.syncFolders.get('/drive/Jade')?.keys() ?? [])]).toEqual([
+      `jade-sync-${DEVICE_ID}.json`,
+    ]);
+    const file = test.syncFolders.get('/drive/Jade')?.get(`jade-sync-${DEVICE_ID}.json`) ?? '';
+    expect(file).not.toMatch(/sk-ant/);
+    expect(await call('sync:now')).toMatchObject({
+      lastSync: { message: 'Everything was already in sync.' },
+    });
+    expect(await call('sync:stop')).toMatchObject({ folder: null, lastSync: null });
   });
 });

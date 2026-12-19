@@ -1,12 +1,21 @@
 // Opens the database once and hands its context to every screen. A failure to open is shown
 // instead of the app: nothing works without the data.
-import { createDrafter, DatabaseTooNewError, type DbContext, type Drafter } from '@jade/core';
+import {
+  createDrafter,
+  createFolderSyncer,
+  DatabaseTooNewError,
+  type DbContext,
+  type Drafter,
+  type FolderSyncer,
+} from '@jade/core';
 import { createContext, useContext, useState, type ReactNode } from 'react';
 
 import { Message } from '../ui/Message';
 import { createClaudeApi } from '../platform/claude';
 import { readOrCreateDeviceId } from '../platform/device';
 import { keyVault } from '../platform/key-vault';
+import { describeSyncError, syncAccess } from '../platform/sync-folder';
+import { notifyDataChanged } from './changes';
 import { openAppDatabase } from './open';
 
 export interface AppData {
@@ -15,6 +24,8 @@ export interface AppData {
   deviceId: string;
   /** Draft requests, one at a time, with the key from the vault (core's drafter). */
   drafter: Drafter;
+  /** Syncs with the folder the user chose (F25). */
+  syncer: FolderSyncer;
 }
 
 const DatabaseContext = createContext<AppData | null>(null);
@@ -26,7 +37,14 @@ function open(): Opened {
     const { context } = openAppDatabase();
     const deviceId = readOrCreateDeviceId(() => context.ids.next('device'));
     const drafter = createDrafter({ context, readKey: () => keyVault.read(), createClaudeApi });
-    return { ok: true, data: { context, deviceId, drafter } };
+    const syncer = createFolderSyncer({
+      context,
+      device: { id: deviceId, name: 'Android phone', platform: 'android' },
+      access: syncAccess,
+      describeError: describeSyncError,
+      onSynced: notifyDataChanged,
+    });
+    return { ok: true, data: { context, deviceId, drafter, syncer } };
   } catch (error) {
     return {
       ok: false,

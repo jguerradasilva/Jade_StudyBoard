@@ -11,6 +11,7 @@ import type {
   GenerationProfile,
   Rating,
   ReviewState,
+  SyncStatus,
   WorkspaceSummary,
 } from '@jade/core';
 
@@ -110,6 +111,9 @@ export interface PreferencesView {
   reminder: ReminderPreference;
 }
 
+/** The sync folder of this computer, the last sync and the devices that took part (F25). */
+export type SyncView = SyncStatus & { running: boolean };
+
 export interface IpcContract {
   'app:info': { input: null; output: AppInfo };
   'workspace:summary': { input: null; output: WorkspaceSummary };
@@ -125,6 +129,13 @@ export interface IpcContract {
   /** Only a model from the tested list. */
   'preferences:setModel': { input: { model: string }; output: PreferencesView };
   'preferences:setReminder': { input: ReminderPreference; output: PreferencesView };
+  'sync:status': { input: null; output: SyncView };
+  /** Syncs with the folder now. A call while a sync runs waits for that one. */
+  'sync:now': { input: null; output: SyncView };
+  /** Asks for the folder with the system dialog, then syncs with it. Unchanged when cancelled. */
+  'sync:chooseFolder': { input: null; output: SyncView };
+  /** Stops syncing on this computer. The folder and its files stay as they are. */
+  'sync:stop': { input: null; output: SyncView };
   'links:open': { input: { link: ExternalLink }; output: null };
   /** Puts the capture browser in this rectangle of the window (CSS pixels of the app page). */
   'capture:show': { input: { bounds: ViewBounds }; output: null };
@@ -237,6 +248,10 @@ const CHANNELS: Record<IpcChannel, true> = {
   'preferences:get': true,
   'preferences:setModel': true,
   'preferences:setReminder': true,
+  'sync:status': true,
+  'sync:now': true,
+  'sync:chooseFolder': true,
+  'sync:stop': true,
   'links:open': true,
   'capture:show': true,
   'capture:hide': true,
@@ -297,6 +312,8 @@ export interface IpcEvents {
   'capture:stateChanged': CaptureBrowserState;
   /** The user clicked the daily reminder (F21). */
   'reminder:clicked': null;
+  /** A sync ran: the data may have changed. */
+  'sync:changed': SyncView;
 }
 
 export type IpcEvent = keyof IpcEvents;
@@ -304,6 +321,7 @@ export type IpcEvent = keyof IpcEvents;
 const EVENTS: Record<IpcEvent, true> = {
   'capture:stateChanged': true,
   'reminder:clicked': true,
+  'sync:changed': true,
 };
 
 export function isIpcEvent(value: unknown): value is IpcEvent {

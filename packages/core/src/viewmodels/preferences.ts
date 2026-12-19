@@ -152,3 +152,54 @@ export function planReminder(
     body: `${String(reviewCount)} ${reviewCount === 1 ? 'card is' : 'cards are'} waiting for you today.`,
   };
 }
+
+/** How many days of reminders a device that cannot check on a timer schedules ahead. */
+export const REMINDER_DAYS_AHEAD = 7;
+
+/**
+ * The reminders to schedule ahead for the next days, so they keep coming while the app stays
+ * closed: the first as `planReminder` gives it, then one a day at the chosen time with the count
+ * of cards due by the end of that day if no review happens before. Days with nothing due are
+ * left out. Opening the app plans them again with the real counts.
+ */
+export function planReminders(
+  context: DbContext,
+  days: number = REMINDER_DAYS_AHEAD,
+  timezoneOffsetMinutes?: number,
+): PlannedReminder[] {
+  const { reminder } = getDevicePreferences(context);
+  if (!reminder.enabled) return [];
+  const first = planReminder(context, timezoneOffsetMinutes);
+  const now = context.clock.now();
+  const minutes = minutesOf(reminder.time);
+  // The first day the plan may use: today when its time is still ahead and nothing was shown.
+  const shownToday =
+    getSetting(context, KEY_REMINDER_SHOWN_ON, z.string()) ===
+    localDate(now, timezoneOffsetMinutes);
+  const todayEnd = endOfLocalDay(now, timezoneOffsetMinutes);
+  const atOn = (offsetDays: number) =>
+    timezoneOffsetMinutes === undefined
+      ? new Date(now.getFullYear(), now.getMonth(), now.getDate() + offsetDays, 0, minutes)
+      : new Date(todayEnd.getTime() + (offsetDays - 1) * 24 * 60 * MINUTE_MS + minutes * MINUTE_MS);
+  const start = !shownToday && atOn(0).getTime() > now.getTime() ? 0 : 1;
+
+  const planned: PlannedReminder[] = [];
+  for (let offset = start; offset < start + days; offset += 1) {
+    const at = atOn(offset);
+    if (first !== null && at.getTime() === first.at.getTime()) {
+      planned.push(first);
+      continue;
+    }
+    const { reviewCount } = getWorkspaceSummary(context, {
+      dayEnd: endOfLocalDay(at, timezoneOffsetMinutes),
+    });
+    if (reviewCount === 0) continue;
+    planned.push({
+      at,
+      count: reviewCount,
+      title: 'Time to review',
+      body: `${String(reviewCount)} ${reviewCount === 1 ? 'card is' : 'cards are'} waiting for you today.`,
+    });
+  }
+  return planned;
+}

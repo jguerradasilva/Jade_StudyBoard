@@ -206,6 +206,8 @@ export type SyncResult =
       pulled: SyncCounts;
       /** Records this device added to the file, per kind. */
       pushed: SyncCounts;
+      /** Records that none of the files read had, per kind: what the other devices gain. */
+      sent: SyncCounts;
       /** True when the scheduling parameters of this device were replaced. */
       paramsChanged: boolean;
       /** Cards whose schedule was recomputed. */
@@ -260,15 +262,25 @@ export function syncWithFile(context: DbContext, input: SyncInput): SyncResult {
       const merged = incoming.reduce(mergeSnapshots, local);
       const applied = applySnapshot(inner, local, merged);
 
-      const registered = merged.devices.some((entry) => entry.id === device.id && !entry.deletedAt);
-      const upToDate = fileSnapshot !== null && registered && snapshotsEqual(fileSnapshot, merged);
+      // The file is up to date when it lists this device and holds every record but the entries
+      // of other devices. Those change each time another device writes; rewriting for them alone
+      // would make two devices answer each other's writes forever. They travel with the next
+      // real change.
+      const listed =
+        fileSnapshot?.devices.some((entry) => entry.id === device.id && !entry.deletedAt) ?? false;
+      const upToDate =
+        fileSnapshot !== null &&
+        listed &&
+        snapshotsEqual({ ...fileSnapshot, devices: [] }, { ...merged, devices: [] });
 
       let fileText: string | null = null;
       let pushed: SyncCounts = { collections: 0, sources: 0, cards: 0, reviewLogs: 0, devices: 0 };
+      let sent: SyncCounts = pushed;
       if (!upToDate) {
         touchDevice(inner, device);
         const final = readSnapshot(inner);
         pushed = countChanges(fileSnapshot ?? EMPTY_SNAPSHOT, final);
+        sent = countChanges(incoming.reduce(mergeSnapshots, EMPTY_SNAPSHOT), final);
         try {
           fileText = serializeSyncFile(
             buildSyncFile({
@@ -293,6 +305,7 @@ export function syncWithFile(context: DbContext, input: SyncInput): SyncResult {
         fileText,
         pulled: applied.counts,
         pushed,
+        sent,
         paramsChanged: applied.paramsChanged,
         statesRebuilt: applied.statesRebuilt,
         skipped,

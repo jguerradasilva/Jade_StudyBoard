@@ -1,7 +1,8 @@
-import type { WorkspaceSummary } from '@jade/core';
+import { syncSummary, type WorkspaceSummary } from '@jade/core';
 import { useState, type SubmitEvent } from 'react';
 
 import { call, messageOf } from './api';
+import type { SyncView } from '../../shared/ipc';
 import type { View } from './view';
 
 interface SidebarProps {
@@ -9,6 +10,7 @@ interface SidebarProps {
   summary: WorkspaceSummary;
   onNavigate: (view: View) => void;
   onCollectionCreated: (id: string) => void;
+  sync: SyncView | null;
 }
 
 const SECTIONS = [
@@ -101,7 +103,7 @@ function NewCollection({ onCreated }: { onCreated: (id: string) => void }) {
   );
 }
 
-export function Sidebar({ view, summary, onNavigate, onCollectionCreated }: SidebarProps) {
+export function Sidebar({ view, summary, onNavigate, onCollectionCreated, sync }: SidebarProps) {
   const counts: Partial<Record<View['name'], number>> = {
     review: summary.reviewCount,
     drafts: summary.draftCount,
@@ -177,10 +179,17 @@ export function Sidebar({ view, summary, onNavigate, onCollectionCreated }: Side
         <NewCollection onCreated={onCollectionCreated} />
       </nav>
 
-      <p className="sync-status">
-        <span className="status-dot off" aria-hidden="true" />
-        Sync is not set up
-      </p>
+      {sync && <SyncLine sync={sync} />}
     </aside>
+  );
+}
+
+function SyncLine({ sync }: { sync: SyncView }) {
+  const line = syncSummary(sync, new Date());
+  return (
+    <p className="sync-status" role="status">
+      <span className={`status-dot ${line.tone}`} aria-hidden="true" />
+      {line.text}
+    </p>
   );
 }
