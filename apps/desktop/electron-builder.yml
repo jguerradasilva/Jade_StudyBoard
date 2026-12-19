@@ -1,5 +1,5 @@
-# Windows installer (F27, ADR 001). Built in CI on a Windows runner from a version tag; not
-# code-signed in MVP 1. Core and React are bundled into out/ by electron-vite; only the native
+# Windows installer (F27, ADR 001) and macOS disk image (MVP 3, ADR 021). Built in CI from a
+# version tag, on a runner of each system; not code-signed yet. Core and React are bundled into out/ by electron-vite; only the native
 # better-sqlite3 module is installed next to the app, rebuilt for Electron.
 appId: io.github.jguerradasilva.jadeflashcards
 productName: Jade Flashcards
@@ -28,6 +28,19 @@ nsis:
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   deleteAppDataOnUninstall: false
+mac:
+  target:
+    - target: dmg
+      arch: [arm64]
+  category: public.app-category.education
+  artifactName: Jade-Flashcards-${version}-arm64.${ext}
+  # Signed ad hoc until there is an Apple Developer account (ADR 021): Apple silicon refuses to
+  # run code with no signature at all, and an ad hoc signature needs no certificate. Hardened
+  # runtime would reject the Electron frameworks, which carry another signature.
+  identity: '-'
+  hardenedRuntime: false
+dmg:
+  title: Jade Flashcards
 linux:
   target: dir
   executableName: jade-flashcards

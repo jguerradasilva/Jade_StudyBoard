@@ -15,6 +15,7 @@
     "test": "vitest run",
     "test:e2e": "electron-vite build && vitest run --config vitest.e2e.config.ts",
     "dist:win": "electron-vite build && pnpm notices && electron-builder --win nsis --x64 --publish never",
+    "dist:mac": "electron-vite build && pnpm notices && electron-builder --mac dmg --arm64 --publish never",
     "notices": "node ../../scripts/third-party-notices.mjs build/THIRD_PARTY_NOTICES.txt",
     "dist:dir": "electron-vite build && pnpm notices && electron-builder --dir --publish never"
   },
