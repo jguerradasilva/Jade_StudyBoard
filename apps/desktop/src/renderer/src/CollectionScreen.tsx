@@ -7,6 +7,7 @@ import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } fr
 
 import type { CollectionDetails } from '../../shared/capture';
 import { call, IpcError, messageOf } from './api';
+import { ImportRefused } from './ImportRefused';
 import { CardEditor } from './CardEditor';
 import { contentOf, formOf, type CardForm } from './cardForm';
 import { ProfileEditor } from './ProfileEditor';
@@ -544,32 +545,12 @@ export function CollectionScreen({
           </form>
         )}
 
-        {importIssues.length > 0 && (
-          <div className="card inline-form notice warning" role="alert">
-            <div>
-              <p>This file was not imported. Nothing was changed:</p>
-              <ul className="issue-list">
-                {importIssues.slice(0, 20).map((issue) => (
-                  <li key={issue}>{issue}</li>
-                ))}
-              </ul>
-              {importIssues.length > 20 && (
-                <p>And {plural(importIssues.length - 20, 'more problem', 'more problems')}.</p>
-              )}
-            </div>
-            <div className="form-actions">
-              <button
-                type="button"
-                className="button small"
-                onClick={() => {
-                  setImportIssues([]);
-                }}
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        )}
+        <ImportRefused
+          issues={importIssues}
+          onClose={() => {
+            setImportIssues([]);
+          }}
+        />
 
         {menu === 'deleting' && (
           <div className="card inline-form" role="group" aria-label="Delete this collection">

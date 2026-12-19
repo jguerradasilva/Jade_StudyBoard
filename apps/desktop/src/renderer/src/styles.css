@@ -724,7 +724,7 @@ textarea {
 .check-line {
   display: flex;
   gap: 8px;
-  align-items: center;
+  align-items: flex-start;
   cursor: pointer;
 }
 
@@ -1106,12 +1106,6 @@ textarea {
   margin-top: 0;
 }
 
-.check-line {
-  display: flex;
-  gap: 8px;
-  align-items: flex-start;
-}
-
 .check-line input {
   flex: none;
   width: 16px;
@@ -1325,4 +1319,20 @@ textarea {
 
 .review-column .hint {
   text-align: center;
+}
+
+.settings-field {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.choice-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }

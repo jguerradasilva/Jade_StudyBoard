@@ -97,6 +97,19 @@ export const EXTERNAL_LINKS = {
 
 export type ExternalLink = keyof typeof EXTERNAL_LINKS;
 
+export interface ReminderPreference {
+  enabled: boolean;
+  /** `HH:MM`, 24-hour clock, local time. */
+  time: string;
+}
+
+export interface PreferencesView {
+  draftModel: string;
+  /** The tested models, the default first. */
+  models: { id: string; label: string }[];
+  reminder: ReminderPreference;
+}
+
 export interface IpcContract {
   'app:info': { input: null; output: AppInfo };
   'workspace:summary': { input: null; output: WorkspaceSummary };
@@ -108,6 +121,10 @@ export interface IpcContract {
   /** Checks the stored key with the API. */
   'apiKey:test': { input: null; output: ApiKeyCheck };
   'apiKey:postponeSetup': { input: null; output: null };
+  'preferences:get': { input: null; output: PreferencesView };
+  /** Only a model from the tested list. */
+  'preferences:setModel': { input: { model: string }; output: PreferencesView };
+  'preferences:setReminder': { input: ReminderPreference; output: PreferencesView };
   'links:open': { input: { link: ExternalLink }; output: null };
   /** Puts the capture browser in this rectangle of the window (CSS pixels of the app page). */
   'capture:show': { input: { bounds: ViewBounds }; output: null };
@@ -217,6 +234,9 @@ const CHANNELS: Record<IpcChannel, true> = {
   'apiKey:save': true,
   'apiKey:test': true,
   'apiKey:postponeSetup': true,
+  'preferences:get': true,
+  'preferences:setModel': true,
+  'preferences:setReminder': true,
   'links:open': true,
   'capture:show': true,
   'capture:hide': true,
@@ -275,12 +295,15 @@ export type IpcResult<Value> =
 /** What the main process tells the app window without being asked. */
 export interface IpcEvents {
   'capture:stateChanged': CaptureBrowserState;
+  /** The user clicked the daily reminder (F21). */
+  'reminder:clicked': null;
 }
 
 export type IpcEvent = keyof IpcEvents;
 
 const EVENTS: Record<IpcEvent, true> = {
   'capture:stateChanged': true,
+  'reminder:clicked': true,
 };
 
 export function isIpcEvent(value: unknown): value is IpcEvent {

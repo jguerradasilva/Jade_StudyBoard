@@ -136,4 +136,53 @@ describe('Export and import', () => {
         .count(),
     ).toBe(0);
   });
+
+  it('keeps the model and the reminder in Settings, and exports and imports from there', async () => {
+    launched = await startWithReplay(
+      userData.path,
+      replay.path,
+      [[card('How long does a cache entry live?'), card('How long is the default lifetime?')]],
+      { withKey: true },
+    );
+    const { app, page } = launched;
+    await createCollection(page, 'Notes');
+    await openCreate(page);
+    await page.getByRole('button', { name: 'Paste text' }).click();
+    await page.getByLabel('Text to draft cards from').fill(PASTED);
+    await panel(page)
+      .getByRole('button', { name: /^Draft / })
+      .click();
+    await page.getByRole('button', { name: 'Save 2 to collection' }).click();
+    await page.getByRole('status').getByText('2 cards saved to Notes.').waitFor();
+
+    const sections = page.getByRole('navigation', { name: 'Sections' });
+    await sections.getByRole('button', { name: 'Settings' }).click();
+    await expect.poll(() => page.getByLabel('Claude Sonnet 5.5 (default)').isChecked()).toBe(true);
+    await page.getByLabel('Claude Opus 5.5').check();
+    await expect.poll(() => page.getByLabel('At', { exact: true }).isDisabled()).toBe(true);
+    await page.getByLabel('Remind me once a day when cards are waiting').check();
+    await page.getByLabel('At', { exact: true }).fill('07:30');
+
+    // Kept in the main process: still there after leaving Settings.
+    await sections.getByRole('button', { name: 'Review' }).click();
+    await sections.getByRole('button', { name: 'Settings' }).click();
+    await expect.poll(() => page.getByLabel('Claude Opus 5.5').isChecked()).toBe(true);
+    await expect
+      .poll(() => page.getByLabel('Remind me once a day when cards are waiting').isChecked())
+      .toBe(true);
+    await expect.poll(() => page.getByLabel('At', { exact: true }).inputValue()).toBe('07:30');
+
+    const target = join(files.path, 'from-settings.json');
+    await answerDialogs(app, target);
+    const exportForm = page.getByRole('form', { name: 'Export a collection' });
+    await exportForm.getByRole('button', { name: 'Export…' }).click();
+    await page
+      .getByRole('status')
+      .getByText(/^Exported 2 cards to notes-\d{4}-\d{2}-\d{2}\.json\.$/)
+      .waitFor();
+    expect(JSON.parse(readFileSync(target, 'utf8'))).toMatchObject({ includesScheduling: false });
+
+    await page.getByRole('button', { name: 'Import a collection…' }).click();
+    await page.getByRole('heading', { level: 1, name: 'Notes (imported)' }).waitFor();
+  });
 });

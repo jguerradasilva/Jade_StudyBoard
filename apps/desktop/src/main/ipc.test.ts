@@ -482,6 +482,52 @@ describe('API key calls', () => {
   });
 });
 
+describe('preference calls', () => {
+  it('gives the tested models, Sonnet first, and keeps a choice', async () => {
+    const dispatch = createIpcDispatcher(setup().handlers);
+    expect(await dispatch('preferences:get', null)).toEqual({
+      ok: true,
+      value: {
+        draftModel: 'claude-sonnet-5-5',
+        models: [
+          { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5' },
+          { id: 'claude-opus-5-5', label: 'Claude Opus 5.5' },
+        ],
+        reminder: { enabled: false, time: '09:00' },
+      },
+    });
+    expect(await dispatch('preferences:setModel', { model: 'claude-opus-5-5' })).toMatchObject({
+      ok: true,
+      value: { draftModel: 'claude-opus-5-5' },
+    });
+    expect(await dispatch('preferences:setModel', { model: 'claude-haiku-5-5' })).toMatchObject({
+      ok: false,
+      code: 'invalid-input',
+    });
+    expect(await dispatch('preferences:get', null)).toMatchObject({
+      value: { draftModel: 'claude-opus-5-5' },
+    });
+  });
+
+  it('keeps the daily reminder and refuses a time that is not HH:MM (F21)', async () => {
+    const dispatch = createIpcDispatcher(setup().handlers);
+    expect(
+      await dispatch('preferences:setReminder', { enabled: true, time: '07:45' }),
+    ).toMatchObject({ ok: true, value: { reminder: { enabled: true, time: '07:45' } } });
+    for (const input of [
+      { enabled: true, time: '7:45' },
+      { enabled: true, time: '25:00' },
+      { enabled: 'yes', time: '07:45' },
+      { enabled: true, time: '07:45', extra: 1 },
+    ]) {
+      expect(await dispatch('preferences:setReminder', input)).toMatchObject({
+        ok: false,
+        code: 'invalid-input',
+      });
+    }
+  });
+});
+
 describe('capture calls', () => {
   const LESSON = 'https://www.example.com/course/lesson-1';
 
@@ -772,6 +818,18 @@ describe('draft calls', () => {
 
   const imagesIn = (request: { messages: { content: { type: string }[] }[] }) =>
     request.messages[0]?.content.filter((block) => block.type === 'image').length;
+
+  it('drafts with the model chosen in Settings on this device (F1)', async () => {
+    const test = setup([answer([card(IN_PAGE)]), answer([card(IN_PAGE)])]);
+    const first = await ready(test);
+    await first.create();
+    expect(test.fake.requests[0]?.model).toBe('claude-sonnet-5-5');
+
+    await first.dispatch('preferences:setModel', { model: 'claude-opus-5-5' });
+    const second = await ready(test);
+    await second.create();
+    expect(test.fake.requests[1]?.model).toBe('claude-opus-5-5');
+  });
 
   it('gives the ranges and defaults of an import from core', async () => {
     const dispatch = createIpcDispatcher(setup().handlers);

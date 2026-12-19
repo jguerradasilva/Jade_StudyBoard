@@ -1,13 +1,21 @@
-import { useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 
-import type { ApiKeyStatus } from '../../shared/ipc';
+import type { ApiKeyStatus, PreferencesView, ReminderPreference } from '../../shared/ipc';
 import { call, messageOf } from './api';
 import { ApiKeyForm } from './ApiKeyForm';
 import { CheckIcon, WarningIcon } from './icons';
+import { ImportRefused } from './ImportRefused';
+import { plural } from './text';
 
-interface SettingsScreenProps {
+interface ApiKeyProps {
   keyStatus: ApiKeyStatus;
   onKeyChanged: () => void;
+}
+
+interface SettingsScreenProps extends ApiKeyProps {
+  collections: readonly { id: string; name: string }[];
+  /** A collection was imported: the app shows it. */
+  onImported: (collectionId: string) => void;
 }
 
 type TestResult = { ok: true } | { ok: false; message: string };
@@ -19,7 +27,7 @@ function describeKey(status: ApiKeyStatus): string {
     : 'Kept in memory until you close the app: this system has no keychain.';
 }
 
-function ApiKeySection({ keyStatus, onKeyChanged }: SettingsScreenProps) {
+function ApiKeySection({ keyStatus, onKeyChanged }: ApiKeyProps) {
   const [replacing, setReplacing] = useState(false);
   const [testing, setTesting] = useState(false);
   const [result, setResult] = useState<TestResult | null>(null);
@@ -88,11 +96,267 @@ function ApiKeySection({ keyStatus, onKeyChanged }: SettingsScreenProps) {
   );
 }
 
-/** Settings. For now the API key; model, reminder, export and sync arrive with their features. */
+function ModelSection({
+  preferences,
+  onChange,
+}: {
+  preferences: PreferencesView;
+  onChange: (model: string) => void;
+}) {
+  return (
+    <section className="card" aria-labelledby="model-heading">
+      <h2 id="model-heading">Model</h2>
+      <p className="muted">The model that drafts cards on this computer.</p>
+      <fieldset className="choice-list">
+        <legend className="visually-hidden">Model for drafting cards</legend>
+        {preferences.models.map((model, index) => (
+          <label key={model.id} className="check-line">
+            <input
+              type="radio"
+              name="draft-model"
+              value={model.id}
+              checked={preferences.draftModel === model.id}
+              onChange={() => {
+                onChange(model.id);
+              }}
+            />
+            <span>
+              {model.label}
+              {index === 0 ? ' (default)' : ''}
+            </span>
+          </label>
+        ))}
+      </fieldset>
+    </section>
+  );
+}
+
+function ReminderSection({
+  reminder,
+  onChange,
+}: {
+  reminder: ReminderPreference;
+  onChange: (reminder: ReminderPreference) => void;
+}) {
+  const timeId = useId();
+  return (
+    <section className="card" aria-labelledby="reminder-heading">
+      <h2 id="reminder-heading">Daily reminder</h2>
+      <label className="check-line">
+        <input
+          type="checkbox"
+          checked={reminder.enabled}
+          onChange={(event) => {
+            onChange({ ...reminder, enabled: event.target.checked });
+          }}
+        />
+        <span>Remind me once a day when cards are waiting</span>
+      </label>
+      <div className="settings-field">
+        <label htmlFor={timeId}>At</label>
+        <input
+          id={timeId}
+          type="time"
+          className="input"
+          value={reminder.time}
+          disabled={!reminder.enabled}
+          onChange={(event) => {
+            const time = event.target.value;
+            if (/^\d{2}:\d{2}$/.test(time)) onChange({ ...reminder, time });
+          }}
+        />
+      </div>
+      <p className="muted">
+        A system notification, shown while the app is open, minimized included.
+      </p>
+    </section>
+  );
+}
+
+function TransferSection({
+  collections,
+  onImported,
+}: Pick<SettingsScreenProps, 'collections' | 'onImported'>) {
+  const selectId = useId();
+  const [chosen, setChosen] = useState(collections[0]?.id ?? '');
+  const [withReviews, setWithReviews] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [issues, setIssues] = useState<string[]>([]);
+  const collectionId = collections.some((entry) => entry.id === chosen)
+    ? chosen
+    : (collections[0]?.id ?? '');
+
+  const exportFile = async () => {
+    if (collectionId === '') return;
+    setBusy(true);
+    setNotice(null);
+    setProblem(null);
+    try {
+      const result = await call('collections:export', {
+        id: collectionId,
+        includeScheduling: withReviews,
+      });
+      if (!result.saved) return;
+      setNotice(
+        `Exported ${plural(result.cardCount, 'card', 'cards')}` +
+          (withReviews ? ` and ${plural(result.reviewCount, 'review', 'reviews')}` : '') +
+          ` to ${result.fileName}.`,
+      );
+    } catch (caught) {
+      setProblem(messageOf(caught));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const importFile = async () => {
+    setBusy(true);
+    setNotice(null);
+    setProblem(null);
+    setIssues([]);
+    try {
+      const result = await call('collections:import', null);
+      if (result.status === 'refused') setIssues(result.issues);
+      if (result.status === 'imported') onImported(result.collectionId);
+    } catch (caught) {
+      setProblem(messageOf(caught));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="card" aria-labelledby="transfer-heading">
+      <h2 id="transfer-heading">Export and import</h2>
+      <p className="muted">
+        A collection as a JSON file, with its generation profile. An import always adds a new
+        collection.
+      </p>
+      {collections.length > 0 && (
+        <form
+          className="settings-field"
+          aria-label="Export a collection"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void exportFile();
+          }}
+        >
+          <label htmlFor={selectId}>Collection</label>
+          <select
+            id={selectId}
+            className="input"
+            value={collectionId}
+            onChange={(event) => {
+              setChosen(event.target.value);
+            }}
+          >
+            {collections.map((entry) => (
+              <option key={entry.id} value={entry.id}>
+                {entry.name}
+              </option>
+            ))}
+          </select>
+          <label className="check-line">
+            <input
+              type="checkbox"
+              checked={withReviews}
+              onChange={(event) => {
+                setWithReviews(event.target.checked);
+              }}
+            />
+            <span>Include the review history</span>
+          </label>
+          <button type="submit" className="button" disabled={busy}>
+            Export…
+          </button>
+        </form>
+      )}
+      <div className="form-actions">
+        <button type="button" className="button" disabled={busy} onClick={() => void importFile()}>
+          Import a collection…
+        </button>
+      </div>
+      {notice && (
+        <p className="notice correct" role="status">
+          <CheckIcon />
+          {notice}
+        </p>
+      )}
+      {problem && (
+        <p className="notice warning" role="alert">
+          <WarningIcon />
+          {problem}
+        </p>
+      )}
+      <ImportRefused
+        issues={issues}
+        onClose={() => {
+          setIssues([]);
+        }}
+      />
+    </section>
+  );
+}
+
+/** Settings (screen D4): key, model, reminder, export and import. Sync arrives with #28. */
 export function SettingsScreen(props: SettingsScreenProps) {
+  const [preferences, setPreferences] = useState<PreferencesView | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    call('preferences:get', null).then(
+      (loaded) => {
+        if (live) setPreferences(loaded);
+      },
+      (caught: unknown) => {
+        if (live) setProblem(messageOf(caught));
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  /** Shows the change at once; the answer of the main process then has the last word. */
+  const save = (shown: PreferencesView, request: Promise<PreferencesView>) => {
+    const before = preferences;
+    setProblem(null);
+    setPreferences(shown);
+    request.then(setPreferences, (caught: unknown) => {
+      setPreferences(before);
+      setProblem(messageOf(caught));
+    });
+  };
+
   return (
     <div className="settings">
-      <ApiKeySection {...props} />
+      <ApiKeySection keyStatus={props.keyStatus} onKeyChanged={props.onKeyChanged} />
+      {problem && (
+        <p className="notice warning" role="alert">
+          <WarningIcon />
+          {problem}
+        </p>
+      )}
+      {preferences && (
+        <>
+          <ModelSection
+            preferences={preferences}
+            onChange={(model) => {
+              save({ ...preferences, draftModel: model }, call('preferences:setModel', { model }));
+            }}
+          />
+          <ReminderSection
+            reminder={preferences.reminder}
+            onChange={(reminder) => {
+              save({ ...preferences, reminder }, call('preferences:setReminder', reminder));
+            }}
+          />
+        </>
+      )}
+      <TransferSection collections={props.collections} onImported={props.onImported} />
     </div>
   );
 }

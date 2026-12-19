@@ -5,6 +5,7 @@ import {
   ClaudeError,
   draftCards,
   getCollection,
+  getDevicePreferences,
   MAX_DRAFT_IMAGES,
   MAX_DRAFT_SCREENSHOTS,
   RecordNotFoundError,
@@ -73,6 +74,8 @@ export function createDrafter(services: {
           // The generation profile of the collection goes in every request (F4).
           profile: collection.generationProfile,
           settings: job.settings,
+          // The model chosen in Settings on this device (F1).
+          model: getDevicePreferences(context).draftModel,
           images: job.images.slice(0, MAX_DRAFT_IMAGES).map(({ id, image }) => ({
             id,
             mediaType: image.mediaType,

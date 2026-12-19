@@ -202,12 +202,21 @@ function storeImport(context: DbContext, file: ExportFile): CollectionImportResu
         .run();
     }
 
-    for (const log of file.reviewLogs ?? []) {
+    // Reviews at the same instant are replayed in id order. New ids made in the same millisecond
+    // are not ordered, so the logs are sorted as the file orders them and get the new ids sorted.
+    const logs = [...(file.reviewLogs ?? [])].sort(
+      (a, b) =>
+        Date.parse(a.reviewedAt) - Date.parse(b.reviewedAt) ||
+        (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+    );
+    const logIds = logs.map(() => context.ids.next('reviewLog')).sort();
+    for (const [index, log] of logs.entries()) {
       const cardId = cardIds.get(log.cardId);
-      if (!cardId) continue;
+      const id = logIds[index];
+      if (!cardId || id === undefined) continue;
       tx.insert(reviewLogs)
         .values({
-          id: context.ids.next('reviewLog'),
+          id,
           cardId,
           rating: log.rating,
           reviewedAt: log.reviewedAt,
