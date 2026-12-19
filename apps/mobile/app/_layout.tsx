@@ -30,6 +30,18 @@ export default function RootLayout() {
             options={{ headerShown: true, title: 'Generation profile', headerShadowVisible: false }}
           />
           <Stack.Screen
+            name="browser"
+            options={{ headerShown: true, title: 'Browser', headerShadowVisible: false }}
+          />
+          <Stack.Screen
+            name="capture-review"
+            options={{ headerShown: true, title: 'Review capture', headerShadowVisible: false }}
+          />
+          <Stack.Screen
+            name="drafts/[captureId]"
+            options={{ headerShown: true, title: 'Drafts', headerShadowVisible: false }}
+          />
+          <Stack.Screen
             name="collection/[id]/card/[cardId]"
             options={{ headerShown: true, title: 'Edit card', headerShadowVisible: false }}
           />

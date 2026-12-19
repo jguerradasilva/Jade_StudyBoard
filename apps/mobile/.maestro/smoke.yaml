@@ -21,6 +21,12 @@ appId: io.github.jguerradasilva.jadeflashcards
 - back
 - back
 - tapOn: 'New import'
-- assertVisible: 'Draft cards from a page or from text'
+- assertVisible: 'Generation profile'
+- tapOn: 'Paste text'
+- tapOn: 'Text to draft from'
+- inputText: 'A review log records the rating you gave and the time of the review. Rating a card Again sends it back to a short relearning step before it returns.'
+- tapOn: 'Continue'
+- assertVisible: 'Review capture'
+- back
 - tapOn: 'Settings'
 - assertVisible: 'Jade Flashcards'

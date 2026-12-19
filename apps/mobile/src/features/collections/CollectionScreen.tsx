@@ -39,14 +39,17 @@ function readCollection(context: DbContext, id: string, query: string) {
 
 export function CollectionScreen() {
   const context = useDatabase();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, saved } = useLocalSearchParams<{ id: string; saved?: string }>();
   const [query, setQuery] = useState('');
   const read = useCallback((db: DbContext) => readCollection(db, id, query), [id, query]);
   const { value, refresh } = useCoreQuery(read);
   const [panel, setPanel] = useState<Panel>('none');
   const [name, setName] = useState('');
   const [withReviews, setWithReviews] = useState(true);
-  const [notice, setNotice] = useState<string | null>(null);
+  // Coming from the drafts: how many cards were just saved here.
+  const [notice, setNotice] = useState<string | null>(() =>
+    saved === undefined ? null : `Saved ${plural(Number(saved), 'card', 'cards')}.`,
+  );
   const [importIssues, setImportIssues] = useState<string[]>([]);
   const action = useAction();
 

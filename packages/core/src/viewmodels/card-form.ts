@@ -15,7 +15,11 @@ export interface CardForm {
 }
 
 export function formOf(entry: CollectionCard): CardForm {
-  const { card } = entry;
+  return formOfCard(entry.card);
+}
+
+/** The working copy for the content of a card or of a draft. */
+export function formOfCard(card: DraftCard): CardForm {
   return {
     question: card.question,
     options: card.options.map((option) => ({ id: option.id, text: option.text })),

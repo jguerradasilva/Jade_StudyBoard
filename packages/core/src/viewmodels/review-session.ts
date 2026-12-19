@@ -108,11 +108,13 @@ export function createReviewSession(options: ReviewSessionOptions): ReviewSessio
     listDueCards(context, { collectionId: options.collectionId, dayEnd: options.dayEnd() });
 
   /** The state for a card that was just put on screen, or for an empty queue. */
-  function show(skipCardId?: string): ReviewState {
+  function show(skipCardId?: string, firstCardId?: string): ReviewState {
     const due = queue();
     // After a rating, another card goes first when there is one, even if the same card is due.
+    // An edited card on screen goes first again.
     const ordered = [
-      ...due.filter((entry) => entry.cardId !== skipCardId),
+      ...due.filter((entry) => entry.cardId === firstCardId),
+      ...due.filter((entry) => entry.cardId !== skipCardId && entry.cardId !== firstCardId),
       ...due.filter((entry) => entry.cardId === skipCardId),
     ];
     current = null;
@@ -215,12 +217,14 @@ export function createReviewSession(options: ReviewSessionOptions): ReviewSessio
 
     refresh() {
       const state = store.getState();
-      // A card that is on screen stays there as long as it still exists.
-      if (current && state.phase !== 'done' && getCard(context, current.id)) {
+      // A card that is on screen stays there as long as it exists as it was shown. An edited
+      // card is shown again, so the answer is graded against what it says now.
+      const stored = current ? getCard(context, current.id) : null;
+      if (current && state.phase !== 'done' && stored?.updatedAt === current.updatedAt) {
         store.set({ ...state, remaining: queue().length });
         return;
       }
-      store.set(show());
+      store.set(show(undefined, state.phase === 'done' ? undefined : stored?.id));
     },
   };
 }

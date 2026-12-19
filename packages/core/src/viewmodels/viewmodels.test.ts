@@ -279,12 +279,19 @@ describe('review session', () => {
     expect(session.getState().card?.question).toBe('Added later?');
   });
 
-  it('moves on when the card on screen is deleted, and keeps it when it is only edited', () => {
+  it('moves on when the card on screen is deleted, and shows it again when it is edited', () => {
     const { session, context } = reviewSetup(['First?', 'Second?']);
     const firstId = session.getState().card?.id ?? '';
-    updateCard(context, firstId, content('First, edited?'));
     session.refresh();
     expect(session.getState().card?.id).toBe(firstId);
+    session.selectOption('a');
+    updateCard(context, firstId, content('First, edited?'));
+    session.refresh();
+    expect(session.getState()).toMatchObject({
+      phase: 'question',
+      selectedOptionId: null,
+      card: { id: firstId, question: 'First, edited?' },
+    });
 
     session.selectOption('a');
     deleteCard(context, firstId);

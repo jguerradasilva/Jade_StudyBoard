@@ -8,7 +8,9 @@ import {
   sliceTile,
   visiblePart,
 } from './geometry';
-import { browserUserAgent, isAllowedCaptureNavigation, isWebUrl, toWebUrl } from './web-url';
+import { isAllowedCaptureNavigation, isWebUrl, toWebUrl } from '@jade/core';
+
+import { browserUserAgent } from './web-url';
 
 describe('isWebUrl', () => {
   it('accepts http and https and nothing else', () => {

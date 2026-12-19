@@ -1,22 +1,22 @@
 // The files the user saves and opens (F17): an export goes to the share sheet, where the user
 // picks Drive, Files or an app; an import comes from the system file picker.
-import { File, Paths } from 'expo-file-system';
+import { Directory, File, Paths } from 'expo-file-system';
 import { shareAsync } from 'expo-sharing';
 
 const JSON_TYPE = 'application/json';
 
-/** Writes the text to a file of the app's cache and offers it in the share sheet. */
+/**
+ * Writes the text to a file of the app's cache and offers it in the share sheet. The file stays
+ * until the next export, as the receiving app may read it after the sheet closes.
+ */
 export async function shareTextFile(fileName: string, text: string): Promise<void> {
-  const file = new File(Paths.cache, fileName);
-  if (file.exists) file.delete();
+  const folder = new Directory(Paths.cache, 'exports');
+  if (folder.exists) folder.delete();
+  folder.create();
+  const file = new File(folder, fileName);
   file.create();
   await file.write(text);
-  try {
-    await shareAsync(file.uri, { mimeType: JSON_TYPE, dialogTitle: fileName });
-  } finally {
-    // The share sheet has its own copy once it returns.
-    if (file.exists) file.delete();
-  }
+  await shareAsync(file.uri, { mimeType: JSON_TYPE, dialogTitle: fileName });
 }
 
 export type OpenedFile = { ok: true; text: string } | { ok: false; tooLarge: true };
