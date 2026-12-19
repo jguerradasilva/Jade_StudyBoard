@@ -1,18 +1,27 @@
 // Settings: the key's status, Test and Replace (F1).
+import { PROVIDER_NAMES, type Provider } from '@jade/core';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { createClaudeApi } from '../../platform/claude';
-import { keyVault } from '../../platform/key-vault';
+import { useDatabase } from '../../db/DatabaseProvider';
 import { COLORS, common, MIN_TOUCH_TARGET, RADII, SPACING } from '../../ui/theme';
 import { ApiKeyForm } from './ApiKeyForm';
 import { testStoredKey, type KeyResult } from './key-check';
-import { useHasApiKey } from './useApiKey';
+import { keyServices, useHasApiKey } from './useApiKey';
 import { useT } from '../../i18n';
 
-export function ApiKeySection() {
+export function ApiKeySection({
+  provider,
+  onChanged,
+}: {
+  /** Whose key this section is about (ADR 028). */
+  provider: Provider;
+  /** A key was stored: what depends on it can be read again. */
+  onChanged: () => void;
+}) {
   const text = useT();
-  const { hasKey, refresh } = useHasApiKey();
+  const context = useDatabase();
+  const { hasKey, refresh } = useHasApiKey(provider);
   const [replacing, setReplacing] = useState(false);
   const [testing, setTesting] = useState(false);
   const [result, setResult] = useState<KeyResult | null>(null);
@@ -21,7 +30,7 @@ export function ApiKeySection() {
     setTesting(true);
     setResult(null);
     try {
-      setResult(await testStoredKey({ vault: keyVault, createClaudeApi }));
+      setResult(await testStoredKey(keyServices(context, provider)));
     } finally {
       setTesting(false);
     }
@@ -30,11 +39,12 @@ export function ApiKeySection() {
   return (
     <View style={common.card}>
       <Text style={common.heading} accessibilityRole="header">
-        {text.apiKey.title}
+        {text.apiKey.title(PROVIDER_NAMES[provider].company)}
       </Text>
       <Text style={common.muted}>{hasKey === true ? text.apiKey.stored : text.apiKey.missing}</Text>
       {replacing ? (
         <ApiKeyForm
+          provider={provider}
           submitLabel={text.apiKey.verifySave}
           onCancel={() => {
             setReplacing(false);
@@ -43,6 +53,7 @@ export function ApiKeySection() {
             setReplacing(false);
             setResult({ ok: true });
             refresh();
+            onChanged();
           }}
         />
       ) : (

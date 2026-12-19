@@ -4,6 +4,7 @@
 // check and the tutor keep every check they have with the API. Nothing here reaches the network.
 import type { CallOptions, ClaudeApi, MessageRequest, MessageResponse } from './api';
 import { ClaudeError } from './errors';
+import { CHAT_MODELS } from './providers';
 
 /** What the user copies into the chat. */
 export interface ChatPrompt {
@@ -21,8 +22,8 @@ export interface ChatPrompt {
  */
 export type ChatRelay = (prompt: ChatPrompt, options: CallOptions) => Promise<string>;
 
-/** The model name recorded for an answer that came through the chat. */
-export const CHAT_MODEL = 'claude-chat';
+/** The model name recorded for an answer that came through the Claude chat. */
+export const CHAT_MODEL = CHAT_MODELS.anthropic;
 
 const SEPARATOR = '\n\n---\n\n';
 
@@ -78,8 +79,11 @@ export function readChatAnswer(text: string, schema?: Record<string, unknown>): 
   return null;
 }
 
-/** A Claude client that asks the user to carry each request to the chat and the answer back. */
-export function createChatClaudeApi(relay: ChatRelay): ClaudeApi {
+/**
+ * A client that asks the user to carry each request to a chat and the answer back. `model` is
+ * the name recorded for the answer: the chat of the provider chosen on this device (ADR 028).
+ */
+export function createChatClaudeApi(relay: ChatRelay, model: string = CHAT_MODEL): ClaudeApi {
   return {
     async createMessage(request, options = {}): Promise<MessageResponse> {
       if (options.signal?.aborted) throw new ClaudeError('cancelled');
@@ -87,7 +91,7 @@ export function createChatClaudeApi(relay: ChatRelay): ClaudeApi {
       const text = readChatAnswer(answer, request.output_config.format.schema);
       if (text === null) throw new ClaudeError('invalid-response');
       return {
-        model: CHAT_MODEL,
+        model,
         stopReason: 'end_turn',
         refusalCategory: null,
         text,

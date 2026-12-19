@@ -6,8 +6,13 @@ import { createCollection } from '../db/repositories/collections';
 import { DEFAULT_GENERATION_PROFILE } from '../schema/profile';
 import { createTestDatabase } from '../testing/db';
 import {
+  activeModel,
+  adoptSuggestedModel,
   DEFAULT_REMINDER,
+  draftViaLabels,
   getDevicePreferences,
+  setProvider,
+  setProviderModel,
   setDraftModel,
   setDraftVia,
   interfaceLanguage,
@@ -53,8 +58,51 @@ describe('device preferences', () => {
       draftVia: 'api',
       language: null,
       reminder: DEFAULT_REMINDER,
+      provider: 'anthropic',
+      providerModels: { openai: null, gemini: null },
     });
     expect(DEFAULT_REMINDER.enabled).toBe(false);
+  });
+
+  it('keeps the provider and one model for each listed provider (ADR 028)', () => {
+    const { context } = createTestDatabase();
+    expect(activeModel(getDevicePreferences(context))).toBe(DEFAULT_DRAFT_MODEL);
+    expect(setProvider(context, 'openai').provider).toBe('openai');
+    // Nothing is guessed: until the user picks from the provider's list there is no model.
+    expect(activeModel(getDevicePreferences(context))).toBeNull();
+    setProviderModel(context, 'openai', 'gpt-5.2');
+    setProviderModel(context, 'gemini', 'gemini-2.5-pro');
+    expect(activeModel(getDevicePreferences(context))).toBe('gpt-5.2');
+    expect(activeModel(setProvider(context, 'gemini'))).toBe('gemini-2.5-pro');
+    // Coming back to Claude finds its model as it was.
+    expect(activeModel(setProvider(context, 'anthropic'))).toBe(DEFAULT_DRAFT_MODEL);
+
+    expect(() => setProvider(context, 'somebody-else')).toThrow();
+    expect(() => setProviderModel(context, 'anthropic', 'gpt-5.2')).toThrow();
+    expect(() => setProviderModel(context, 'openai', '../models?x=1')).toThrow();
+    expect(getDevicePreferences(context).providerModels).toEqual({
+      openai: 'gpt-5.2',
+      gemini: 'gemini-2.5-pro',
+    });
+  });
+
+  it('starts with the suggested model and never replaces a choice', () => {
+    const { context } = createTestDatabase();
+    const listed = ['gpt-5.2-mini', 'gpt-5.2'];
+    expect(adoptSuggestedModel(context, 'openai', []).providerModels.openai).toBeNull();
+    expect(adoptSuggestedModel(context, 'openai', listed).providerModels.openai).toBe('gpt-5.2');
+    setProviderModel(context, 'openai', 'gpt-5.2-mini');
+    expect(adoptSuggestedModel(context, 'openai', listed).providerModels.openai).toBe(
+      'gpt-5.2-mini',
+    );
+  });
+
+  it('names the ways to ask after the chosen provider', () => {
+    expect(draftViaLabels()).toEqual(draftViaLabels('anthropic'));
+    expect(draftViaLabels('anthropic').api).toContain('Anthropic');
+    expect(draftViaLabels('openai').api).toContain('OpenAI');
+    expect(draftViaLabels('openai').chat).toContain('ChatGPT');
+    expect(draftViaLabels('gemini').chat).toContain('Gemini');
   });
 
   it('keeps a model from the tested list and refuses any other', () => {

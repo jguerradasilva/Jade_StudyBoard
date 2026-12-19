@@ -1,5 +1,6 @@
 // Key entry: masked, checked with the API before it is stored (F1). The key goes from this field
 // to the Keystore and to the API, and nowhere else.
+import { PROVIDER_NAMES, type Provider } from '@jade/core';
 import { useState } from 'react';
 import {
   ActivityIndicator,
@@ -11,24 +12,27 @@ import {
   View,
 } from 'react-native';
 
-import { createClaudeApi } from '../../platform/claude';
-import { keyVault } from '../../platform/key-vault';
+import { useDatabase } from '../../db/DatabaseProvider';
 import { COLORS, common, MIN_TOUCH_TARGET, RADII, SPACING } from '../../ui/theme';
 import { saveKey } from './key-check';
+import { keyServices } from './useApiKey';
 import { useT } from '../../i18n';
 
-const CREATE_KEY_URL = 'https://console.anthropic.com/settings/keys';
-
 export function ApiKeyForm({
+  provider,
   submitLabel,
   onSaved,
   onCancel,
 }: {
+  /** Whose key is typed here (ADR 028). */
+  provider: Provider;
   submitLabel: string;
   onSaved: () => void;
   onCancel?: () => void;
 }) {
   const text = useT();
+  const context = useDatabase();
+  const names = PROVIDER_NAMES[provider];
   const [input, setInput] = useState('');
   const [checking, setChecking] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -38,7 +42,7 @@ export function ApiKeyForm({
     setChecking(true);
     setProblem(null);
     try {
-      const result = await saveKey(input, { vault: keyVault, createClaudeApi });
+      const result = await saveKey(input, keyServices(context, provider));
       if (result.ok) {
         setInput('');
         onSaved();
@@ -55,8 +59,8 @@ export function ApiKeyForm({
   return (
     <View style={styles.form}>
       <TextInput
-        accessibilityLabel={text.apiKey.fieldLabel}
-        placeholder="sk-ant-…"
+        accessibilityLabel={text.apiKey.fieldLabel(names.company)}
+        placeholder={names.keyHint}
         placeholderTextColor={COLORS.muted}
         value={input}
         onChangeText={setInput}
@@ -104,10 +108,10 @@ export function ApiKeyForm({
       )}
       <Pressable
         accessibilityRole="link"
-        onPress={() => void Linking.openURL(CREATE_KEY_URL)}
+        onPress={() => void Linking.openURL(names.keyPage).catch(() => undefined)}
         style={styles.secondary}
       >
-        <Text style={styles.link}>{text.apiKey.createKey}</Text>
+        <Text style={styles.link}>{text.apiKey.createKey(names.company)}</Text>
       </Pressable>
     </View>
   );

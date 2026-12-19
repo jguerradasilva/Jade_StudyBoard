@@ -1,6 +1,7 @@
 // The chat mode (ADR 022): while a request waits for the Claude chat, this sheet hands the prompt
 // to the Claude app (or anything that takes text: "Copy" is in the share sheet) and takes
 // Claude's answer back. The request itself waits in core's drafter.
+import { getDevicePreferences, PROVIDER_NAMES } from '@jade/core';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Linking, Modal, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,10 +11,8 @@ import { Button, Field } from '../../ui/controls';
 import { COLORS, common, SPACING } from '../../ui/theme';
 import { useT } from '../../i18n';
 
-const CLAUDE_CHAT = 'https://claude.ai/new';
-
 export function ChatPromptSheet() {
-  const { chat, drafter } = useAppData();
+  const { chat, drafter, context } = useAppData();
   const { pending } = useSyncExternalStore(chat.subscribe, chat.getState);
   const insets = useSafeAreaInsets();
   const text = useT();
@@ -28,6 +27,8 @@ export function ChatPromptSheet() {
   }, [pending?.id]);
 
   if (!pending) return null;
+  // The chat of the provider chosen in Settings (ADR 028).
+  const { assistant, chatPage } = PROVIDER_NAMES[getDevicePreferences(context).provider];
 
   const share = async () => {
     try {
@@ -51,25 +52,25 @@ export function ChatPromptSheet() {
         keyboardShouldPersistTaps="handled"
       >
         <Text style={common.title} accessibilityRole="header">
-          {text.chat.title}
+          {text.chat.title(assistant)}
         </Text>
         <View style={common.card}>
-          <Text style={common.body}>{text.chat.shareStep}</Text>
+          <Text style={common.body}>{text.chat.shareStep(assistant)}</Text>
           <Button
             label={shared ? text.chat.shared : text.chat.share}
             kind="primary"
             onPress={() => void share()}
           />
           <Button
-            label={text.chat.openClaude}
-            onPress={() => void Linking.openURL(CLAUDE_CHAT).catch(() => undefined)}
+            label={text.chat.openSite(assistant)}
+            onPress={() => void Linking.openURL(chatPage).catch(() => undefined)}
           />
-          <Text style={common.body}>{text.chat.pasteStep}</Text>
+          <Text style={common.body}>{text.chat.pasteStep(assistant)}</Text>
           {pending.leftOutImages > 0 && (
             <Text style={styles.warning}>{text.chat.imagesLeftOut(pending.leftOutImages)}</Text>
           )}
           <Field
-            label={text.chat.answer}
+            label={text.chat.answer(assistant)}
             placeholder={text.chat.answerPlaceholder}
             multiline
             numberOfLines={8}

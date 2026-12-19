@@ -50,4 +50,5 @@ First ADRs to write: 001 build strategy (D16, D17), 002 monorepo and core bounda
 | [025](025-mvp-4-study-suite.md) | MVP 4: Jade StudyBoard, a study suite around the cards | accepted |
 | [026](026-study-records.md) | Study records: notes, events, notebook pages and session logs | accepted |
 | [027](027-exam-simulation.md) | Exam simulation | accepted |
+| [028](028-model-providers.md) | Model providers: OpenAI and Gemini next to Claude | accepted |
 | [029](029-notebook-ink.md) | Notebook pages: text and ink on one sheet | accepted |

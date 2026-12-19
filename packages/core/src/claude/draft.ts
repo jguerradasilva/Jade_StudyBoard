@@ -47,7 +47,8 @@ export interface DraftInput {
   images?: readonly DraftImage[];
   /** Screenshots of the page (F7), in page order, already sized by the app. */
   screenshots?: readonly DraftScreenshot[];
-  model?: DraftModel;
+  /** A model id of the provider that `api` reaches. Without it, the default Claude model. */
+  model?: string;
   effort?: Effort;
   /** Also send navigation, footer and other page furniture. Off by default. */
   includeChrome?: boolean;

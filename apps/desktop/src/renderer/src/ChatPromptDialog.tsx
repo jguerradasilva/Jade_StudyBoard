@@ -3,7 +3,9 @@
 // this window only carries text across.
 import { useEffect, useId, useRef, useState } from 'react';
 
-import type { IpcEvents } from '../../shared/ipc';
+import { PROVIDER_NAMES } from '@jade/core';
+
+import { CHAT_LINKS, type IpcEvents } from '../../shared/ipc';
 import { call, messageOf } from './api';
 import { CheckIcon, WarningIcon } from './icons';
 import { t } from './i18n';
@@ -56,6 +58,8 @@ export function ChatPromptDialog({
   }, []);
 
   const m = t().chat;
+  // The chat of the provider chosen in Settings (ADR 028).
+  const { assistant } = PROVIDER_NAMES[pending.provider];
 
   const copy = async () => {
     try {
@@ -94,7 +98,7 @@ export function ChatPromptDialog({
           if (event.key === 'Escape') cancel();
         }}
       >
-        <h2 id={titleId}>{m.title}</h2>
+        <h2 id={titleId}>{m.title(assistant)}</h2>
         <ol className="chat-steps">
           <li>
             <span>{m.copyStep}</span>
@@ -109,7 +113,7 @@ export function ChatPromptDialog({
             {copied && <CheckIcon />}
           </li>
           <li>
-            <span>{m.pasteStep}</span>
+            <span>{m.pasteStep(assistant)}</span>
             {onOpenHere && (
               <button type="button" className="button" onClick={onOpenHere}>
                 {m.openHere}
@@ -119,14 +123,16 @@ export function ChatPromptDialog({
               type="button"
               className="button"
               onClick={() =>
-                void call('links:open', { link: 'claude-chat' }).catch(() => undefined)
+                void call('links:open', { link: CHAT_LINKS[pending.provider] }).catch(
+                  () => undefined,
+                )
               }
             >
-              {m.openClaude}
+              {m.openSite(assistant)}
             </button>
           </li>
           <li>
-            <label htmlFor={answerId}>{m.answerStep}</label>
+            <label htmlFor={answerId}>{m.answerStep(assistant)}</label>
           </li>
         </ol>
         {pending.leftOutImages > 0 && (

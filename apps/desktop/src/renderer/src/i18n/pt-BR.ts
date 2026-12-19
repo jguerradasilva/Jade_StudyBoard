@@ -44,30 +44,34 @@ export const ptBR: DesktopMessages = {
     verifying: 'Verificando…',
   },
   setup: {
-    title: 'Conecte sua chave da API da Anthropic',
-    lead: 'O Jade cria cards com o Claude usando a sua própria chave. Você paga à Anthropic diretamente pelo que usar.',
+    title: (company) => `Conecte sua chave de API (${company})`,
+    lead: (assistant, company) =>
+      `O Jade cria cards com o ${assistant} usando a sua própria chave. O que você usar é pago diretamente a: ${company}.`,
     verifyContinue: 'Verificar e continuar',
     testCall: 'Uma pequena chamada de teste confere a chave antes de salvá-la.',
     howToCreate: 'Como criar uma chave',
     inVault: 'Guardada só neste computador, no cofre de senhas do sistema.',
     noVault:
       'Este sistema não tem cofre de senhas, então a chave fica guardada só até você fechar o app.',
-    noServer: 'Sem conta e sem servidor do Jade: os pedidos vão direto para a Anthropic.',
+    noServer: (company) =>
+      `Sem conta e sem servidor do Jade: os pedidos vão direto para a API (${company}).`,
     neverExported: 'Nunca entra em exportações, backups nem no arquivo de sincronização.',
-    noKeyHint:
-      'Não tem chave da API? Use a sua assinatura do Claude: o Jade dá um prompt para você colar no chat do Claude, e você cola a resposta do Claude de volta.',
-    useChat: 'Usar o chat do Claude',
+    noKeyHint: (assistant) =>
+      `Não tem chave de API? Use a sua assinatura do ${assistant}: o Jade dá um prompt para você colar no chat do ${assistant}, e você cola a resposta de volta.`,
+    useChat: (assistant) => `Usar o chat do ${assistant}`,
+    otherProviders:
+      'Prefere o ChatGPT ou o Gemini? Escolha “Configurar depois” e selecione o provedor em Configurações.',
     later: 'Configurar depois',
   },
   chat: {
-    title: 'Pergunte ao Claude no chat',
+    title: (assistant) => `Pergunte ao ${assistant} no chat`,
     copyStep: 'Copie o prompt.',
     copied: 'Copiado',
     copyPrompt: 'Copiar prompt',
-    pasteStep: 'Cole-o numa conversa nova com o Claude e envie.',
-    openClaude: 'Abrir claude.ai',
+    pasteStep: (assistant) => `Cole-o numa conversa nova com o ${assistant} e envie.`,
+    openSite: (assistant) => `Abrir o ${assistant}`,
     openHere: 'Abrir o chat aqui',
-    answerStep: 'Copie a resposta inteira do Claude e cole aqui.',
+    answerStep: (assistant) => `Copie a resposta inteira do ${assistant} e cole aqui.`,
     imagesLeftOut: (n) =>
       n === 1
         ? '1 imagem ficou de fora: o modo chat envia só texto.'
@@ -138,18 +142,34 @@ export const ptBR: DesktopMessages = {
     lastSync: (when, message) => `Última sincronização ${when}. ${message}`,
     otherDevices: 'Outros aparelhos:',
     deviceWrote: (when) => `, gravou ${when}`,
-    keyTitle: 'Chave da API da Anthropic',
+    keyTitle: (company) => `Chave de API (${company})`,
+    howToCreateKey: 'Como criar uma chave',
     verifySave: 'Verificar e salvar',
     testing: 'Testando…',
     testKey: 'Testar chave',
     replaceKey: 'Trocar chave',
     addKey: 'Adicionar chave',
     keyWorks: 'A chave funciona.',
-    viaTitle: 'Como o Jade pergunta ao Claude',
-    viaChat:
-      'Em cada pedido o Jade mostra um prompt: cole-o numa conversa com o Claude e depois cole de volta a resposta do Claude. Sem chave da API e sem custo além do seu plano do Claude. Imagens e capturas de tela ficam de fora.',
-    viaApi:
-      'O Jade envia cada pedido à API do Claude com a sua chave. Você paga à Anthropic pelo que usar.',
+    providerTitle: 'Assistente de IA',
+    providerLead:
+      'Quem cria cards, revisa rascunhos e explica respostas neste computador. Cada um tem a sua própria chave.',
+    providerChoice: (assistant, company) => `${assistant} (${company})`,
+    viaTitle: (assistant) => `Como o Jade pergunta ao ${assistant}`,
+    viaChat: (assistant) =>
+      `Em cada pedido o Jade mostra um prompt: cole-o numa conversa com o ${assistant} e depois cole a resposta de volta. Sem chave de API e sem custo além do seu plano do ${assistant}. Imagens e capturas de tela ficam de fora.`,
+    viaApi: (company) =>
+      `O Jade envia cada pedido à API (${company}) com a sua chave. O que você usar é pago diretamente a: ${company}.`,
+    listedModelLead: (company) =>
+      `O modelo (${company}) que cria cards neste computador, entre os que a sua chave pode usar.`,
+    modelNow: (model) => `Modelo em uso: ${model}`,
+    modelNone: 'Nenhum modelo escolhido ainda.',
+    modelNeedsKey: 'Adicione a sua chave primeiro: a lista de modelos vem dela.',
+    chooseModel: 'Escolher outro modelo',
+    loadingModels: 'Carregando modelos…',
+    modelSelect: 'Modelo',
+    noModels: 'O provedor não listou nenhum modelo que crie cards para esta chave.',
+    modelUntested:
+      'Os prompts dos cards são testados com o Claude. Outros modelos podem segui-los com menos rigor: leia os rascunhos antes de guardar.',
     modelTitle: 'Modelo',
     modelLead: 'O modelo que cria os cards neste computador.',
     modelLegend: 'Modelo para criar cards',
@@ -271,7 +291,7 @@ export const ptBR: DesktopMessages = {
       `1–${String(n)} seleciona opções · Enter confere · Espaço mostra a resposta · depois 1–4 avalia`,
     hintOne: (n) =>
       `1–${String(n)} escolhe uma opção · Espaço mostra a resposta · depois 1–4 avalia`,
-    tutorTitle: 'Pergunta ao Claude. Um pedido com a sua chave da API.',
+    tutorTitle: 'Pergunta ao assistente de IA. Um pedido.',
     tutorAsking: 'Perguntando ao tutor…',
     tutorAsk: 'Por que minha resposta está errada?',
     tutor: 'Tutor',
@@ -378,7 +398,7 @@ export const ptBR: DesktopMessages = {
     cards: 'Cards',
     perCard: 'Opções por card',
     needsKey:
-      'Para criar cards é preciso a sua chave da API da Anthropic, ou o chat do Claude escolhido em Configurações.',
+      'Para criar cards é preciso uma chave de API, ou o modo chat escolhido em Configurações.',
     openSettings: 'Abrir Configurações',
     drafting: 'Criando…',
     draft: (n) => `Criar ${count(n, 'card', 'cards')}`,
@@ -430,8 +450,7 @@ export const ptBR: DesktopMessages = {
     pastedText: 'Texto colado',
     count: (n) => count(n, 'rascunho', 'rascunhos'),
     notSaved: ' · nada é salvo até você aprovar',
-    checkTitle:
-      'Pede ao Claude para procurar rascunhos fracos. Mais um pedido com a sua chave da API.',
+    checkTitle: 'Pede ao assistente de IA para procurar rascunhos fracos. Mais um pedido.',
     checking: 'Revisando…',
     check: 'Revisar qualidade',
     regenerateAll: 'Refazer todos',
@@ -656,6 +675,7 @@ export const ptBR: DesktopMessages = {
     inkFull:
       'Esta página já tem toda a tinta que cabe em uma página. Crie outra página para continuar desenhando.',
     saved: 'Salvo',
+    notSaved: 'Ainda não salvo. Tentando de novo…',
     deletePage: 'Excluir página',
     deleteTitle: 'Excluir esta página?',
     deleteBody: 'O texto e a tinta são removidos de todos os aparelhos que sincronizam.',

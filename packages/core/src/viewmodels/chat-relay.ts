@@ -4,6 +4,7 @@
 import type { ChatPrompt, ChatRelay } from '../claude/chat';
 import { readChatAnswer } from '../claude/chat';
 import { ClaudeError } from '../claude/errors';
+import { PROVIDER_NAMES } from '../claude/providers';
 import { createStore, type ReadableStore } from './store';
 import { coreMessages } from '../i18n/index';
 
@@ -29,12 +30,18 @@ export interface ChatRelayQueue extends ReadableStore<ChatRelayState> {
   cancel: () => void;
 }
 
-/** What the user is told when the pasted text is not the asked JSON, in the active language. */
-export function chatAnswerUnreadable(): string {
-  return coreMessages().drafting.chatUnreadable;
+/**
+ * What the user is told when the pasted text is not the asked JSON, in the active language.
+ * `assistant` is the chat the prompt went to.
+ */
+export function chatAnswerUnreadable(
+  assistant: string = PROVIDER_NAMES.anthropic.assistant,
+): string {
+  return coreMessages().drafting.chatUnreadable(assistant);
 }
 
-export function createChatRelayQueue(): ChatRelayQueue {
+/** `assistant`: the name of the chat the user carries prompts to now (ADR 028). */
+export function createChatRelayQueue(options: { assistant?: () => string } = {}): ChatRelayQueue {
   const store = createStore<ChatRelayState>({ pending: null });
   let nextId = 1;
   let waiting: {
@@ -65,7 +72,7 @@ export function createChatRelayQueue(): ChatRelayQueue {
     answer: (text) => {
       if (!waiting) return { ok: false, message: coreMessages().drafting.noPromptWaiting };
       if (readChatAnswer(text, waiting.prompt.answerSchema) === null) {
-        return { ok: false, message: chatAnswerUnreadable() };
+        return { ok: false, message: chatAnswerUnreadable(options.assistant?.()) };
       }
       const { resolve } = waiting;
       finish();

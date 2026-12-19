@@ -105,12 +105,17 @@ describe('Notebook', () => {
     await page.getByRole('img', { name: 'Ink: 2 strokes' }).waitFor();
     expect(await text.inputValue()).toContain('Application, presentation, session.');
 
+    // Closing the window right after typing loses nothing: the last words are sent on the way.
+    await text.press('Control+End');
+    await page.keyboard.type(' Mnemonic: All People Seem To Need Data Processing.', { delay: 0 });
+
     // Still there after the app restarts, on the page the list opens first.
     await launched?.app.close();
     launched = null;
     const again = await start(true);
     await expect.poll(() => again.getByLabel('Page title').inputValue()).toBe('OSI model');
     await again.getByRole('img', { name: 'Ink: 2 strokes' }).waitFor();
+    expect(await again.getByLabel('Page text').inputValue()).toContain('Data Processing.');
 
     // An empty page goes without a question; one with content asks first.
     await again.getByRole('button', { name: /Untitled page/ }).click();

@@ -30,14 +30,41 @@ export const coreEn = {
     'nothing-to-draft':
       'The capture has almost no text and no images, so there is nothing to draft from.',
   } satisfies Record<ClaudeErrorKind, string> as Record<ClaudeErrorKind, string>,
+  /** The same failures for the other providers (ADR 028). `api` is who gives the key. */
+  apiErrors: {
+    'invalid-key': (api: string) =>
+      `The ${api} API key was not accepted. Check the key in Settings.`,
+    permission: (api: string) =>
+      `This ${api} API key is not allowed to do that. Check the key and the model in Settings.`,
+    billing: (api: string) =>
+      `The ${api} account has no credit or quota left. Check its billing page.`,
+    'rate-limit': (api: string) =>
+      `The rate limit of the ${api} API was reached. Wait a moment and try again.`,
+    unavailable: (api: string) =>
+      `The ${api} API is not available right now. Try again in a moment.`,
+    network: (api: string) => `Could not reach the ${api} API. Check the internet connection.`,
+    timeout: () => 'The request took too long and was stopped. Try again, or ask for fewer cards.',
+    cancelled: () => 'The request was cancelled.',
+    'bad-request': (api: string) => `The ${api} API did not accept the request.`,
+    refusal: () => 'The model declined to draft cards from this content.',
+    truncated: () => 'The answer was cut off before it was complete. Ask for fewer cards.',
+    'invalid-response': () => 'The answer could not be read as cards. Try again.',
+    'nothing-to-draft': () =>
+      'The capture has almost no text and no images, so there is nothing to draft from.',
+  } satisfies Record<ClaudeErrorKind, (api: string) => string> as Record<
+    ClaudeErrorKind,
+    (api: string) => string
+  >,
   drafting: {
     busy: 'A draft request is already running.',
-    noKey: 'Add your Anthropic API key in Settings, or choose the Claude chat there.',
+    noKeyFor: (api: string, assistant: string) =>
+      `Add your ${api} API key in Settings, or choose the ${assistant} chat there.`,
+    noModelFor: (api: string) => `Choose a model for ${api} in Settings.`,
     noUsableCards: 'The answer had no usable cards. Try again.',
     noDraftsToCheck: 'There are no drafts to check.',
     draftClosed: 'This draft is no longer open.',
-    chatUnreadable:
-      "This is not the answer that was asked for. Copy Claude's whole reply, with its JSON code block, and paste it again.",
+    chatUnreadable: (assistant: string) =>
+      `This is not the answer that was asked for. Copy the whole reply of ${assistant}, with its JSON code block, and paste it again.`,
     noPromptWaiting: 'No prompt is waiting for an answer.',
     chooseAnswerFirst: 'Choose an answer first.',
   },
@@ -122,8 +149,8 @@ export const coreEn = {
     } as Record<string, string>,
   },
   draftVia: {
-    api: 'Anthropic API key',
-    chat: 'Claude chat (copy and paste)',
+    api: (company: string) => `${company} API key`,
+    chat: (assistant: string) => `${assistant} chat (copy and paste)`,
   },
   importIssue: {
     file: 'File',

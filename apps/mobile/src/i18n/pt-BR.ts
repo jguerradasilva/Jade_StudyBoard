@@ -49,21 +49,23 @@ export const ptBR: MobileMessages = {
     hint: 'O idioma do app. O idioma dos seus cards é definido no perfil de cada coleção.',
   },
   apiKey: {
-    setupTitle: 'Conecte sua chave da API da Anthropic',
-    setupLead:
-      'O Jade StudyBoard cria cards com o Claude usando a sua própria chave. Revisar não precisa de chave.',
-    setupSafety:
-      'A chave fica no Keystore deste celular. Ela não é salva nos seus dados, não entra em backups, exportações nem no arquivo de sincronização, e só é enviada para a API da Anthropic.',
+    setupTitle: (company) => `Conecte sua chave de API (${company})`,
+    setupLead: (assistant) =>
+      `O Jade StudyBoard cria cards com o ${assistant} usando a sua própria chave. Revisar não precisa de chave.`,
+    setupSafety: (company) =>
+      `A chave fica no Keystore deste celular. Ela não é salva nos seus dados, não entra em backups, exportações nem no arquivo de sincronização, e só é enviada para a API (${company}).`,
     verifyContinue: 'Verificar e continuar',
-    noKeyHint:
-      'Não tem chave da API? Use a sua assinatura do Claude: o Jade dá um prompt para você compartilhar com o app do Claude, e você cola a resposta do Claude de volta.',
-    useChat: 'Usar o chat do Claude',
-    fieldLabel: 'Chave da API da Anthropic',
+    noKeyHint: (assistant) =>
+      `Não tem chave de API? Use a sua assinatura do ${assistant}: o Jade dá um prompt para você compartilhar com o app do ${assistant}, e você cola a resposta de volta.`,
+    useChat: (assistant) => `Usar o chat do ${assistant}`,
+    otherProviders:
+      'Prefere o ChatGPT ou o Gemini? Escolha “Depois” e selecione o assistente em Configurações.',
+    fieldLabel: (company) => `Chave de API (${company})`,
     cannotStore: 'A chave não pôde ser guardada neste celular.',
     checking: 'Verificando a chave',
-    createKey: 'Criar uma chave no Console da Anthropic',
+    createKey: (company) => `Criar uma chave de API (${company})`,
     noKeyStored: 'Não há chave da API neste celular.',
-    title: 'Chave da API da Anthropic',
+    title: (company) => `Chave de API (${company})`,
     stored: 'Guardada no Android Keystore deste celular. Fora dos backups.',
     missing: 'Ainda não há chave da API neste celular. Ela é necessária para criar cards.',
     verifySave: 'Verificar e salvar',
@@ -74,19 +76,19 @@ export const ptBR: MobileMessages = {
     works: '✓ A chave funciona.',
   },
   chat: {
-    title: 'Pergunte ao Claude no chat',
-    shareStep:
-      '1. Compartilhe o prompt com o app do Claude, ou escolha Copiar e cole-o numa conversa nova.',
+    title: (assistant) => `Pergunte ao ${assistant} no chat`,
+    shareStep: (assistant) =>
+      `1. Compartilhe o prompt com o app do ${assistant}, ou escolha Copiar e cole-o numa conversa nova.`,
     shared: 'Compartilhado',
     share: 'Compartilhar prompt',
     shareFailed: 'O prompt não pôde ser compartilhado. Tente de novo.',
-    openClaude: 'Abrir claude.ai',
-    pasteStep: '2. Copie a resposta inteira do Claude e cole abaixo.',
+    openSite: (assistant) => `Abrir o ${assistant} no navegador`,
+    pasteStep: (assistant) => `2. Copie a resposta inteira do ${assistant} e cole abaixo.`,
     imagesLeftOut: (n) =>
       n === 1
         ? '1 imagem ficou de fora: o modo chat envia só texto.'
         : `${String(n)} imagens ficaram de fora: o modo chat envia só texto.`,
-    answer: 'Resposta do Claude',
+    answer: (assistant) => `Resposta do ${assistant}`,
     answerPlaceholder: 'Cole a resposta aqui',
     useAnswer: 'Usar esta resposta',
   },
@@ -108,12 +110,26 @@ export const ptBR: MobileMessages = {
     stopSync: 'Parar de sincronizar',
     syncError:
       'A pasta de sincronização não pôde ser lida ou gravada. Confira se ela ainda existe, ou escolha-a de novo.',
-    viaTitle: 'Como o Jade pergunta ao Claude',
-    viaLegend: 'Perguntar ao Claude com',
-    viaChat:
-      'Em cada pedido o Jade dá um prompt para você compartilhar com o app do Claude; você cola a resposta de volta. Sem chave da API e sem custo além do seu plano do Claude. Imagens ficam de fora.',
-    viaApi:
-      'O Jade envia cada pedido à API do Claude com a sua chave. Você paga à Anthropic pelo que usar.',
+    providerTitle: 'Assistente de IA',
+    providerLegend: 'Quem responde neste celular',
+    providerLead:
+      'Cria cards, revisa rascunhos e explica respostas. Cada assistente tem a sua própria chave.',
+    viaTitle: (assistant) => `Como o Jade pergunta ao ${assistant}`,
+    viaLegend: (assistant) => `Perguntar ao ${assistant} com`,
+    viaChat: (assistant) =>
+      `Em cada pedido o Jade dá um prompt para você compartilhar com o app do ${assistant}; você cola a resposta de volta. Sem chave de API e sem custo além do seu plano do ${assistant}. Imagens ficam de fora.`,
+    viaApi: (company) =>
+      `O Jade envia cada pedido à API (${company}) com a sua chave. O que você usar é pago diretamente a: ${company}.`,
+    listedModelLead: (company) =>
+      `O modelo (${company}) que cria cards neste celular, entre os que a sua chave pode usar.`,
+    modelNow: (model) => `Modelo em uso: ${model}`,
+    modelNone: 'Nenhum modelo escolhido ainda.',
+    modelNeedsKey: 'Adicione a sua chave primeiro: a lista de modelos vem dela.',
+    chooseModel: 'Escolher outro modelo',
+    noModels: 'O provedor não listou nenhum modelo que crie cards para esta chave.',
+    modelsFailed: 'Não foi possível listar os modelos. Tente de novo.',
+    modelUntested:
+      'Os prompts dos cards são testados com o Claude. Outros modelos podem segui-los com menos rigor: leia os rascunhos antes de guardar.',
     modelTitle: 'Modelo',
     modelLead: 'Cria cards neste celular. Os seus outros aparelhos têm o próprio.',
     modelLegend: 'Modelo para criar cards',
@@ -306,7 +322,7 @@ export const ptBR: MobileMessages = {
     reload: 'Recarregar',
     firstCapture: (domain) => `Primeira captura de ${domain}`,
     consent:
-      'Capture só páginas que você tem permissão para estudar. O texto da página é enviado ao Claude para criar os cards.',
+      'Capture só páginas que você tem permissão para estudar. O texto da página é enviado ao assistente de IA que você escolheu, para criar os cards.',
     capture: 'Capturar',
     withScreenshot: 'Incluir uma captura de tela',
     withScreenshotLabel: 'Incluir uma captura de tela da área visível',
@@ -346,7 +362,7 @@ export const ptBR: MobileMessages = {
     saveDraft: 'Salvar rascunho',
     checkTitle: 'Conferir qualidade',
     checkLead:
-      'Pede ao Claude para procurar rascunhos fracos: duas respostas certas, uma opção implausível, uma resposta que a página não sustenta. Mais um pedido ao Claude.',
+      'Pede ao assistente de IA para procurar rascunhos fracos: duas respostas certas, uma opção implausível, uma resposta que a página não sustenta. Mais um pedido.',
     regenerateTitle: 'Gerar de novo',
     adjustment: 'O que mudar (opcional)',
     adjustmentPlaceholder: 'Por exemplo: perguntas mais difíceis, menos sobre datas',

@@ -49,21 +49,23 @@ export const en = {
     hint: 'The language of the app. The language of your cards is set in each collection’s profile.',
   },
   apiKey: {
-    setupTitle: 'Connect your Anthropic API key',
-    setupLead:
-      'Jade StudyBoard drafts cards with Claude using your own key. Reviewing needs no key.',
-    setupSafety:
-      'The key stays in this phone’s Keystore. It is not saved in your data, not included in backups, exports or the sync file, and is sent only to the Anthropic API.',
+    setupTitle: (company: string) => `Connect your ${company} API key`,
+    setupLead: (assistant: string) =>
+      `Jade StudyBoard drafts cards with ${assistant} using your own key. Reviewing needs no key.`,
+    setupSafety: (company: string) =>
+      `The key stays in this phone’s Keystore. It is not saved in your data, not included in backups, exports or the sync file, and is sent only to the ${company} API.`,
     verifyContinue: 'Verify & continue',
-    noKeyHint:
-      'No API key? Use your Claude subscription instead: Jade gives you a prompt to share with the Claude app, and you paste Claude’s answer back.',
-    useChat: 'Use the Claude chat instead',
-    fieldLabel: 'Anthropic API key',
+    noKeyHint: (assistant: string) =>
+      `No API key? Use your ${assistant} subscription instead: Jade gives you a prompt to share with the ${assistant} app, and you paste the answer back.`,
+    useChat: (assistant: string) => `Use the ${assistant} chat instead`,
+    otherProviders:
+      'Prefer ChatGPT or Gemini? Choose “Later”, then pick the assistant in Settings.',
+    fieldLabel: (company: string) => `${company} API key`,
     cannotStore: 'The key could not be stored on this phone.',
     checking: 'Checking the key',
-    createKey: 'Create a key in the Anthropic Console',
+    createKey: (company: string) => `Create a ${company} API key`,
     noKeyStored: 'There is no API key on this phone.',
-    title: 'Anthropic API key',
+    title: (company: string) => `${company} API key`,
     stored: 'Stored in the Android Keystore on this phone. Not in backups.',
     missing: 'No API key on this phone yet. Drafting cards needs one.',
     verifySave: 'Verify & save',
@@ -74,17 +76,17 @@ export const en = {
     works: '✓ The key works.',
   },
   chat: {
-    title: 'Ask Claude in the chat',
-    shareStep:
-      '1. Share the prompt to the Claude app, or choose Copy and paste it into a new chat.',
+    title: (assistant: string) => `Ask ${assistant} in the chat`,
+    shareStep: (assistant: string) =>
+      `1. Share the prompt to the ${assistant} app, or choose Copy and paste it into a new chat.`,
     shared: 'Shared',
     share: 'Share prompt',
     shareFailed: 'The prompt could not be shared. Try again.',
-    openClaude: 'Open claude.ai',
-    pasteStep: '2. Copy Claude’s whole reply and paste it below.',
+    openSite: (assistant: string) => `Open ${assistant} in the browser`,
+    pasteStep: (assistant: string) => `2. Copy the whole reply of ${assistant} and paste it below.`,
     imagesLeftOut: (n: number) =>
       `${count(n, 'image is', 'images are')} left out: the chat mode sends text only.`,
-    answer: 'Claude’s answer',
+    answer: (assistant: string) => `The answer of ${assistant}`,
     answerPlaceholder: 'Paste the reply here',
     useAnswer: 'Use this answer',
   },
@@ -106,12 +108,26 @@ export const en = {
     stopSync: 'Stop syncing',
     syncError:
       'The sync folder could not be read or written. Check that it still exists, or choose it again.',
-    viaTitle: 'How Jade asks Claude',
-    viaLegend: 'Ask Claude with',
-    viaChat:
-      'For each request Jade gives you a prompt to share with the Claude app; you paste the answer back. No API key and no cost beyond your Claude plan. Images are left out.',
-    viaApi:
-      'Jade sends each request to the Claude API with your key. You pay Anthropic for what you use.',
+    providerTitle: 'AI assistant',
+    providerLegend: 'Who answers on this phone',
+    providerLead:
+      'Drafts cards, checks drafts and explains answers. Each assistant has its own key.',
+    viaTitle: (assistant: string) => `How Jade asks ${assistant}`,
+    viaLegend: (assistant: string) => `Ask ${assistant} with`,
+    viaChat: (assistant: string) =>
+      `For each request Jade gives you a prompt to share with the ${assistant} app; you paste the answer back. No API key and no cost beyond your ${assistant} plan. Images are left out.`,
+    viaApi: (company: string) =>
+      `Jade sends each request to the ${company} API with your key. You pay ${company} for what you use.`,
+    listedModelLead: (company: string) =>
+      `The ${company} model that drafts cards on this phone, from the ones your key can use.`,
+    modelNow: (model: string) => `Model in use: ${model}`,
+    modelNone: 'No model chosen yet.',
+    modelNeedsKey: 'Add your key first: the list of models comes from it.',
+    chooseModel: 'Choose another model',
+    noModels: 'The provider listed no model that can draft cards for this key.',
+    modelsFailed: 'The models could not be listed. Try again.',
+    modelUntested:
+      'The card prompts are tested with Claude. Other models can follow them less closely: read the drafts before keeping them.',
     modelTitle: 'Model',
     modelLead: 'Drafts cards on this phone. Your other devices keep their own.',
     modelLegend: 'Model for drafting',
@@ -297,7 +313,7 @@ export const en = {
     reload: 'Reload',
     firstCapture: (domain: string) => `First capture from ${domain}`,
     consent:
-      'Capture only pages you are allowed to study from. The page text is sent to Claude to draft the cards.',
+      'Capture only pages you are allowed to study from. The page text is sent to the AI assistant you chose, to draft the cards.',
     capture: 'Capture',
     withScreenshot: 'Include a screenshot',
     withScreenshotLabel: 'Include a screenshot of the visible area',
@@ -334,7 +350,7 @@ export const en = {
     saveDraft: 'Save draft',
     checkTitle: 'Check quality',
     checkLead:
-      'Asks Claude to look for weak drafts: two right answers, an implausible option, an answer the page does not support. One more request to Claude.',
+      'Asks the AI assistant to look for weak drafts: two right answers, an implausible option, an answer the page does not support. One more request.',
     regenerateTitle: 'Regenerate',
     adjustment: 'What to change (optional)',
     adjustmentPlaceholder: 'For example: harder questions, fewer about dates',

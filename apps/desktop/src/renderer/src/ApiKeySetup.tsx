@@ -1,4 +1,6 @@
-import type { ApiKeyStatus } from '../../shared/ipc';
+import { PROVIDER_NAMES } from '@jade/core';
+
+import { KEY_LINKS, type ApiKeyStatus } from '../../shared/ipc';
 import { call } from './api';
 import { ApiKeyForm } from './ApiKeyForm';
 import { CheckIcon, WarningIcon } from './icons';
@@ -7,12 +9,15 @@ import { LanguagePicker } from './LanguagePicker';
 import { Logo, Wordmark } from './Logo';
 
 interface ApiKeySetupProps {
+  /** Whose key is asked for: the provider chosen on this computer (ADR 028). */
+  provider: ApiKeyStatus['provider'];
   storage: ApiKeyStatus['storage'];
   onDone: () => void;
 }
 
 /** The first run: asks for the user's own API key before anything else (F1). */
-export function ApiKeySetup({ storage, onDone }: ApiKeySetupProps) {
+export function ApiKeySetup({ provider, storage, onDone }: ApiKeySetupProps) {
+  const { company, assistant } = PROVIDER_NAMES[provider];
   const later = () => {
     // The choice is remembered when the call works; either way the app opens now.
     void call('apiKey:postponeSetup', null).catch(() => undefined);
@@ -36,8 +41,8 @@ export function ApiKeySetup({ storage, onDone }: ApiKeySetupProps) {
           <Wordmark />
         </div>
         <LanguagePicker />
-        <h1>{m.title}</h1>
-        <p className="muted">{m.lead}</p>
+        <h1>{m.title(company)}</h1>
+        <p className="muted">{m.lead(assistant, company)}</p>
 
         <ApiKeyForm submitLabel={m.verifyContinue} onSaved={onDone} autoFocus wide />
         <p className="hint">{m.testCall}</p>
@@ -45,7 +50,9 @@ export function ApiKeySetup({ storage, onDone }: ApiKeySetupProps) {
         <button
           type="button"
           className="text-link"
-          onClick={() => void call('links:open', { link: 'create-api-key' }).catch(() => undefined)}
+          onClick={() =>
+            void call('links:open', { link: KEY_LINKS[provider] }).catch(() => undefined)
+          }
         >
           {m.howToCreate}
         </button>
@@ -64,7 +71,7 @@ export function ApiKeySetup({ storage, onDone }: ApiKeySetupProps) {
           )}
           <li>
             <CheckIcon />
-            {m.noServer}
+            {m.noServer(company)}
           </li>
           <li>
             <CheckIcon />
@@ -73,10 +80,11 @@ export function ApiKeySetup({ storage, onDone }: ApiKeySetupProps) {
         </ul>
 
         <div className="setup-alternative">
-          <p className="muted">{m.noKeyHint}</p>
+          <p className="muted">{m.noKeyHint(assistant)}</p>
           <button type="button" className="button" onClick={chooseChat}>
-            {m.useChat}
+            {m.useChat(assistant)}
           </button>
+          {provider === 'anthropic' && <p className="hint">{m.otherProviders}</p>}
         </div>
 
         <button type="button" className="link-button centered" onClick={later}>

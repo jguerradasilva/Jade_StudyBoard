@@ -1,8 +1,13 @@
-import { useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 
-import { describeSyncTime, draftViaLabels } from '@jade/core';
+import { describeSyncTime, draftViaLabels, PROVIDER_NAMES } from '@jade/core';
 
-import type { ApiKeyStatus, PreferencesView, ReminderPreference } from '../../shared/ipc';
+import {
+  KEY_LINKS,
+  type ApiKeyStatus,
+  type PreferencesView,
+  type ReminderPreference,
+} from '../../shared/ipc';
 import { call, messageOf } from './api';
 import { ApiKeyForm } from './ApiKeyForm';
 import { CheckIcon, WarningIcon } from './icons';
@@ -125,8 +130,17 @@ function ApiKeySection({ keyStatus, onKeyChanged }: ApiKeyProps) {
   const m = t().settings;
   return (
     <section className="card" aria-labelledby="api-key-heading">
-      <h2 id="api-key-heading">{m.keyTitle}</h2>
+      <h2 id="api-key-heading">{m.keyTitle(PROVIDER_NAMES[keyStatus.provider].company)}</h2>
       <p className="muted">{describeKey(keyStatus)}</p>
+      <button
+        type="button"
+        className="text-link"
+        onClick={() =>
+          void call('links:open', { link: KEY_LINKS[keyStatus.provider] }).catch(() => undefined)
+        }
+      >
+        {m.howToCreateKey}
+      </button>
 
       {replacing ? (
         <ApiKeyForm
@@ -174,7 +188,126 @@ function ApiKeySection({ keyStatus, onKeyChanged }: ApiKeyProps) {
   );
 }
 
-/** With the API key, or through the Claude chat by copy and paste (ADR 022). */
+/** Who answers on this computer: Claude, ChatGPT or Gemini (ADR 028). */
+function ProviderSection({
+  preferences,
+  onChange,
+}: {
+  preferences: PreferencesView;
+  onChange: (provider: PreferencesView['provider']) => void;
+}) {
+  const m = t().settings;
+  return (
+    <section className="card" aria-labelledby="provider-heading">
+      <h2 id="provider-heading">{m.providerTitle}</h2>
+      <p className="muted">{m.providerLead}</p>
+      <fieldset className="choice-list">
+        <legend className="visually-hidden">{m.providerTitle}</legend>
+        {preferences.providers.map((provider) => (
+          <label key={provider.id} className="check-line">
+            <input
+              type="radio"
+              name="provider"
+              value={provider.id}
+              checked={preferences.provider === provider.id}
+              onChange={() => {
+                onChange(provider.id);
+              }}
+            />
+            <span>{m.providerChoice(provider.assistant, provider.company)}</span>
+          </label>
+        ))}
+      </fieldset>
+    </section>
+  );
+}
+
+/** The model of OpenAI or Gemini, picked from what the provider lists for the key (ADR 028). */
+function ListedModelSection({
+  preferences,
+  hasKey,
+  onChange,
+}: {
+  preferences: PreferencesView;
+  hasKey: boolean;
+  onChange: (model: string) => void;
+}) {
+  const m = t().settings;
+  const selectId = useId();
+  const [models, setModels] = useState<string[] | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const chosen = preferences.providerModel;
+
+  const load = async () => {
+    setLoading(true);
+    setProblem(null);
+    try {
+      const list = await call('preferences:listModels', null);
+      if (!list.ok) setProblem(list.message);
+      else if (list.models.length === 0) setProblem(m.noModels);
+      else setModels(list.models);
+    } catch (caught) {
+      setProblem(messageOf(caught));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // A model chosen before and no longer listed stays on show, so the choice is not lost.
+  const options =
+    models && chosen !== null && !models.includes(chosen) ? [chosen, ...models] : models;
+  return (
+    <section className="card" aria-labelledby="model-heading">
+      <h2 id="model-heading">{m.modelTitle}</h2>
+      <p className="muted">{m.listedModelLead(PROVIDER_NAMES[preferences.provider].company)}</p>
+      <p>{chosen === null ? m.modelNone : m.modelNow(chosen)}</p>
+      {options ? (
+        <div className="field-row">
+          <label className="field-label" htmlFor={selectId}>
+            {m.modelSelect}
+          </label>
+          <select
+            id={selectId}
+            className="text-input"
+            value={chosen ?? ''}
+            onChange={(event) => {
+              if (event.target.value !== '') onChange(event.target.value);
+            }}
+          >
+            {chosen === null && <option value="">{m.modelNone}</option>}
+            {options.map((id) => (
+              <option key={id} value={id}>
+                {id}
+              </option>
+            ))}
+          </select>
+        </div>
+      ) : (
+        <div className="form-actions">
+          <button
+            type="button"
+            className="button"
+            disabled={!hasKey || loading}
+            onClick={() => void load()}
+          >
+            {loading ? m.loadingModels : m.chooseModel}
+          </button>
+        </div>
+      )}
+      {!hasKey && <p className="muted">{m.modelNeedsKey}</p>}
+      {problem && (
+        <p className="notice warning" role="alert">
+          <WarningIcon />
+          {problem}
+        </p>
+      )}
+      <p className="hint">{m.modelUntested}</p>
+    </section>
+  );
+}
+
+/** With the API key, or through the chat of the provider by copy and paste (ADR 022). */
 function DraftViaSection({
   preferences,
   onChange,
@@ -183,12 +316,13 @@ function DraftViaSection({
   onChange: (via: PreferencesView['draftVia']) => void;
 }) {
   const m = t().settings;
-  const labels = draftViaLabels();
+  const labels = draftViaLabels(preferences.provider);
+  const { company, assistant } = PROVIDER_NAMES[preferences.provider];
   return (
     <section className="card" aria-labelledby="draft-via-heading">
-      <h2 id="draft-via-heading">{m.viaTitle}</h2>
+      <h2 id="draft-via-heading">{m.viaTitle(assistant)}</h2>
       <fieldset className="choice-list">
-        <legend className="visually-hidden">{m.viaTitle}</legend>
+        <legend className="visually-hidden">{m.viaTitle(assistant)}</legend>
         {preferences.vias.map((via) => (
           <label key={via.id} className="check-line">
             <input
@@ -204,7 +338,9 @@ function DraftViaSection({
           </label>
         ))}
       </fieldset>
-      <p className="muted">{preferences.draftVia === 'chat' ? m.viaChat : m.viaApi}</p>
+      <p className="muted">
+        {preferences.draftVia === 'chat' ? m.viaChat(assistant) : m.viaApi(company)}
+      </p>
     </section>
   );
 }
@@ -418,20 +554,24 @@ export function SettingsScreen(props: SettingsScreenProps) {
   const [preferences, setPreferences] = useState<PreferencesView | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
-  useEffect(() => {
-    let live = true;
+  const live = useRef(true);
+  const reload = useCallback(() => {
     call('preferences:get', null).then(
       (loaded) => {
-        if (live) setPreferences(loaded);
+        if (live.current) setPreferences(loaded);
       },
       (caught: unknown) => {
-        if (live) setProblem(messageOf(caught));
+        if (live.current) setProblem(messageOf(caught));
       },
     );
-    return () => {
-      live = false;
-    };
   }, []);
+  useEffect(() => {
+    live.current = true;
+    reload();
+    return () => {
+      live.current = false;
+    };
+  }, [reload]);
 
   /** Shows the change at once; the answer of the main process then has the last word. */
   const save = (shown: PreferencesView, request: Promise<PreferencesView>) => {
@@ -460,6 +600,17 @@ export function SettingsScreen(props: SettingsScreenProps) {
         </p>
       )}
       {preferences && (
+        <ProviderSection
+          preferences={preferences}
+          onChange={(provider) => {
+            save(
+              { ...preferences, provider, providerModel: null },
+              call('preferences:setProvider', { provider }).finally(props.onKeyChanged),
+            );
+          }}
+        />
+      )}
+      {preferences && (
         <DraftViaSection
           preferences={preferences}
           onChange={(via) => {
@@ -471,11 +622,33 @@ export function SettingsScreen(props: SettingsScreenProps) {
         />
       )}
       {preferences?.draftVia !== 'chat' && (
-        <ApiKeySection keyStatus={props.keyStatus} onKeyChanged={props.onKeyChanged} />
+        <ApiKeySection
+          // Each provider has its own key: nothing typed for one is shown for another.
+          key={props.keyStatus.provider}
+          keyStatus={props.keyStatus}
+          onKeyChanged={() => {
+            props.onKeyChanged();
+            // The first key of OpenAI or Gemini that works also picks a model.
+            reload();
+          }}
+        />
       )}
       {preferences && (
         <>
-          {preferences.draftVia === 'api' && (
+          {preferences.draftVia === 'api' && preferences.provider !== 'anthropic' && (
+            <ListedModelSection
+              key={preferences.provider}
+              preferences={preferences}
+              hasKey={props.keyStatus.hasKey && props.keyStatus.provider === preferences.provider}
+              onChange={(model) => {
+                save(
+                  { ...preferences, providerModel: model },
+                  call('preferences:setProviderModel', { model }),
+                );
+              }}
+            />
+          )}
+          {preferences.draftVia === 'api' && preferences.provider === 'anthropic' && (
             <ModelSection
               preferences={preferences}
               onChange={(model) => {

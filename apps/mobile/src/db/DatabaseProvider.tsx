@@ -8,6 +8,8 @@ import {
   createPomodoroTimer,
   type PomodoroTimer,
   DatabaseTooNewError,
+  getDevicePreferences,
+  PROVIDER_NAMES,
   interfaceLanguage,
   resolveLocale,
   setLocale,
@@ -20,7 +22,7 @@ import { createContext, useContext, useState, type ReactNode } from 'react';
 import { Message } from '../ui/Message';
 import { createClaudeApi } from '../platform/claude';
 import { readOrCreateDeviceId } from '../platform/device';
-import { keyVault } from '../platform/key-vault';
+import { keyVaultOf } from '../platform/key-vault';
 import { describeSyncError, syncAccess } from '../platform/sync-folder';
 import { notifyDataChanged } from './changes';
 import { openAppDatabase } from './open';
@@ -51,10 +53,12 @@ function open(): Opened {
     const { context } = openAppDatabase();
     setLocale(interfaceLanguage(context, systemTag));
     const deviceId = readOrCreateDeviceId(() => context.ids.next('device'));
-    const chat = createChatRelayQueue();
+    const chat = createChatRelayQueue({
+      assistant: () => PROVIDER_NAMES[getDevicePreferences(context).provider].assistant,
+    });
     const drafter = createDrafter({
       context,
-      readKey: () => keyVault.read(),
+      readKey: (provider) => keyVaultOf(provider).read(),
       createClaudeApi,
       chat,
     });

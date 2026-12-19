@@ -19,15 +19,35 @@ export const corePtBR: CoreMessages = {
     'nothing-to-draft':
       'A captura quase não tem texto nem imagens, então não há de onde criar cards.',
   },
+  apiErrors: {
+    'invalid-key': (api) =>
+      `${api}: a chave da API não foi aceita. Confira a chave em Configurações.`,
+    permission: (api) =>
+      `${api}: esta chave da API não tem permissão para isso. Confira a chave e o modelo em Configurações.`,
+    billing: (api) => `${api}: a conta está sem crédito ou sem cota. Confira a página de cobrança.`,
+    'rate-limit': (api) =>
+      `${api}: o limite de uso da API foi atingido. Espere um pouco e tente de novo.`,
+    unavailable: (api) => `${api}: a API não está disponível agora. Tente de novo daqui a pouco.`,
+    network: (api) => `${api}: não foi possível acessar a API. Confira a conexão com a internet.`,
+    timeout: () => 'O pedido demorou demais e foi interrompido. Tente de novo ou peça menos cards.',
+    cancelled: () => 'O pedido foi cancelado.',
+    'bad-request': (api) => `${api}: a API não aceitou o pedido.`,
+    refusal: () => 'O modelo se recusou a criar cards a partir deste conteúdo.',
+    truncated: () => 'A resposta foi cortada antes de terminar. Peça menos cards.',
+    'invalid-response': () => 'Não foi possível ler a resposta como cards. Tente de novo.',
+    'nothing-to-draft': () =>
+      'A captura quase não tem texto nem imagens, então não há de onde criar cards.',
+  },
   drafting: {
     busy: 'Já há um pedido de rascunhos em andamento.',
-    noKey:
-      'Adicione sua chave da API da Anthropic em Configurações, ou escolha lá o chat do Claude.',
+    noKeyFor: (api, assistant) =>
+      `Adicione sua chave de API (${api}) em Configurações, ou escolha lá o chat do ${assistant}.`,
+    noModelFor: (api) => `Escolha um modelo (${api}) em Configurações.`,
     noUsableCards: 'A resposta não trouxe nenhum card aproveitável. Tente de novo.',
     noDraftsToCheck: 'Não há rascunhos para revisar.',
     draftClosed: 'Este rascunho não está mais aberto.',
-    chatUnreadable:
-      'Esta não é a resposta pedida. Copie a resposta inteira do Claude, com o bloco de código JSON, e cole de novo.',
+    chatUnreadable: (assistant) =>
+      `Esta não é a resposta pedida. Copie a resposta inteira do ${assistant}, com o bloco de código JSON, e cole de novo.`,
     noPromptWaiting: 'Nenhum prompt está esperando resposta.',
     chooseAnswerFirst: 'Escolha uma resposta primeiro.',
   },
@@ -118,8 +138,8 @@ export const corePtBR: CoreMessages = {
     },
   },
   draftVia: {
-    api: 'Chave da API da Anthropic',
-    chat: 'Chat do Claude (copiar e colar)',
+    api: (company) => `Chave de API (${company})`,
+    chat: (assistant) => `Chat do ${assistant} (copiar e colar)`,
   },
   importIssue: {
     file: 'Arquivo',

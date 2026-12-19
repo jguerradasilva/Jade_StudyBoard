@@ -5,6 +5,9 @@ import { join } from 'node:path';
 import {
   COLORS,
   createChatRelayQueue,
+  createProviderApi,
+  getDevicePreferences,
+  PROVIDER_NAMES,
   createFolderSyncer,
   createPomodoroTimer,
   createSdkClaudeApi,
@@ -71,6 +74,8 @@ const devServerUrl = app.isPackaged ? undefined : process.env['ELECTRON_RENDERER
 // Set by the end-to-end tests only: answers from a file instead of the Claude API. A packaged
 // app never looks at it.
 const claudeReplayFile = app.isPackaged ? undefined : process.env['JADE_E2E_CLAUDE_REPLAY'];
+/** How the one model of each provider is named in the end-to-end tests. */
+const E2E_MODEL_PREFIX = { openai: 'gpt', gemini: 'gemini' } as const;
 
 // The data directory keeps the name the app had before it became Jade StudyBoard (ADR 025): a
 // directory named after the new product would start empty, without the cards and the key.
@@ -268,9 +273,10 @@ function start(): void {
   });
   syncer = folderSyncer;
   // The chat mode (ADR 022): a prompt waiting for the Claude chat is shown by the window.
-  const chat = createChatRelayQueue();
+  const providerNow = () => getDevicePreferences(context).provider;
+  const chat = createChatRelayQueue({ assistant: () => PROVIDER_NAMES[providerNow()].assistant });
   chat.subscribe(({ pending }) => {
-    sendToWindow('chat:prompt', pending);
+    sendToWindow('chat:prompt', pending && { ...pending, provider: providerNow() });
   });
   const handlers = createIpcHandlers({
     context,
@@ -294,10 +300,22 @@ function start(): void {
     appInfo: { name: app.getName(), version: app.getVersion(), platform: process.platform },
     // Encrypted by the system keychain, in a file of its own: not in the database, so it can
     // never end up in an export or in the sync file.
-    keyVault: createKeyVault(join(app.getPath('userData'), 'api-key.bin'), systemKeyCipher),
+    // One file per provider (ADR 028). The first one keeps the name it had before there were others.
+    keyVaults: {
+      anthropic: createKeyVault(join(app.getPath('userData'), 'api-key.bin'), systemKeyCipher),
+      openai: createKeyVault(join(app.getPath('userData'), 'api-key-openai.bin'), systemKeyCipher),
+      gemini: createKeyVault(join(app.getPath('userData'), 'api-key-gemini.bin'), systemKeyCipher),
+    },
     createClaudeApi: claudeReplayFile
       ? () => createReplayClaudeApi(claudeReplayFile)
-      : (apiKey) => createSdkClaudeApi({ apiKey }),
+      : (apiKey, provider) =>
+          provider === 'anthropic'
+            ? createSdkClaudeApi({ apiKey })
+            : createProviderApi(provider, { apiKey }),
+    // In the end-to-end tests nothing leaves the computer: the list is a fixed one.
+    listModels: claudeReplayFile
+      ? (_apiKey, provider) => Promise.resolve([`${E2E_MODEL_PREFIX[provider]}-e2e`])
+      : (apiKey, provider) => createProviderApi(provider, { apiKey }).listModels(),
     openExternal: (url) => shell.openExternal(url),
     userFiles: createUserFiles(() => mainWindow),
     // Next to the database, outside it: image bytes never enter an export or the sync file.

@@ -45,6 +45,14 @@ import {
   type ChatRelayQueue,
   DRAFT_VIA,
   setDraftVia,
+  adoptSuggestedModel,
+  setProvider,
+  setProviderModel,
+  suggestModel,
+  ClaudeError,
+  MODEL_ID_PATTERN,
+  PROVIDER_NAMES,
+  PROVIDERS,
   draftFromCapture,
   editCard,
   regenerateDrafts,
@@ -90,6 +98,8 @@ import {
   validateApiKey,
   type CaptureExtras,
   type ClaudeApi,
+  type ListedProvider,
+  type Provider,
   type Collection,
   type DbContext,
   type FolderSyncer,
@@ -149,9 +159,12 @@ export type IpcHandlers = { [C in IpcChannel]: Handler<C> };
 export interface IpcServices {
   context: DbContext;
   appInfo: AppInfo;
-  keyVault: KeyVault;
+  /** One vault per provider (ADR 028): each key in a file of its own. */
+  keyVaults: Record<Provider, KeyVault>;
   /** A client for one use of this key. The key goes no further than this function. */
-  createClaudeApi: (apiKey: string) => ClaudeApi;
+  createClaudeApi: (apiKey: string, provider: Provider) => ClaudeApi;
+  /** The models OpenAI or Gemini lists for a key. It doubles as the check of that key. */
+  listModels: (apiKey: string, provider: ListedProvider) => Promise<string[]>;
   /** Opens a page in the system browser. */
   openExternal: (url: string) => Promise<void>;
   /** The save and open dialogs of the system, for export and import (F17). */
@@ -305,7 +318,8 @@ const MAX_CHAT_ANSWER_LENGTH = 1_000_000;
 const MAX_CLIPBOARD_LENGTH = 4_000_000;
 
 export function createIpcHandlers(services: IpcServices): IpcHandlers {
-  const { context, appInfo, keyVault, createClaudeApi, openExternal, captureBrowser } = services;
+  const { context, appInfo, keyVaults, createClaudeApi, openExternal, captureBrowser } = services;
+  const { listModels } = services;
   const { assistantBrowser } = services;
   const { captureFiles, thumbnailOf, reportError, deviceId, random, userFiles } = services;
   const { syncer, pickFolder, chat, writeClipboard, systemLocale, pomodoro } = services;
@@ -316,7 +330,7 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
   let pending: PendingCapture | null = null;
   const drafter = createDrafter({
     context,
-    readKey: () => keyVault.read(),
+    readKey: (provider) => keyVaults[provider].read(),
     createClaudeApi,
     chat,
   });
@@ -368,11 +382,27 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
   // What robots.txt said when the user was last asked about a site, to store with the answer.
   let asked: { domain: string; robots: RobotsInfo } | null = null;
 
-  const check = async (key: string): Promise<ApiKeyCheck> => {
-    const result = await validateApiKey(createClaudeApi(key));
-    return result.ok
-      ? { ok: true }
-      : { ok: false, kind: result.error.kind, message: result.error.message };
+  const providerNow = (): Provider => getDevicePreferences(context).provider;
+  const failed = (error: unknown) => {
+    const known = error instanceof ClaudeError ? error : new ClaudeError('network');
+    return { ok: false as const, kind: known.kind, message: known.message };
+  };
+  /**
+   * Asks the provider whether it takes the key. For OpenAI and Gemini the answer is the list of
+   * models, and the first key that works also picks the model to start with.
+   */
+  const check = async (key: string, provider: Provider): Promise<ApiKeyCheck> => {
+    if (provider === 'anthropic') {
+      const result = await validateApiKey(createClaudeApi(key, provider));
+      return result.ok ? { ok: true } : failed(result.error);
+    }
+    try {
+      const models = await listModels(key, provider);
+      adoptSuggestedModel(context, provider, models);
+      return { ok: true };
+    } catch (error) {
+      return failed(error);
+    }
   };
 
   return {
@@ -403,8 +433,9 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
     'apiKey:status': {
       input: noInput,
       run: async () => ({
-        hasKey: await keyVault.has(),
-        storage: await keyVault.storage(),
+        provider: providerNow(),
+        hasKey: await keyVaults[providerNow()].has(),
+        storage: await keyVaults[providerNow()].storage(),
         setupPostponed: getSetting(context, KEY_SETUP_POSTPONED, z.boolean()) ?? false,
         draftVia: getDevicePreferences(context).draftVia,
       }),
@@ -414,20 +445,23 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
       run: async ({ key }) => {
         const parsed = parseApiKey(key);
         if (!parsed.ok) return { ok: false, kind: 'format', message: parsed.message };
-        const result = await check(parsed.key);
+        // The key belongs to the provider chosen when the call arrived, whatever happens next.
+        const provider = providerNow();
+        const result = await check(parsed.key, provider);
         // Only a key the API accepted is stored; a key that could not be checked is not.
-        if (result.ok) await keyVault.store(parsed.key);
+        if (result.ok) await keyVaults[provider].store(parsed.key);
         return result;
       },
     },
     'apiKey:test': {
       input: noInput,
       run: async () => {
-        const key = await keyVault.read();
+        const provider = providerNow();
+        const key = await keyVaults[provider].read();
         if (key === null) {
           return { ok: false, kind: 'missing', message: mainMessages().noKey };
         }
-        return check(key);
+        return check(key, provider);
       },
     },
     'apiKey:postponeSetup': {
@@ -465,6 +499,40 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
         return preferencesOf(context);
       },
     },
+    'preferences:setProvider': {
+      input: z.strictObject({ provider: z.enum(PROVIDERS) }),
+      run: ({ provider }) => {
+        setProvider(context, provider);
+        return preferencesOf(context);
+      },
+    },
+    'preferences:listModels': {
+      input: noInput,
+      run: async () => {
+        const provider = providerNow();
+        // Claude's models are the tested list: there is nothing to ask.
+        if (provider === 'anthropic') return { ok: true, models: [], suggested: null };
+        const key = await keyVaults[provider].read();
+        if (key === null) {
+          return { ok: false, kind: 'missing', message: mainMessages().noKey };
+        }
+        try {
+          const models = await listModels(key, provider);
+          return { ok: true, models, suggested: suggestModel(provider, models) };
+        } catch (error) {
+          return failed(error);
+        }
+      },
+    },
+    'preferences:setProviderModel': {
+      input: z.strictObject({ model: z.string().regex(MODEL_ID_PATTERN) }),
+      run: ({ model }) => {
+        const provider = providerNow();
+        // Claude's model is one of the tested list, set with `preferences:setModel`.
+        if (provider !== 'anthropic') setProviderModel(context, provider, model);
+        return preferencesOf(context);
+      },
+    },
     'preferences:setLanguage': {
       input: z.strictObject({ language: z.enum(LOCALES).nullable() }),
       run: ({ language }) => {
@@ -479,7 +547,10 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
     },
     'chat:pending': {
       input: noInput,
-      run: () => chat.getState().pending,
+      run: () => {
+        const { pending } = chat.getState();
+        return pending && { ...pending, provider: providerNow() };
+      },
     },
     'clipboard:write': {
       input: z.strictObject({ text: z.string().max(MAX_CLIPBOARD_LENGTH) }),
@@ -1261,9 +1332,17 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
 }
 
 function preferencesOf(context: DbContext): PreferencesView {
-  const { draftModel, draftVia, reminder, language } = getDevicePreferences(context);
-  const vias = draftViaLabels();
+  const preferences = getDevicePreferences(context);
+  const { draftModel, draftVia, reminder, language, provider } = preferences;
+  const vias = draftViaLabels(provider);
   return {
+    provider,
+    providers: PROVIDERS.map((id) => ({
+      id,
+      company: PROVIDER_NAMES[id].company,
+      assistant: PROVIDER_NAMES[id].assistant,
+    })),
+    providerModel: provider === 'anthropic' ? null : preferences.providerModels[provider],
     draftModel,
     draftVia,
     vias: DRAFT_VIA.map((id) => ({ id, label: vias[id] })),

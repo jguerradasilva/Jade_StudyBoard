@@ -4,6 +4,8 @@
 // never reads the assistant pane.
 import { useEffect, useId, useLayoutEffect, useRef, useState, type SubmitEvent } from 'react';
 
+import { PROVIDER_NAMES } from '@jade/core';
+
 import type { CaptureBrowserState } from '../../shared/capture';
 import type { AssistantSite, IpcEvents } from '../../shared/ipc';
 import { call, messageOf } from './api';
@@ -203,6 +205,7 @@ function PaneBar({
  * the assistant stays in view while the user copies and pastes.
  */
 function ChatRelayBar({ pending, onUndock }: { pending: Pending; onUndock: () => void }) {
+  const { assistant } = PROVIDER_NAMES[pending.provider];
   const [answer, setAnswer] = useState('');
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -232,14 +235,14 @@ function ChatRelayBar({ pending, onUndock }: { pending: Pending; onUndock: () =>
   };
 
   return (
-    <section className="relay-bar" aria-label={m.title}>
+    <section className="relay-bar" aria-label={m.title(assistant)}>
       <div className="relay-row">
         <button type="button" className="button primary" onClick={() => void copy()}>
           {copied ? m.copied : m.copyPrompt}
         </button>
         {copied && <CheckIcon />}
         <label className="visually-hidden" htmlFor={answerId}>
-          {m.answerStep}
+          {m.answerStep(assistant)}
         </label>
         <textarea
           id={answerId}

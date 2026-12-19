@@ -1,4 +1,6 @@
 import { coreMessages } from '../i18n/index';
+import { replaceKeyShaped } from './key-shapes';
+import { PROVIDER_NAMES, type Provider } from './providers';
 
 /** Why a call to the Claude API did not give cards. The screens choose what to offer from this. */
 export type ClaudeErrorKind =
@@ -28,8 +30,6 @@ export type ClaudeErrorKind =
   /** The capture has almost nothing to draft from. No request was sent. */
   | 'nothing-to-draft';
 
-const KEY_SHAPED = /sk-ant-[A-Za-z0-9_-]{8,}/g;
-
 /**
  * Removes anything that looks like an API key from a text. Every message that leaves the client
  * goes through here, so a key cannot reach a log or the screen through an error.
@@ -37,7 +37,7 @@ const KEY_SHAPED = /sk-ant-[A-Za-z0-9_-]{8,}/g;
 export function redactKeys(text: string, apiKey?: string): string {
   let out = text;
   if (apiKey && apiKey.length >= 8) out = out.split(apiKey).join('[redacted key]');
-  return out.replace(KEY_SHAPED, '[redacted key]');
+  return replaceKeyShaped(out, '[redacted key]');
 }
 
 export interface ClaudeErrorDetails {
@@ -51,10 +51,12 @@ export interface ClaudeErrorDetails {
   retryAfterSeconds?: number;
   /** Why the model declined, when it said so. */
   refusalCategory?: string;
+  /** Whose API failed. Without it, Anthropic's: the message names the provider (ADR 028). */
+  provider?: Provider;
 }
 
 /**
- * The only error the Claude client throws. It never carries the request, its headers or the key,
+ * The only error the clients of the providers throw. It never carries the request, its headers or the key,
  * and it has no `cause`, so logging it whole is safe.
  */
 export class ClaudeError extends Error {
@@ -64,9 +66,16 @@ export class ClaudeError extends Error {
   readonly requestId: string | null;
   readonly retryAfterSeconds: number | null;
   readonly refusalCategory: string | null;
+  readonly provider: Provider;
 
   constructor(kind: ClaudeErrorKind, details: ClaudeErrorDetails = {}) {
-    super(coreMessages().claudeErrors[kind]);
+    const provider = details.provider ?? 'anthropic';
+    super(
+      provider === 'anthropic'
+        ? coreMessages().claudeErrors[kind]
+        : coreMessages().apiErrors[kind](PROVIDER_NAMES[provider].company),
+    );
+    this.provider = provider;
     this.name = 'ClaudeError';
     this.kind = kind;
     this.status = details.status ?? null;

@@ -200,6 +200,13 @@ function setup(
   const capture = fakeCaptureBrowser();
   const assistant = fakeCaptureBrowser();
   const { vault, state } = memoryVault(storage);
+  const others = { openai: memoryVault(storage), gemini: memoryVault(storage) };
+  /** What OpenAI or Gemini lists for a key. An error: the provider refuses the key. */
+  const listed: { models: string[] | Error; asked: [string, string][] } = {
+    models: ['gpt-5.2-mini', 'gpt-5.2', 'gemini-2.5-pro'],
+    asked: [],
+  };
+  const providersUsed: string[] = [];
   const fake = createFakeClaudeApi(answers);
   const keysUsed: string[] = [];
   const opened: string[] = [];
@@ -225,10 +232,17 @@ function setup(
   const handlers = createIpcHandlers({
     context: database.context,
     appInfo: APP_INFO,
-    keyVault: vault,
-    createClaudeApi: (apiKey): ClaudeApi => {
+    keyVaults: { anthropic: vault, openai: others.openai.vault, gemini: others.gemini.vault },
+    createClaudeApi: (apiKey, provider): ClaudeApi => {
       keysUsed.push(apiKey);
+      providersUsed.push(provider);
       return api ?? fake.api;
+    },
+    listModels: (apiKey, provider) => {
+      listed.asked.push([provider, apiKey]);
+      if (listed.models instanceof Error) return Promise.reject(listed.models);
+      const prefix = provider === 'openai' ? 'gpt' : 'gemini';
+      return Promise.resolve(listed.models.filter((id) => id.startsWith(prefix)));
     },
     openExternal: (url) => {
       opened.push(url);
@@ -305,6 +319,9 @@ function setup(
     files,
     userFiles,
     vault: state,
+    otherVaults: { openai: others.openai.state, gemini: others.gemini.state },
+    listed,
+    providersUsed,
     fake,
     keysUsed,
     opened,
@@ -424,7 +441,13 @@ describe('API key calls', () => {
     const dispatch = createIpcDispatcher(setup().handlers);
     expect(await dispatch('apiKey:status', null)).toEqual({
       ok: true,
-      value: { hasKey: false, storage: 'vault', setupPostponed: false, draftVia: 'api' },
+      value: {
+        provider: 'anthropic',
+        hasKey: false,
+        storage: 'vault',
+        setupPostponed: false,
+        draftVia: 'api',
+      },
     });
   });
 
@@ -518,7 +541,13 @@ describe('API key calls', () => {
     expect(await dispatch('apiKey:postponeSetup', null)).toEqual({ ok: true, value: null });
     expect(await dispatch('apiKey:status', null)).toEqual({
       ok: true,
-      value: { hasKey: false, storage: 'session', setupPostponed: true, draftVia: 'api' },
+      value: {
+        provider: 'anthropic',
+        hasKey: false,
+        storage: 'session',
+        setupPostponed: true,
+        draftVia: 'api',
+      },
     });
   });
 
@@ -543,7 +572,7 @@ describe('preference calls', () => {
         value: { language: 'pt-BR', locale: 'pt-BR' },
       });
       expect(await dispatch('preferences:get', null)).toMatchObject({
-        value: { vias: [{ id: 'api', label: 'Chave da API da Anthropic' }, { id: 'chat' }] },
+        value: { vias: [{ id: 'api', label: 'Chave de API (Anthropic)' }, { id: 'chat' }] },
       });
       expect(await dispatch('no:such-call', null)).toMatchObject({
         ok: false,
@@ -566,6 +595,13 @@ describe('preference calls', () => {
     expect(await dispatch('preferences:get', null)).toEqual({
       ok: true,
       value: {
+        provider: 'anthropic',
+        providers: [
+          { id: 'anthropic', company: 'Anthropic', assistant: 'Claude' },
+          { id: 'openai', company: 'OpenAI', assistant: 'ChatGPT' },
+          { id: 'gemini', company: 'Google', assistant: 'Gemini' },
+        ],
+        providerModel: null,
         draftModel: 'claude-sonnet-5-5',
         models: [
           { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5' },
@@ -596,6 +632,111 @@ describe('preference calls', () => {
     expect(await dispatch('preferences:get', null)).toMatchObject({
       value: { draftModel: 'claude-opus-5-5' },
     });
+  });
+
+  it('switches the provider: its own key, its own model, its own names (ADR 028)', async () => {
+    const { handlers, vault, otherVaults, listed, fake, keysUsed } = setup();
+    const dispatch = createIpcDispatcher(handlers);
+    const openAiKey = `sk-proj-${'aB3'.repeat(16)}`;
+    await dispatch('apiKey:save', { key: KEY });
+    expect(vault.key).toBe(KEY);
+
+    expect(await dispatch('preferences:setProvider', { provider: 'openai' })).toMatchObject({
+      ok: true,
+      value: {
+        provider: 'openai',
+        providerModel: null,
+        vias: [
+          { id: 'api', label: 'OpenAI API key' },
+          { id: 'chat', label: 'ChatGPT chat (copy and paste)' },
+        ],
+      },
+    });
+    // The key of Claude is not the key of OpenAI.
+    expect(await dispatch('apiKey:status', null)).toMatchObject({
+      value: { provider: 'openai', hasKey: false },
+    });
+    expect(await dispatch('preferences:listModels', null)).toMatchObject({
+      value: { ok: false, kind: 'missing' },
+    });
+
+    // The first key that works also picks the model to start with.
+    expect(await dispatch('apiKey:save', { key: openAiKey })).toEqual({
+      ok: true,
+      value: { ok: true },
+    });
+    expect(otherVaults.openai.key).toBe(openAiKey);
+    expect(vault.key).toBe(KEY);
+    expect(listed.asked).toEqual([['openai', openAiKey]]);
+    // The Claude API was asked once, for its own key, and never saw the other one.
+    expect(keysUsed).toEqual([KEY]);
+    expect(fake.keyChecks()).toBe(1);
+    expect(await dispatch('preferences:get', null)).toMatchObject({
+      value: { provider: 'openai', providerModel: 'gpt-5.2' },
+    });
+    expect(await dispatch('preferences:listModels', null)).toEqual({
+      ok: true,
+      value: { ok: true, models: ['gpt-5.2-mini', 'gpt-5.2'], suggested: 'gpt-5.2' },
+    });
+    expect(await dispatch('preferences:setProviderModel', { model: 'gpt-5.2-mini' })).toMatchObject(
+      { value: { providerModel: 'gpt-5.2-mini' } },
+    );
+    // A later check of the key leaves the chosen model alone.
+    expect(await dispatch('apiKey:test', null)).toEqual({ ok: true, value: { ok: true } });
+    expect(await dispatch('preferences:get', null)).toMatchObject({
+      value: { providerModel: 'gpt-5.2-mini' },
+    });
+
+    for (const [channel, input] of [
+      ['preferences:setProvider', { provider: 'somebody-else' }],
+      ['preferences:setProviderModel', { model: '../models?key=1' }],
+      ['preferences:setProviderModel', { model: 'gpt-5.2', provider: 'gemini' }],
+      ['preferences:listModels', { provider: 'openai' }],
+    ] as const) {
+      expect(await dispatch(channel, input)).toMatchObject({ ok: false, code: 'invalid-input' });
+    }
+
+    // Back to Claude: its key and its model are as they were.
+    expect(await dispatch('preferences:setProvider', { provider: 'anthropic' })).toMatchObject({
+      value: { provider: 'anthropic', providerModel: null, draftModel: 'claude-sonnet-5-5' },
+    });
+    expect(await dispatch('apiKey:status', null)).toMatchObject({
+      value: { provider: 'anthropic', hasKey: true },
+    });
+    expect(await dispatch('preferences:setProviderModel', { model: 'gpt-5.2' })).toMatchObject({
+      value: { providerModel: null },
+    });
+    expect(await dispatch('preferences:listModels', null)).toMatchObject({
+      value: { ok: true, models: [] },
+    });
+  });
+
+  it('does not store a key the provider refuses, and says whose key it was', async () => {
+    const { handlers, otherVaults, listed } = setup();
+    const dispatch = createIpcDispatcher(handlers);
+    await dispatch('preferences:setProvider', { provider: 'gemini' });
+    listed.models = new ClaudeError('invalid-key', { provider: 'gemini' });
+    const refused = await dispatch('apiKey:save', { key: `AIza${'Sy9_'.repeat(9)}` });
+    expect(refused).toMatchObject({ ok: true, value: { ok: false, kind: 'invalid-key' } });
+    expect(JSON.stringify(refused)).toContain('Google');
+    expect(otherVaults.gemini.key).toBeNull();
+    expect(await dispatch('preferences:get', null)).toMatchObject({
+      value: { providerModel: null },
+    });
+  });
+
+  it('says whose chat a waiting prompt is for', async () => {
+    const { handlers, chat } = setup();
+    const dispatch = createIpcDispatcher(handlers);
+    await dispatch('preferences:setProvider', { provider: 'gemini' });
+    const waiting = chat
+      .relay({ text: 'The prompt', leftOutImages: 0, answerSchema: {} }, {})
+      .catch(() => null);
+    expect(await dispatch('chat:pending', null)).toMatchObject({
+      value: { text: 'The prompt', provider: 'gemini' },
+    });
+    chat.cancel();
+    await waiting;
   });
 
   it('keeps the daily reminder and refuses a time that is not HH:MM (F21)', async () => {
@@ -992,7 +1133,10 @@ describe('draft calls', () => {
     // The chat mode carries text only.
     expect(pending?.leftOutImages).toBe(0);
     // A window that opens now finds the prompt waiting.
-    expect(await dispatch('chat:pending', null)).toEqual({ ok: true, value: pending });
+    expect(await dispatch('chat:pending', null)).toEqual({
+      ok: true,
+      value: { ...pending, provider: 'anthropic' },
+    });
     expect(await dispatch('clipboard:write', { text: pending?.text ?? '' })).toEqual({
       ok: true,
       value: null,
