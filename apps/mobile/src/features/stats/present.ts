@@ -1,5 +1,5 @@
 // Words and numbers for the Stats screen, kept apart from the components so they can be tested.
-import type { StudyStats } from '@jade/core';
+import type { CollectionReadiness, DomainReadiness, StudyStats } from '@jade/core';
 
 export function percent(rate: number | null): string {
   return rate === null ? '—' : `${String(Math.round(rate * 100))}%`;
@@ -40,4 +40,22 @@ export function barHeights(activity: StudyStats['activity']): number[] {
 
 export function cardsText(cards: StudyStats['cards']): string {
   return `${String(cards.total)} ${cards.total === 1 ? 'card' : 'cards'}: ${String(cards.new)} new, ${String(cards.learning)} learning, ${String(cards.review)} in review.`;
+}
+
+/** "Ready: 42% · 3 of 5 domains have cards · 2 cards in no domain". */
+export function readinessText(readiness: CollectionReadiness): string {
+  const parts = [
+    `Ready: ${percent(readiness.overall)}`,
+    `${String(readiness.coverage.covered)} of ${String(readiness.coverage.total)} domains have cards`,
+  ];
+  if (readiness.outsideDomains > 0) {
+    parts.push(
+      `${String(readiness.outsideDomains)} ${readiness.outsideDomains === 1 ? 'card' : 'cards'} in no domain`,
+    );
+  }
+  return parts.join(' · ');
+}
+
+export function domainCardsText(domain: DomainReadiness): string {
+  return `${String(domain.cards)} ${domain.cards === 1 ? 'card' : 'cards'}, ${String(domain.studied)} studied`;
 }

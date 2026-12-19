@@ -1,4 +1,4 @@
-import type { StudyStats } from '@jade/core';
+import type { CollectionReadiness, StudyStats } from '@jade/core';
 import { useEffect, useId, useState } from 'react';
 
 import { call, messageOf } from './api';
@@ -92,10 +92,75 @@ function ActivityChart({ activity }: { activity: StudyStats['activity'] }) {
   );
 }
 
+/**
+ * Readiness by exam domain (MVP 3): the mean chance of recalling the domain's cards today, with
+ * cards never reviewed counted as 0, and which domains have no cards yet.
+ */
+function DomainReadinessView({ readiness }: { readiness: CollectionReadiness }) {
+  const headingId = useId();
+  if (readiness.domains.length === 0) {
+    return (
+      <section className="card">
+        <h2>Exam domains</h2>
+        <p className="muted">
+          Add the domains of the exam guide to this collection&apos;s profile to see how ready you
+          are in each one.
+        </p>
+      </section>
+    );
+  }
+  const gaps = readiness.domains.filter((domain) => domain.cards === 0);
+  return (
+    <section className="card" aria-labelledby={headingId}>
+      <h2 id={headingId}>Exam domains</h2>
+      <p>
+        Ready: <strong>{percent(readiness.overall)}</strong> · {readiness.coverage.covered} of{' '}
+        {readiness.coverage.total} domains have cards
+        {readiness.outsideDomains > 0 &&
+          ` · ${String(readiness.outsideDomains)} cards in no domain`}
+      </p>
+      <table className="domain-table">
+        <thead>
+          <tr>
+            <th scope="col">Domain</th>
+            <th scope="col">Cards</th>
+            <th scope="col">Studied</th>
+            <th scope="col">Ready</th>
+          </tr>
+        </thead>
+        <tbody>
+          {readiness.domains.map((domain) => (
+            <tr key={domain.name}>
+              <th scope="row">{domain.name}</th>
+              <td>{domain.cards}</td>
+              <td>{domain.studied}</td>
+              <td>
+                <span className="domain-ready">
+                  <span className="domain-track" aria-hidden="true">
+                    <span
+                      className="domain-fill"
+                      style={{ width: `${String(Math.round((domain.readiness ?? 0) * 100))}%` }}
+                    />
+                  </span>
+                  {percent(domain.readiness)}
+                </span>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {gaps.length > 0 && (
+        <p className="muted">No cards yet: {gaps.map((domain) => domain.name).join(', ')}.</p>
+      )}
+    </section>
+  );
+}
+
 /** Basic statistics (MVP 2): today, the streak, how often cards were remembered, and activity. */
 export function StatsScreen({ collections }: StatsScreenProps) {
   const [collectionId, setCollectionId] = useState<string | null>(null);
   const [stats, setStats] = useState<StudyStats | null>(null);
+  const [readiness, setReadiness] = useState<CollectionReadiness | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const selectId = useId();
 
@@ -109,6 +174,17 @@ export function StatsScreen({ collections }: StatsScreenProps) {
         if (live) setProblem(messageOf(caught));
       },
     );
+    setReadiness(null);
+    if (collectionId !== null) {
+      call('stats:readiness', { collectionId }).then(
+        (loaded) => {
+          if (live) setReadiness(loaded);
+        },
+        (caught: unknown) => {
+          if (live) setProblem(messageOf(caught));
+        },
+      );
+    }
     return () => {
       live = false;
     };
@@ -173,6 +249,7 @@ export function StatsScreen({ collections }: StatsScreenProps) {
               {stats.cards.review} in review.
             </p>
           </section>
+          {readiness && <DomainReadinessView readiness={readiness} />}
           <ActivityChart activity={stats.activity} />
         </div>
       )}

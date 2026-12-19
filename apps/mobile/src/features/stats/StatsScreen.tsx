@@ -1,5 +1,11 @@
 // Basic statistics (MVP 2), the same numbers as the desktop Stats screen: core's getStudyStats.
-import { getStudyStats, type DbContext, type StudyStats } from '@jade/core';
+import {
+  getCollectionReadiness,
+  getStudyStats,
+  type CollectionReadiness,
+  type DbContext,
+  type StudyStats,
+} from '@jade/core';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -7,7 +13,15 @@ import { readSummary } from '../../db/today';
 import { useCoreQuery } from '../../db/useCoreQuery';
 import { Button } from '../../ui/controls';
 import { COLORS, common, MIN_TOUCH_TARGET, RADII, SPACING } from '../../ui/theme';
-import { barHeights, cardsText, percent, reviewsText, shortDate } from './present';
+import {
+  barHeights,
+  cardsText,
+  domainCardsText,
+  percent,
+  readinessText,
+  reviewsText,
+  shortDate,
+} from './present';
 
 const CHART_HEIGHT = 140;
 
@@ -19,6 +33,12 @@ export function StatsScreen() {
     [collectionId],
   );
   const { value: stats } = useCoreQuery(read);
+  const readReadiness = useCallback(
+    (context: DbContext) =>
+      collectionId === null ? null : getCollectionReadiness(context, collectionId),
+    [collectionId],
+  );
+  const { value: readiness } = useCoreQuery(readReadiness);
 
   const scopes = [
     { id: null, name: 'All collections' },
@@ -71,8 +91,63 @@ export function StatsScreen() {
         <Text style={common.body}>{cardsText(stats.cards)}</Text>
       </View>
 
+      {readiness !== null && <DomainReadinessView readiness={readiness} />}
+
       <ActivityChart activity={stats.activity} />
     </ScrollView>
+  );
+}
+
+/** Readiness by exam domain (MVP 3), the same numbers as on the desktop. */
+function DomainReadinessView({ readiness }: { readiness: CollectionReadiness }) {
+  if (readiness.domains.length === 0) {
+    return (
+      <View style={common.card}>
+        <Text style={common.heading} accessibilityRole="header">
+          Exam domains
+        </Text>
+        <Text style={common.muted}>
+          Add the domains of the exam guide to this collection&apos;s profile to see how ready you
+          are in each one.
+        </Text>
+      </View>
+    );
+  }
+  const gaps = readiness.domains.filter((domain) => domain.cards === 0);
+  return (
+    <View style={common.card}>
+      <Text style={common.heading} accessibilityRole="header">
+        Exam domains
+      </Text>
+      <Text style={common.body}>{readinessText(readiness)}</Text>
+      {readiness.domains.map((domain) => (
+        <View
+          key={domain.name}
+          style={styles.domain}
+          accessible
+          accessibilityLabel={`${domain.name}: ${percent(domain.readiness)} ready, ${domainCardsText(domain)}`}
+        >
+          <View style={styles.domainHead}>
+            <Text style={[common.body, styles.grow]}>{domain.name}</Text>
+            <Text style={styles.bold}>{percent(domain.readiness)}</Text>
+          </View>
+          <View style={styles.domainTrack}>
+            <View
+              style={[
+                styles.domainFill,
+                { width: `${String(Math.round((domain.readiness ?? 0) * 100))}%` },
+              ]}
+            />
+          </View>
+          <Text style={common.muted}>{domainCardsText(domain)}</Text>
+        </View>
+      ))}
+      {gaps.length > 0 && (
+        <Text style={common.muted}>
+          No cards yet: {gaps.map((domain) => domain.name).join(', ')}.
+        </Text>
+      )}
+    </View>
   );
 }
 
@@ -165,6 +240,10 @@ function ActivityChart({ activity }: { activity: StudyStats['activity'] }) {
 }
 
 const styles = StyleSheet.create({
+  domain: { gap: 4, paddingVertical: 4 },
+  domainHead: { flexDirection: 'row', alignItems: 'center' },
+  domainTrack: { height: 8, borderRadius: 4, backgroundColor: COLORS.border, overflow: 'hidden' },
+  domainFill: { height: '100%', borderRadius: 4, backgroundColor: COLORS.primary },
   scopes: { gap: SPACING.small },
   scope: {
     minHeight: MIN_TOUCH_TARGET,

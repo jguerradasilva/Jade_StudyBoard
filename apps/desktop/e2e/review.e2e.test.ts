@@ -47,11 +47,14 @@ const optionTexts = (page: Page) => options(page).locator('.option-text').allTex
 const ratings = (page: Page) => page.getByRole('group', { name: 'How well did you know it?' });
 
 /** Two cards in the collection "Notes", saved from drafts. */
-async function withTwoCards(): Promise<Page> {
+async function withTwoCards(more: { json: unknown }[] = []): Promise<Page> {
   launched = await startWithReplay(
     userData.path,
     replay.path,
-    [[card('How long does a cache entry live?'), card('How long is the default lifetime?')]],
+    [
+      [card('How long does a cache entry live?'), card('How long is the default lifetime?')],
+      ...more,
+    ],
     { withKey: true },
   );
   const { page } = launched;
@@ -148,6 +151,11 @@ describe('Review screen', () => {
     expect(
       await page.locator('.stats-table tbody tr').last().locator('td').last().textContent(),
     ).toBe('2');
+    // Readiness by exam domain needs one collection whose profile lists domains (MVP 3).
+    await page
+      .getByRole('combobox', { name: 'Collection', exact: true })
+      .selectOption({ label: 'Notes' });
+    await page.getByText(/Add the domains of the exam guide/).waitFor();
 
     // The reviews carry the id of this device, kept in a file outside the database.
     const device = JSON.parse(readFileSync(join(userData.path, 'device.json'), 'utf8')) as {
@@ -230,5 +238,49 @@ describe('Review screen', () => {
       .getByRole('status')
       .getByText(/^Not correct\. The correct answers: /)
       .waitFor({ state: 'attached' });
+  });
+
+  it('asks the tutor after a wrong answer and adds the contrast card it offers', async () => {
+    const page = await withTwoCards([
+      {
+        json: {
+          explanation: 'A cache entry is not fixed at one hour: each read renews its five minutes.',
+          contrastCards: [
+            {
+              question: 'What does a read do to a cache entry?',
+              options: [
+                { id: 'a', text: 'Starts its five minutes again' },
+                { id: 'b', text: 'Removes it at once' },
+                { id: 'c', text: 'Keeps it for one hour' },
+                { id: 'd', text: 'Nothing at all' },
+              ],
+              correctOptionIds: ['a'],
+              explanation: 'A read renews the lifetime of the entry.',
+              tags: ['prompt caching'],
+            },
+          ],
+        },
+      },
+    ]);
+    await sections(page).getByRole('button', { name: 'Review' }).click();
+    await page.getByText('2 due today · 0 reviewed').waitFor();
+    // No tutor before an answer, nor after a right one.
+    expect(await page.getByRole('button', { name: 'Why was my answer wrong?' }).count()).toBe(0);
+    await reviewCard(page)
+      .getByRole('button', { name: /One hour, fixed/ })
+      .click();
+    await page.getByRole('button', { name: 'Why was my answer wrong?' }).click();
+    await page
+      .getByRole('region', { name: 'Tutor' })
+      .getByText(/each read renews its five minutes/)
+      .waitFor();
+    await page.getByRole('button', { name: 'Add this card' }).click();
+    await page.getByRole('status').getByText('Added to the collection.').waitFor();
+    // The new card is new, so it is due today with the others.
+    await sections(page).getByText('3 cards to review today').waitFor({ state: 'attached' });
+    // The ratings still work as before.
+    await ratings(page)
+      .getByRole('button', { name: /^Good · / })
+      .click();
   });
 });

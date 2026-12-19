@@ -3,8 +3,11 @@
 // uses); this screen renders its state and calls its actions. Everything is local: it works
 // offline.
 import {
+  addContrastCard,
   createReviewSession,
   endOfLocalDay,
+  explainWrongAnswer,
+  type CardContent,
   type Rating,
   type ReviewOption,
   type ReviewState,
@@ -28,6 +31,7 @@ import { useAppData } from '../../db/DatabaseProvider';
 import { readSummary } from '../../db/today';
 import { useCoreQuery } from '../../db/useCoreQuery';
 import { systemRandom } from '../../platform/random';
+import { Button, Status } from '../../ui/controls';
 import { HeaderSettings } from '../../ui/ScreenHeader';
 import { COLORS, common, MIN_TOUCH_TARGET, RADII, SPACING } from '../../ui/theme';
 import {
@@ -49,7 +53,7 @@ const RATING_COLORS: Record<Rating, string> = {
 };
 
 export function ReviewScreen() {
-  const { context, deviceId } = useAppData();
+  const { context, deviceId, drafter } = useAppData();
   const insets = useSafeAreaInsets();
   const { value: summary, refresh: refreshSummary } = useCoreQuery(readSummary);
   const [collectionId, setCollectionId] = useState<string | null>(null);
@@ -130,6 +134,23 @@ export function ReviewScreen() {
                 session.selectOption(optionId);
               }}
             />
+            {state.phase === 'answered' && state.wasCorrect === false && (
+              <TutorPanel
+                ask={() =>
+                  explainWrongAnswer(context, drafter, {
+                    cardId: state.card?.id ?? '',
+                    chosenOptionIds: state.selectedOptionIds,
+                  })
+                }
+                add={(contrast) => {
+                  addContrastCard(context, { cardId: state.card?.id ?? '', contrast });
+                  refreshSummary();
+                }}
+                onCancel={() => {
+                  drafter.cancel();
+                }}
+              />
+            )}
           </ScrollView>
           <View style={[styles.actions, { paddingBottom: SPACING.small }]}>
             {state.phase === 'question' ? (
@@ -276,6 +297,110 @@ function CardView({ state, onSelect }: { state: ReviewState; onSelect: (id: stri
   );
 }
 
+type TutorStep =
+  | { step: 'idle' }
+  | { step: 'asking' }
+  | { step: 'failed'; message: string }
+  | { step: 'answered'; explanation: string; contrast: CardContent | null; added: boolean };
+
+/**
+ * After a wrong answer (MVP 2): asks the tutor why, on request only, since it is a request with the
+ * user's key. The contrast card is only offered: it is added when the user says so.
+ */
+function TutorPanel({
+  ask,
+  add,
+  onCancel,
+}: {
+  ask: () => ReturnType<typeof explainWrongAnswer>;
+  add: (contrast: CardContent) => void;
+  onCancel: () => void;
+}) {
+  const [tutor, setTutor] = useState<TutorStep>({ step: 'idle' });
+
+  const run = async () => {
+    setTutor({ step: 'asking' });
+    try {
+      const result = await ask();
+      if (result.ok) {
+        setTutor({
+          step: 'answered',
+          explanation: result.explanation,
+          contrast: result.contrast,
+          added: false,
+        });
+      } else {
+        setTutor(
+          result.kind === 'cancelled'
+            ? { step: 'idle' }
+            : { step: 'failed', message: result.message },
+        );
+      }
+    } catch (error) {
+      setTutor({ step: 'failed', message: error instanceof Error ? error.message : String(error) });
+    }
+  };
+
+  if (tutor.step !== 'answered') {
+    return (
+      <View style={[common.card, styles.tutor]}>
+        {tutor.step === 'failed' && (
+          <Text style={styles.problem} accessibilityLiveRegion="polite">
+            {tutor.message}
+          </Text>
+        )}
+        <Button
+          label={tutor.step === 'asking' ? 'Asking the tutor…' : 'Why was my answer wrong?'}
+          kind="secondary"
+          busy={tutor.step === 'asking'}
+          onPress={() => void run()}
+        />
+        {tutor.step === 'asking' && <Button label="Cancel" kind="secondary" onPress={onCancel} />}
+      </View>
+    );
+  }
+
+  const contrast = tutor.contrast;
+  return (
+    <View style={[common.card, styles.tutor]} accessibilityLabel="Tutor">
+      <Text style={common.heading}>Tutor</Text>
+      <Text style={common.body} accessibilityLiveRegion="polite">
+        {tutor.explanation}
+      </Text>
+      {contrast !== null && (
+        <View style={styles.contrast}>
+          <Text style={common.muted}>A card to tell them apart</Text>
+          <Text style={styles.contrastQuestion}>{contrast.question}</Text>
+          {contrast.options.map((option, index) => (
+            <Text key={option.id} style={common.body}>
+              {optionLetter(index)}. {option.text}
+              {contrast.correctOptionIds.includes(option.id) ? ' ✓' : ''}
+            </Text>
+          ))}
+          {tutor.added ? (
+            <Status>Added to the collection.</Status>
+          ) : (
+            <Button
+              label="Add this card"
+              onPress={() => {
+                try {
+                  add(contrast);
+                  setTutor({ ...tutor, added: true });
+                } catch (error) {
+                  setTutor({
+                    step: 'failed',
+                    message: error instanceof Error ? error.message : String(error),
+                  });
+                }
+              }}
+            />
+          )}
+        </View>
+      )}
+    </View>
+  );
+}
+
 function OptionButton({
   option,
   index,
@@ -403,6 +528,15 @@ function ScopePicker({
 }
 
 const styles = StyleSheet.create({
+  tutor: { gap: SPACING.small, marginTop: SPACING.medium },
+  contrast: {
+    gap: 6,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+    paddingTop: SPACING.small,
+  },
+  contrastQuestion: { fontSize: 16, fontWeight: '600', color: COLORS.text },
+  problem: { color: COLORS.wrong },
   header: {
     flexDirection: 'row',
     alignItems: 'center',

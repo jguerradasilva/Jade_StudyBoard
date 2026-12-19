@@ -1470,3 +1470,71 @@ textarea {
   margin: 4px 0 0;
   padding-left: 18px;
 }
+
+/* The tutor after a wrong answer (MVP 2). */
+.tutor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  font-size: 13px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-small);
+}
+
+.tutor p {
+  margin: 0;
+}
+
+.tutor-contrast {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.tutor-contrast ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.domain-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.domain-table th,
+.domain-table td {
+  padding: 6px 8px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+
+.domain-table thead th {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.domain-ready {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.domain-track {
+  width: 120px;
+  height: 8px;
+  overflow: hidden;
+  background: var(--border);
+  border-radius: 4px;
+}
+
+.domain-fill {
+  display: block;
+  height: 100%;
+  background: var(--primary);
+  border-radius: 4px;
+}

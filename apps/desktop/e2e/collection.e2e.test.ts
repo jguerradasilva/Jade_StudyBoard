@@ -274,6 +274,16 @@ describe('Collection screen', () => {
     expect(system).toContain('- Birds\\n- Mammals\\n');
     await sections(page).getByText('1 drafts waiting').waitFor({ state: 'attached' });
 
+    // Stats lists the domains of the profile, with no card in any of them yet (MVP 3).
+    await sections(page).getByRole('button', { name: 'Stats' }).click();
+    await page
+      .getByRole('combobox', { name: 'Collection', exact: true })
+      .selectOption({ label: 'Zoology' });
+    const domains = page.locator('.domain-table tbody tr');
+    await domains.first().waitFor();
+    expect(await domains.locator('th').allTextContents()).toEqual(['Birds', 'Mammals']);
+    await page.getByText('No cards yet: Birds, Mammals.').waitFor();
+
     // Rename, from the menu of the collection.
     await openCollection(page, 'Zoology');
     expect(await profile(page).getByLabel('Question language').inputValue()).toBe('pt-BR');
