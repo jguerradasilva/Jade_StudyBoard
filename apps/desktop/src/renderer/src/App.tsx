@@ -58,6 +58,16 @@ export function App() {
     cards: new Map(),
   });
 
+  // A click on the daily reminder opens today's review (F21).
+  useEffect(
+    () =>
+      window.jade.on('reminder:clicked', () => {
+        void refresh();
+        setView({ name: 'review' });
+      }),
+    [refresh],
+  );
+
   const problem = error ?? apiKey.error;
   const banner = problem ? (
     <p className="banner warning" role="alert">
@@ -175,7 +185,16 @@ export function App() {
       )}
       {view.name === 'settings' && (
         <SettingsArea banner={banner}>
-          <SettingsScreen keyStatus={keyStatus} onKeyChanged={() => void apiKey.refresh()} />
+          <SettingsScreen
+            keyStatus={keyStatus}
+            onKeyChanged={() => void apiKey.refresh()}
+            collections={summary.collections}
+            onImported={(collectionId) => {
+              void refresh().then(() => {
+                setView({ name: 'collection', collectionId });
+              });
+            }}
+          />
         </SettingsArea>
       )}
     </div>

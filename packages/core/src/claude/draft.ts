@@ -23,6 +23,11 @@ import {
 export const DRAFT_MODELS = ['claude-sonnet-5-5', 'claude-opus-5-5'] as const;
 export type DraftModel = (typeof DRAFT_MODELS)[number];
 export const DEFAULT_DRAFT_MODEL: DraftModel = 'claude-sonnet-5-5';
+/** How Settings names each model. */
+export const DRAFT_MODEL_LABELS: Record<DraftModel, string> = {
+  'claude-sonnet-5-5': 'Claude Sonnet 5.5',
+  'claude-opus-5-5': 'Claude Opus 5.5',
+};
 export const DEFAULT_DRAFT_EFFORT: Effort = 'medium';
 
 /** Images sent with one request, at most. */

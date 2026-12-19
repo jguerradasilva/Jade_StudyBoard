@@ -1,0 +1,109 @@
+// Choices that belong to one device and are never synced: which model drafts cards on this
+// computer or phone, and whether this device shows a daily reminder (F1, F21). Both apps read and
+// write them through these functions, so the defaults and the reminder rule are the same.
+import { z } from 'zod';
+
+import { DEFAULT_DRAFT_MODEL, DRAFT_MODELS, type DraftModel } from '../claude/draft';
+import type { DbContext } from '../db/database';
+import { getSetting, setSetting } from '../db/repositories/settings';
+import { endOfLocalDay } from '../scheduling/day';
+import { getWorkspaceSummary } from './workspace';
+
+const KEY_DRAFT_MODEL = 'device.draftModel';
+const KEY_REMINDER = 'device.reminder';
+const KEY_REMINDER_SHOWN_ON = 'device.reminderShownOn';
+
+const MINUTE_MS = 60_000;
+
+export interface ReminderPreference {
+  enabled: boolean;
+  /** Local time of day, `HH:MM` on a 24-hour clock. */
+  time: string;
+}
+
+export interface DevicePreferences {
+  draftModel: DraftModel;
+  reminder: ReminderPreference;
+}
+
+export const DEFAULT_REMINDER: ReminderPreference = { enabled: false, time: '09:00' };
+
+const timeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+const reminderSchema = z.strictObject({ enabled: z.boolean(), time: timeSchema });
+const modelSchema = z.enum(DRAFT_MODELS);
+
+export function getDevicePreferences(context: DbContext): DevicePreferences {
+  return {
+    draftModel: getSetting(context, KEY_DRAFT_MODEL, modelSchema) ?? DEFAULT_DRAFT_MODEL,
+    reminder: getSetting(context, KEY_REMINDER, reminderSchema) ?? DEFAULT_REMINDER,
+  };
+}
+
+/** Throws a `ZodError` for a model outside the tested list. */
+export function setDraftModel(context: DbContext, model: string): DevicePreferences {
+  setSetting(context, KEY_DRAFT_MODEL, modelSchema.parse(model));
+  return getDevicePreferences(context);
+}
+
+/** Throws a `ZodError` for a time that is not `HH:MM`. */
+export function setReminder(context: DbContext, reminder: ReminderPreference): DevicePreferences {
+  setSetting(context, KEY_REMINDER, reminderSchema.parse(reminder));
+  return getDevicePreferences(context);
+}
+
+/** `YYYY-MM-DD` of the local day that contains `now`. */
+function localDate(now: Date, timezoneOffsetMinutes?: number): string {
+  const local =
+    timezoneOffsetMinutes === undefined
+      ? new Date(now.getTime() - now.getTimezoneOffset() * MINUTE_MS)
+      : new Date(now.getTime() - timezoneOffsetMinutes * MINUTE_MS);
+  return local.toISOString().slice(0, 10);
+}
+
+/** Minutes since local midnight. */
+function localMinutes(now: Date, timezoneOffsetMinutes?: number): number {
+  if (timezoneOffsetMinutes === undefined) return now.getHours() * 60 + now.getMinutes();
+  const local = new Date(now.getTime() - timezoneOffsetMinutes * MINUTE_MS);
+  return local.getUTCHours() * 60 + local.getUTCMinutes();
+}
+
+function minutesOf(time: string): number {
+  const [hours, minutes] = time.split(':').map(Number);
+  return (hours ?? 0) * 60 + (minutes ?? 0);
+}
+
+export interface DueReminder {
+  /** Cards to study today, due and new. */
+  count: number;
+  title: string;
+  body: string;
+}
+
+/**
+ * The reminder to show now, or null. A reminder is shown at most once a local day, at or after
+ * the chosen time, and only when there are cards to study. Showing it is recorded here, so the
+ * app calls this on a timer and shows what it gets.
+ * `timezoneOffsetMinutes` has the meaning of `Date.prototype.getTimezoneOffset`; without it the
+ * device's time zone is used.
+ */
+export function takeDueReminder(
+  context: DbContext,
+  timezoneOffsetMinutes?: number,
+): DueReminder | null {
+  const { reminder } = getDevicePreferences(context);
+  if (!reminder.enabled) return null;
+  const now = context.clock.now();
+  const today = localDate(now, timezoneOffsetMinutes);
+  if (getSetting(context, KEY_REMINDER_SHOWN_ON, z.string()) === today) return null;
+  if (localMinutes(now, timezoneOffsetMinutes) < minutesOf(reminder.time)) return null;
+  const { reviewCount } = getWorkspaceSummary(context, {
+    dayEnd: endOfLocalDay(now, timezoneOffsetMinutes),
+  });
+  if (reviewCount === 0) return null;
+  setSetting(context, KEY_REMINDER_SHOWN_ON, today);
+  return {
+    count: reviewCount,
+    title: 'Time to review',
+    body: `${String(reviewCount)} ${reviewCount === 1 ? 'card is' : 'cards are'} waiting for you today.`,
+  };
+}

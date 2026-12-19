@@ -2,7 +2,16 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { COLORS, createSdkClaudeApi, DatabaseTooNewError, redactKeys } from '@jade/core';
-import { app, BrowserWindow, dialog, ipcMain, protocol, session, shell } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  Notification,
+  protocol,
+  session,
+  shell,
+} from 'electron';
 import type { IpcMainInvokeEvent, Session } from 'electron';
 
 import { createCaptureBrowser, guardCaptureContents, isCaptureContents } from './capture/browser';
@@ -13,6 +22,7 @@ import { readOrCreateDeviceId } from './device';
 import { systemKeyCipher } from './electron-cipher';
 import { createIpcDispatcher, createIpcHandlers, registerIpc } from './ipc';
 import { createKeyVault } from './key-vault';
+import { createReminderTimer, type ReminderTimer } from './reminder';
 import { createReplayClaudeApi } from './replay-claude';
 import { createUserFiles } from './user-files';
 import {
@@ -39,6 +49,9 @@ const claudeReplayFile = app.isPackaged ? undefined : process.env['JADE_E2E_CLAU
 
 let mainWindow: BrowserWindow | null = null;
 let database: OpenDatabase | null = null;
+let reminders: ReminderTimer | null = null;
+// Held so the click handler lives as long as the notification.
+const shownReminders = new Set<Notification>();
 
 // Must happen before the app is ready.
 protocol.registerSchemesAsPrivileged([
@@ -205,6 +218,31 @@ function start(): void {
   });
   registerIpc(ipcMain, dispatch, isTrustedSender);
   mainWindow = createWindow();
+
+  // The daily reminder works while the app is open, minimized included (F21).
+  reminders = createReminderTimer({
+    context,
+    notify: ({ title, body }) => {
+      if (!Notification.isSupported()) return;
+      const notification = new Notification({ title, body });
+      notification.on('click', () => {
+        if (!mainWindow || mainWindow.isDestroyed()) mainWindow = createWindow();
+        if (mainWindow.isMinimized()) mainWindow.restore();
+        mainWindow.focus();
+        mainWindow.webContents.send('reminder:clicked' satisfies IpcEvent, null);
+        shownReminders.delete(notification);
+      });
+      shownReminders.add(notification);
+      notification.on('close', () => {
+        shownReminders.delete(notification);
+      });
+      notification.show();
+    },
+    reportError: (what, error) => {
+      console.error(`Problem while ${what}: ${errorText(error)}`);
+    },
+  });
+  reminders.start();
 }
 
 // These rules cover every web contents the app creates. Pages of the capture browser (its own
@@ -245,6 +283,8 @@ if (!app.requestSingleInstanceLock()) {
     if (database && BrowserWindow.getAllWindows().length === 0) mainWindow = createWindow();
   });
   app.on('will-quit', () => {
+    reminders?.stop();
+    shownReminders.clear();
     database?.close();
     database = null;
   });

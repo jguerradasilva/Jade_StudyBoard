@@ -149,6 +149,36 @@ describe('collection import', () => {
     expect(listCards(context, collection.id)).toHaveLength(2);
   });
 
+  it('keeps the replay order of reviews made at the same instant', () => {
+    const { context, collection } = setup();
+    const file = JSON.parse(
+      exportCollection(context, { collectionId: collection.id, includeScheduling: true }).text,
+    ) as { reviewLogs: { id: string; reviewedAt: string; rating: string }[] };
+    const [good, hard] = file.reviewLogs;
+    if (!good || !hard) throw new Error('expected two reviews');
+    // Two devices rated the card at the same millisecond: the id decides the order.
+    hard.reviewedAt = good.reviewedAt;
+
+    // Ids made in the same millisecond come in any order; here, the worst one.
+    let counter = 1000;
+    const shuffledIds = {
+      ...context,
+      ids: {
+        next: (kind: Parameters<typeof context.ids.next>[0]) => {
+          const id = context.ids.next(kind);
+          if (kind !== 'reviewLog') return id;
+          // Same time part, a random part that goes down.
+          return id.slice(0, -16) + String(counter--).padStart(16, '0');
+        },
+      },
+    };
+    const imported = importCollection(shuffledIds, JSON.stringify(file));
+    if (!imported.ok) throw new Error(imported.issues.join('\n'));
+    const copy = listCards(context, imported.collectionId)[0];
+    if (!copy) throw new Error('expected a card');
+    expect(listReviewLogs(context, copy.id).map((log) => log.rating)).toEqual(['Good', 'Hard']);
+  });
+
   it('imports the same file twice as two collections', () => {
     const { context, collection } = setup();
     const { text } = exportCollection(context, {

@@ -18,6 +18,8 @@ import {
   deleteCapture,
   describeRobots,
   DIFFICULTIES,
+  DRAFT_MODEL_LABELS,
+  DRAFT_MODELS,
   domainOf,
   DRAFT_DECISIONS,
   editCard,
@@ -30,6 +32,7 @@ import {
   getCard,
   getCollection,
   getCollectionCards,
+  getDevicePreferences,
   getSetting,
   getWorkspaceSummary,
   importCollection,
@@ -49,6 +52,8 @@ import {
   renameCollection,
   saveCapture,
   selectCaptureParts,
+  setDraftModel,
+  setReminder,
   setSetting,
   validateApiKey,
   type CaptureExtras,
@@ -69,6 +74,7 @@ import {
   type AppInfo,
   type ExternalLink,
   type IpcChannel,
+  type PreferencesView,
   type IpcInput,
   type IpcOutput,
   type IpcResult,
@@ -331,6 +337,27 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
       run: () => {
         setSetting(context, KEY_SETUP_POSTPONED, true);
         return null;
+      },
+    },
+    'preferences:get': {
+      input: noInput,
+      run: () => preferencesOf(context),
+    },
+    'preferences:setModel': {
+      input: z.strictObject({ model: z.enum(DRAFT_MODELS) }),
+      run: ({ model }) => {
+        setDraftModel(context, model);
+        return preferencesOf(context);
+      },
+    },
+    'preferences:setReminder': {
+      input: z.strictObject({
+        enabled: z.boolean(),
+        time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+      }),
+      run: (reminder) => {
+        setReminder(context, reminder);
+        return preferencesOf(context);
       },
     },
     'links:open': {
@@ -824,6 +851,15 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
         return { opened: true };
       },
     },
+  };
+}
+
+function preferencesOf(context: DbContext): PreferencesView {
+  const { draftModel, reminder } = getDevicePreferences(context);
+  return {
+    draftModel,
+    models: DRAFT_MODELS.map((id) => ({ id, label: DRAFT_MODEL_LABELS[id] })),
+    reminder,
   };
 }
 
