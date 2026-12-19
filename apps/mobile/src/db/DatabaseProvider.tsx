@@ -1,7 +1,9 @@
 // Opens the database once and hands its context to every screen. A failure to open is shown
 // instead of the app: nothing works without the data.
 import {
+  createChatRelayQueue,
   createDrafter,
+  type ChatRelayQueue,
   createFolderSyncer,
   DatabaseTooNewError,
   type DbContext,
@@ -26,6 +28,8 @@ export interface AppData {
   drafter: Drafter;
   /** Syncs with the folder the user chose (F25). */
   syncer: FolderSyncer;
+  /** The prompt waiting for the Claude chat, in the chat mode (ADR 022). */
+  chat: ChatRelayQueue;
 }
 
 const DatabaseContext = createContext<AppData | null>(null);
@@ -36,7 +40,13 @@ function open(): Opened {
   try {
     const { context } = openAppDatabase();
     const deviceId = readOrCreateDeviceId(() => context.ids.next('device'));
-    const drafter = createDrafter({ context, readKey: () => keyVault.read(), createClaudeApi });
+    const chat = createChatRelayQueue();
+    const drafter = createDrafter({
+      context,
+      readKey: () => keyVault.read(),
+      createClaudeApi,
+      chat,
+    });
     const syncer = createFolderSyncer({
       context,
       device: { id: deviceId, name: 'Android phone', platform: 'android' },
@@ -44,7 +54,7 @@ function open(): Opened {
       describeError: describeSyncError,
       onSynced: notifyDataChanged,
     });
-    return { ok: true, data: { context, deviceId, drafter, syncer } };
+    return { ok: true, data: { context, deviceId, drafter, syncer, chat } };
   } catch (error) {
     return {
       ok: false,

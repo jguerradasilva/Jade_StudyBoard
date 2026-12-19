@@ -4,6 +4,7 @@ import type { ApiKeyStatus } from '../../shared/ipc';
 import { call, messageOf } from './api';
 import { ApiKeySetup } from './ApiKeySetup';
 import { CollectionScreen, type UnsavedCollectionEdits } from './CollectionScreen';
+import { ChatPromptDialog } from './ChatPromptDialog';
 import { CreateScreen } from './CreateScreen';
 import { DraftsScreen, type UnsavedDraftEdit } from './DraftsScreen';
 import { ReviewScreen } from './ReviewScreen';
@@ -96,7 +97,9 @@ export function App() {
   }
 
   const keyStatus = apiKey.status;
-  if (!keyStatus.hasKey && !keyStatus.setupPostponed && !setupClosed) {
+  // In the chat mode no key is needed (ADR 022).
+  const canAskClaude = keyStatus.hasKey || keyStatus.draftVia === 'chat';
+  if (!canAskClaude && !keyStatus.setupPostponed && !setupClosed) {
     return (
       <ApiKeySetup
         storage={keyStatus.storage}
@@ -110,6 +113,7 @@ export function App() {
 
   return (
     <div className="workspace">
+      <ChatPromptDialog />
       <Sidebar
         view={view}
         summary={summary}
@@ -126,7 +130,7 @@ export function App() {
         active={view.name === 'create'}
         requestedCollectionId={view.name === 'create' ? (view.collectionId ?? null) : null}
         summary={summary}
-        hasKey={keyStatus.hasKey}
+        hasKey={canAskClaude}
         banner={banner}
         onDrafted={() => {
           void refresh().then(() => {

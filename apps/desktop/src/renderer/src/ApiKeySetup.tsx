@@ -16,6 +16,12 @@ export function ApiKeySetup({ storage, onDone }: ApiKeySetupProps) {
     onDone();
   };
 
+  const chooseChat = () => {
+    void call('preferences:setDraftVia', { via: 'chat' })
+      .catch(() => undefined)
+      .then(onDone);
+  };
+
   return (
     <main className="setup">
       <div className="setup-card">
@@ -61,6 +67,16 @@ export function ApiKeySetup({ storage, onDone }: ApiKeySetupProps) {
             Never included in exports, backups or the sync file.
           </li>
         </ul>
+
+        <div className="setup-alternative">
+          <p className="muted">
+            No API key? Use your Claude subscription instead: Jade gives you a prompt to paste into
+            the Claude chat, and you paste Claude&apos;s answer back.
+          </p>
+          <button type="button" className="button" onClick={chooseChat}>
+            Use the Claude chat instead
+          </button>
+        </div>
 
         <button type="button" className="link-button centered" onClick={later}>
           Set up later

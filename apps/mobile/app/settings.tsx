@@ -1,13 +1,23 @@
-// Settings (screen 10): sync, the API key, the model, the daily reminder and the app.
+// Settings (screen 10): sync, how Jade asks Claude, the API key, the model, the daily reminder
+// and the app.
+import { getDevicePreferences } from '@jade/core';
 import Constants from 'expo-constants';
+import { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 
 import { ApiKeySection } from '../src/features/api-key/ApiKeySection';
-import { ModelSection, ReminderSection } from '../src/features/settings/PreferencesSections';
+import { useDatabase } from '../src/db/DatabaseProvider';
+import {
+  DraftViaSection,
+  ModelSection,
+  ReminderSection,
+} from '../src/features/settings/PreferencesSections';
 import { SyncSection } from '../src/features/settings/SyncSection';
 import { common } from '../src/ui/theme';
 
 export default function Settings() {
+  const context = useDatabase();
+  const [via, setVia] = useState(() => getDevicePreferences(context).draftVia);
   return (
     <ScrollView
       style={common.screen}
@@ -15,8 +25,9 @@ export default function Settings() {
       keyboardShouldPersistTaps="handled"
     >
       <SyncSection />
-      <ApiKeySection />
-      <ModelSection />
+      <DraftViaSection value={via} onChange={setVia} />
+      {via === 'api' && <ApiKeySection />}
+      {via === 'api' && <ModelSection />}
       <ReminderSection />
       <View style={common.card}>
         <Text style={common.heading}>Jade Flashcards</Text>

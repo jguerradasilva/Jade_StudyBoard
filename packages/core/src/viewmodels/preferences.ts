@@ -10,6 +10,7 @@ import { endOfLocalDay } from '../scheduling/day';
 import { getWorkspaceSummary } from './workspace';
 
 const KEY_DRAFT_MODEL = 'device.draftModel';
+const KEY_DRAFT_VIA = 'device.draftVia';
 const KEY_REMINDER = 'device.reminder';
 const KEY_REMINDER_SHOWN_ON = 'device.reminderShownOn';
 
@@ -21,8 +22,20 @@ export interface ReminderPreference {
   time: string;
 }
 
+/**
+ * How this device asks Claude (ADR 022): with the user's API key, or through the Claude chat, the
+ * user copying each prompt there and pasting the answer back.
+ */
+export const DRAFT_VIA = ['api', 'chat'] as const;
+export type DraftVia = (typeof DRAFT_VIA)[number];
+export const DRAFT_VIA_LABELS: Record<DraftVia, string> = {
+  api: 'Anthropic API key',
+  chat: 'Claude chat (copy and paste)',
+};
+
 export interface DevicePreferences {
   draftModel: DraftModel;
+  draftVia: DraftVia;
   reminder: ReminderPreference;
 }
 
@@ -35,6 +48,7 @@ const modelSchema = z.enum(DRAFT_MODELS);
 export function getDevicePreferences(context: DbContext): DevicePreferences {
   return {
     draftModel: getSetting(context, KEY_DRAFT_MODEL, modelSchema) ?? DEFAULT_DRAFT_MODEL,
+    draftVia: getSetting(context, KEY_DRAFT_VIA, z.enum(DRAFT_VIA)) ?? 'api',
     reminder: getSetting(context, KEY_REMINDER, reminderSchema) ?? DEFAULT_REMINDER,
   };
 }
@@ -42,6 +56,12 @@ export function getDevicePreferences(context: DbContext): DevicePreferences {
 /** Throws a `ZodError` for a model outside the tested list. */
 export function setDraftModel(context: DbContext, model: string): DevicePreferences {
   setSetting(context, KEY_DRAFT_MODEL, modelSchema.parse(model));
+  return getDevicePreferences(context);
+}
+
+/** Throws a `ZodError` for anything but `api` or `chat`. */
+export function setDraftVia(context: DbContext, via: string): DevicePreferences {
+  setSetting(context, KEY_DRAFT_VIA, z.enum(DRAFT_VIA).parse(via));
   return getDevicePreferences(context);
 }
 

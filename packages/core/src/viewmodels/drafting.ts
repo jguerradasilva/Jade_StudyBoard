@@ -12,6 +12,7 @@ import {
   type DraftResult,
 } from '../claude/draft';
 import type { ClaudeApi } from '../claude/api';
+import { createChatClaudeApi, type ChatRelay } from '../claude/chat';
 import { checkDraftsQuality, type QualityResult } from '../claude/quality';
 import { ClaudeError, type ClaudeErrorKind } from '../claude/errors';
 import type { DraftImage, DraftScreenshot } from '../claude/prompts/index';
@@ -89,8 +90,14 @@ export function createDrafter(services: {
   /** The API key from the system vault of the device. Null: there is none. */
   readKey: () => Promise<string | null>;
   createClaudeApi: (apiKey: string) => ClaudeApi;
+  /**
+   * The chat mode of this device (ADR 022): `relay` carries each prompt to the user, `cancel`
+   * gives up the one waiting. Without it, the device drafts with its API key only.
+   */
+  chat?: { relay: ChatRelay; cancel: () => void };
 }): Drafter {
-  const { context, readKey, createClaudeApi } = services;
+  const { context, readKey, createClaudeApi, chat } = services;
+  const inChat = () => chat !== undefined && getDevicePreferences(context).draftVia === 'chat';
   let running: AbortController | null = null;
 
   /** Runs one request with the key, unless another one is running. */
@@ -101,9 +108,18 @@ export function createDrafter(services: {
     const controller = new AbortController();
     running = controller;
     try {
+      if (chat && inChat()) {
+        return {
+          ok: true,
+          result: await request(createChatClaudeApi(chat.relay), controller.signal),
+        };
+      }
       const key = await readKey();
       if (key === null) {
-        return fail('missing-key', 'Add your Anthropic API key in Settings first.');
+        return fail(
+          'missing-key',
+          'Add your Anthropic API key in Settings, or choose the Claude chat there.',
+        );
       }
       return { ok: true, result: await request(createClaudeApi(key), controller.signal) };
     } catch (error) {
@@ -137,6 +153,7 @@ export function createDrafter(services: {
     },
     cancel: () => {
       running?.abort();
+      chat?.cancel();
     },
     run: async (job) => {
       const collection = getCollection(context, job.collectionId);
@@ -149,8 +166,9 @@ export function createDrafter(services: {
           settings: job.settings,
           // The model chosen in Settings on this device (F1).
           model: getDevicePreferences(context).draftModel,
-          images: job.images.slice(0, MAX_DRAFT_IMAGES),
-          screenshots: job.screenshots.slice(0, MAX_DRAFT_SCREENSHOTS),
+          // The chat mode carries text only: a capture of images alone has nothing to draft from.
+          images: inChat() ? [] : job.images.slice(0, MAX_DRAFT_IMAGES),
+          screenshots: inChat() ? [] : job.screenshots.slice(0, MAX_DRAFT_SCREENSHOTS),
           includeChrome: job.includeChrome,
           signal,
         }),

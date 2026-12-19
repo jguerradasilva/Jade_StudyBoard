@@ -1,4 +1,5 @@
 export * from './api';
+export * from './chat';
 export * from './check';
 export * from './draft';
 export * from './quality';

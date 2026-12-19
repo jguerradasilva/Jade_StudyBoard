@@ -27,6 +27,8 @@ export const COLORS = {
   wrongSurface: '#FDF1F0',
   warning: '#B45309',
   warningSurface: '#FDF6E9',
+  /** Behind a dialog. Not in the prototype: `text` at 35% opacity. */
+  scrim: '#15171C59',
 } as const;
 
 export type ColorToken = keyof typeof COLORS;

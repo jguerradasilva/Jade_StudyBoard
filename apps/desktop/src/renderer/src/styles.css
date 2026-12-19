@@ -1552,3 +1552,62 @@ textarea {
 .notice .grow {
   flex: 1;
 }
+
+/* The chat mode (ADR 022): the prompt to copy and Claude's answer to paste back. */
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--scrim);
+}
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  max-width: 620px;
+  max-height: 100%;
+  padding: 24px;
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-large);
+}
+
+.chat-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-left: 20px;
+}
+
+.chat-steps li span {
+  margin-right: 10px;
+}
+
+.chat-answer,
+.chat-prompt textarea {
+  width: 100%;
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+  resize: vertical;
+}
+
+.chat-prompt summary {
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.setup-alternative {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}

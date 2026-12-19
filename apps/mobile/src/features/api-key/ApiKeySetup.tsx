@@ -2,10 +2,20 @@
 import { ScrollView, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Button } from '../../ui/controls';
 import { common, MIN_TOUCH_TARGET } from '../../ui/theme';
 import { ApiKeyForm } from './ApiKeyForm';
 
-export function ApiKeySetup({ onDone, onLater }: { onDone: () => void; onLater: () => void }) {
+export function ApiKeySetup({
+  onDone,
+  onLater,
+  onUseChat,
+}: {
+  onDone: () => void;
+  onLater: () => void;
+  /** The user chose the Claude chat instead of a key (ADR 022). */
+  onUseChat: () => void;
+}) {
   const insets = useSafeAreaInsets();
   return (
     <ScrollView
@@ -25,6 +35,13 @@ export function ApiKeySetup({ onDone, onLater }: { onDone: () => void; onLater: 
           backups, exports or the sync file, and is sent only to the Anthropic API.
         </Text>
         <ApiKeyForm submitLabel="Verify & continue" onSaved={onDone} />
+      </View>
+      <View style={common.card}>
+        <Text style={common.muted}>
+          No API key? Use your Claude subscription instead: Jade gives you a prompt to share with
+          the Claude app, and you paste Claude&apos;s answer back.
+        </Text>
+        <Button label="Use the Claude chat instead" onPress={onUseChat} />
       </View>
       <Pressable
         accessibilityRole="button"
