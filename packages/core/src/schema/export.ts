@@ -9,6 +9,7 @@ import {
   type ReviewLog,
   type SchedulingEntry,
 } from './review';
+import { coreMessages } from '../i18n/index';
 
 /** Version of the JSON export format described in docs/brief.md. */
 export const EXPORT_SCHEMA_VERSION = 1;
@@ -120,10 +121,11 @@ function toImportIssue(issue: z.core.$ZodIssue): ImportIssue {
 
 /** A sentence for the user, for example `Card 4 (cards[3].options[1].text): must not be blank`. */
 export function describeImportIssue(issue: ImportIssue): string {
-  const where = issue.path === '' ? 'File' : issue.path;
+  const say = coreMessages().importIssue;
+  const where = issue.path === '' ? say.file : issue.path;
   return issue.cardIndex === null
     ? `${where}: ${issue.message}`
-    : `Card ${String(issue.cardIndex + 1)} (${where}): ${issue.message}`;
+    : say.card(issue.cardIndex + 1, where, issue.message);
 }
 
 /**
@@ -141,7 +143,7 @@ export function parseExportFile(input: unknown): ImportResult {
           {
             path: 'schemaVersion',
             cardIndex: null,
-            message: `this file uses export format ${String(version)}, and this version of the app reads format ${String(EXPORT_SCHEMA_VERSION)}`,
+            message: coreMessages().importIssue.otherFormat(version, EXPORT_SCHEMA_VERSION),
           },
         ],
       };
@@ -158,7 +160,10 @@ export function parseExportJson(text: string): ImportResult {
   try {
     parsed = JSON.parse(text);
   } catch {
-    return { ok: false, issues: [{ path: '', cardIndex: null, message: 'is not valid JSON' }] };
+    return {
+      ok: false,
+      issues: [{ path: '', cardIndex: null, message: coreMessages().importIssue.notJson }],
+    };
   }
   return parseExportFile(parsed);
 }

@@ -8,10 +8,12 @@ import type { DbContext } from '../db/database';
 import { getSetting, setSetting } from '../db/repositories/settings';
 import { endOfLocalDay } from '../scheduling/day';
 import { getWorkspaceSummary } from './workspace';
+import { coreMessages, LOCALES, resolveLocale, type Locale } from '../i18n/index';
 
 const KEY_DRAFT_MODEL = 'device.draftModel';
 const KEY_DRAFT_VIA = 'device.draftVia';
 const KEY_REMINDER = 'device.reminder';
+const KEY_LANGUAGE = 'device.language';
 const KEY_REMINDER_SHOWN_ON = 'device.reminderShownOn';
 
 const MINUTE_MS = 60_000;
@@ -28,15 +30,17 @@ export interface ReminderPreference {
  */
 export const DRAFT_VIA = ['api', 'chat'] as const;
 export type DraftVia = (typeof DRAFT_VIA)[number];
-export const DRAFT_VIA_LABELS: Record<DraftVia, string> = {
-  api: 'Anthropic API key',
-  chat: 'Claude chat (copy and paste)',
-};
+/** How Settings names each way, in the active language. */
+export function draftViaLabels(): Record<DraftVia, string> {
+  return coreMessages().draftVia;
+}
 
 export interface DevicePreferences {
   draftModel: DraftModel;
   draftVia: DraftVia;
   reminder: ReminderPreference;
+  /** The interface language chosen on this device, or null to follow the system (ADR 023). */
+  language: Locale | null;
 }
 
 export const DEFAULT_REMINDER: ReminderPreference = { enabled: false, time: '09:00' };
@@ -44,12 +48,18 @@ export const DEFAULT_REMINDER: ReminderPreference = { enabled: false, time: '09:
 const timeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const reminderSchema = z.strictObject({ enabled: z.boolean(), time: timeSchema });
 const modelSchema = z.enum(DRAFT_MODELS);
+const languageSchema = z.enum([...LOCALES, 'system']);
+
+function languageOf(stored: z.infer<typeof languageSchema> | null): Locale | null {
+  return stored === null || stored === 'system' ? null : stored;
+}
 
 export function getDevicePreferences(context: DbContext): DevicePreferences {
   return {
     draftModel: getSetting(context, KEY_DRAFT_MODEL, modelSchema) ?? DEFAULT_DRAFT_MODEL,
     draftVia: getSetting(context, KEY_DRAFT_VIA, z.enum(DRAFT_VIA)) ?? 'api',
     reminder: getSetting(context, KEY_REMINDER, reminderSchema) ?? DEFAULT_REMINDER,
+    language: languageOf(getSetting(context, KEY_LANGUAGE, languageSchema)),
   };
 }
 
@@ -63,6 +73,18 @@ export function setDraftModel(context: DbContext, model: string): DevicePreferen
 export function setDraftVia(context: DbContext, via: string): DevicePreferences {
   setSetting(context, KEY_DRAFT_VIA, z.enum(DRAFT_VIA).parse(via));
   return getDevicePreferences(context);
+}
+
+/** Throws a `ZodError` for a language the app does not have. Null follows the system. */
+export function setLanguage(context: DbContext, language: string | null): DevicePreferences {
+  // Stored as 'system' when the user follows the system: a setting is never null.
+  setSetting(context, KEY_LANGUAGE, languageSchema.parse(language ?? 'system'));
+  return getDevicePreferences(context);
+}
+
+/** The interface language for this device: the chosen one, or the system's. */
+export function interfaceLanguage(context: DbContext, systemTag: string | null): Locale {
+  return getDevicePreferences(context).language ?? resolveLocale(systemTag);
 }
 
 /** Throws a `ZodError` for a time that is not `HH:MM`. */
@@ -123,8 +145,8 @@ export function takeDueReminder(
   setSetting(context, KEY_REMINDER_SHOWN_ON, today);
   return {
     count: reviewCount,
-    title: 'Time to review',
-    body: `${String(reviewCount)} ${reviewCount === 1 ? 'card is' : 'cards are'} waiting for you today.`,
+    title: coreMessages().reminder.title,
+    body: coreMessages().reminder.body(reviewCount),
   };
 }
 
@@ -168,8 +190,8 @@ export function planReminder(
   return {
     at,
     count: reviewCount,
-    title: 'Time to review',
-    body: `${String(reviewCount)} ${reviewCount === 1 ? 'card is' : 'cards are'} waiting for you today.`,
+    title: coreMessages().reminder.title,
+    body: coreMessages().reminder.body(reviewCount),
   };
 }
 
@@ -217,8 +239,8 @@ export function planReminders(
     planned.push({
       at,
       count: reviewCount,
-      title: 'Time to review',
-      body: `${String(reviewCount)} ${reviewCount === 1 ? 'card is' : 'cards are'} waiting for you today.`,
+      title: coreMessages().reminder.title,
+      body: coreMessages().reminder.body(reviewCount),
     });
   }
   return planned;

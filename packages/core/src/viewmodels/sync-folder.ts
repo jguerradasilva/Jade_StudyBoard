@@ -12,6 +12,7 @@ import { deviceIdSchema } from '../schema/ids';
 import type { DevicePlatform, SyncFileProblem } from '../sync/file';
 import type { SyncCounts } from '../sync/merge';
 import { syncWithFile, type ThisDevice } from '../sync/store';
+import { coreMessages } from '../i18n/index';
 
 const KEY_FOLDER = 'device.syncFolder';
 const KEY_LAST_SYNC = 'device.lastSync';
@@ -110,32 +111,18 @@ export type FolderSyncResult =
     }
   | { ok: false; message: string; issues: string[] };
 
-const KIND_WORDS: Record<keyof SyncCounts, [string, string]> = {
-  collections: ['collection', 'collections'],
-  sources: ['source', 'sources'],
-  cards: ['card', 'cards'],
-  reviewLogs: ['review', 'reviews'],
-  devices: ['device', 'devices'],
-};
+const KINDS: (keyof SyncCounts)[] = ['collections', 'sources', 'cards', 'reviewLogs', 'devices'];
 
 function describeCounts(counts: SyncCounts): string | null {
-  const parts = (Object.keys(KIND_WORDS) as (keyof SyncCounts)[])
-    .filter((kind) => kind !== 'devices' && kind !== 'sources' && counts[kind] > 0)
-    .map((kind) => {
-      const [one, many] = KIND_WORDS[kind];
-      return `${String(counts[kind])} ${counts[kind] === 1 ? one : many}`;
-    });
+  const words = coreMessages().sync.kinds;
+  const parts = KINDS.filter(
+    (kind) => kind !== 'devices' && kind !== 'sources' && counts[kind] > 0,
+  ).map((kind) => {
+    const [one, many] = words[kind];
+    return `${String(counts[kind])} ${counts[kind] === 1 ? one : many}`;
+  });
   return parts.length === 0 ? null : parts.join(', ');
 }
-
-const PROBLEM_SENTENCES: Record<SyncFileProblem | 'contains-api-key', string> = {
-  'not-json': 'The sync file of this device is damaged, so nothing was synced or written.',
-  'newer-version':
-    'The sync file was written by a newer version of Jade Flashcards. Update the app on this device to sync.',
-  invalid: 'The sync file of this device is not valid, so nothing was synced or written.',
-  'contains-api-key':
-    'Something in your collections looks like an API key, so the sync file was not written.',
-};
 
 /**
  * One sync with the files of the folder. Files that are not sync files, or larger than
@@ -157,9 +144,11 @@ export function syncFolder(
     device: input.device,
   });
   const at = context.clock.now().toISOString();
+  const say = coreMessages().sync;
 
   if (!result.ok) {
-    const message = PROBLEM_SENTENCES[result.reason];
+    const problems: Record<SyncFileProblem | 'contains-api-key', string> = say.problems;
+    const message = problems[result.reason];
     setSetting(context, KEY_LAST_SYNC, { at, ok: false, message });
     return { ok: false, message, issues: result.issues };
   }
@@ -167,13 +156,11 @@ export function syncFolder(
   const pulled = describeCounts(result.pulled);
   const pushed = describeCounts(result.sent);
   const sentences = [
-    pulled === null ? null : `Received ${pulled}.`,
-    pushed === null ? null : `Sent ${pushed}.`,
-    pulled === null && pushed === null ? 'Everything was already in sync.' : null,
+    pulled === null ? null : say.received(pulled),
+    pushed === null ? null : say.sent(pushed),
+    pulled === null && pushed === null ? say.inSync : null,
     result.skipped.length > 0
-      ? `${String(result.skipped.length)} ${
-          result.skipped.length === 1 ? 'file was' : 'files were'
-        } skipped: ${result.skipped.map((entry) => entry.name).join(', ')}.`
+      ? say.skipped(result.skipped.length, result.skipped.map((entry) => entry.name).join(', '))
       : null,
   ].filter((sentence): sentence is string => sentence !== null);
   const message = sentences.join(' ');
@@ -259,13 +246,14 @@ export function createFolderSyncer(options: {
 
 /** When a sync happened, for a status line: "just now", "5 min ago", "3 h ago" or the date. */
 export function describeSyncTime(at: string, now: Date): string {
+  const say = coreMessages().sync;
   const minutes = Math.floor((now.getTime() - new Date(at).getTime()) / 60_000);
-  if (Number.isNaN(minutes)) return 'at an unknown time';
-  if (minutes < 1) return 'just now';
-  if (minutes < 60) return `${String(minutes)} min ago`;
+  if (Number.isNaN(minutes)) return say.unknownTime;
+  if (minutes < 1) return say.justNow;
+  if (minutes < 60) return say.minutesAgo(minutes);
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${String(hours)} h ago`;
-  return `on ${at.slice(0, 10)}`;
+  if (hours < 24) return say.hoursAgo(hours);
+  return say.onDay(at.slice(0, 10));
 }
 
 /** The one line the sidebar or the Today screen shows about the sync. */
@@ -273,9 +261,10 @@ export function syncSummary(
   status: { folder: string | null; lastSync: LastSync | null; running: boolean },
   now: Date,
 ): { tone: 'off' | 'ok' | 'problem'; text: string } {
-  if (status.folder === null) return { tone: 'off', text: 'Sync is not set up' };
-  if (status.running) return { tone: 'ok', text: 'Syncing…' };
-  if (status.lastSync === null) return { tone: 'off', text: 'Not synced yet' };
-  if (!status.lastSync.ok) return { tone: 'problem', text: 'Sync failed: see Settings' };
-  return { tone: 'ok', text: `Synced ${describeSyncTime(status.lastSync.at, now)}` };
+  const say = coreMessages().sync;
+  if (status.folder === null) return { tone: 'off', text: say.notSetUp };
+  if (status.running) return { tone: 'ok', text: say.running };
+  if (status.lastSync === null) return { tone: 'off', text: say.notYet };
+  if (!status.lastSync.ok) return { tone: 'problem', text: say.failed };
+  return { tone: 'ok', text: say.synced(describeSyncTime(status.lastSync.at, now)) };
 }

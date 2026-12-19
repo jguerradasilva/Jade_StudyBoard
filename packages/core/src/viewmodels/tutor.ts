@@ -10,6 +10,7 @@ import { getCollection } from '../db/repositories/collections';
 import { cards } from '../db/schema';
 import type { Card, CardContent } from '../schema/card';
 import type { DraftFailure, Drafter } from './drafting';
+import { coreMessages } from '../i18n/index';
 
 export type TutorAnswer =
   | {
@@ -37,7 +38,7 @@ export async function explainWrongAnswer(
     card.options.some((option) => option.id === id),
   );
   if (chosen.length === 0) {
-    return { ok: false, kind: 'no-cards', message: 'Choose an answer first.' };
+    return { ok: false, kind: 'no-cards', message: coreMessages().drafting.chooseAnswerFirst };
   }
   const run = await drafter.ask((api, { signal, model }) =>
     askTutor(api, {

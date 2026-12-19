@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { coreMessages } from '../i18n/index';
 
 /**
  * Limits shared by the schemas, the drafting prompt and the screens.
@@ -40,5 +41,5 @@ export function nonBlankString(maxLength: number) {
   return z
     .string()
     .max(maxLength)
-    .refine((value) => value.trim().length > 0, { error: 'must not be blank' });
+    .refine((value) => value.trim().length > 0, { error: () => coreMessages().validation.blank });
 }

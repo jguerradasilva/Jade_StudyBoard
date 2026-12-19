@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 import type { Clock } from '../ports';
 import { timestampSchema } from '../schema/common';
+import { coreMessages } from '../i18n/index';
 
 export const ROBOTS_STATUSES = ['allowed', 'disallowed', 'no-rule', 'unreachable'] as const;
 export type RobotsStatus = (typeof ROBOTS_STATUSES)[number];
@@ -162,14 +163,15 @@ export async function checkRobots(
 
 /** One sentence for the screen. It informs; it is not a verdict on whether the use is allowed. */
 export function describeRobots(info: Pick<RobotsInfo, 'status' | 'rule'>): string {
+  const say = coreMessages().robots;
   switch (info.status) {
     case 'allowed':
-      return `The site's robots.txt allows automated reading of this page (${info.rule ?? 'Allow'}).`;
+      return say.allowed(info.rule ?? 'Allow');
     case 'disallowed':
-      return `The site's robots.txt asks automated readers not to read this page (${info.rule ?? 'Disallow'}).`;
+      return say.disallowed(info.rule ?? 'Disallow');
     case 'no-rule':
-      return "The site's robots.txt has no rule for this page.";
+      return say.noRule;
     case 'unreachable':
-      return "The site's robots.txt could not be read.";
+      return say.unreachable;
   }
 }

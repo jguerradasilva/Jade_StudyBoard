@@ -20,6 +20,7 @@ import type { Collection } from '../schema/collection';
 import { generationProfileSchema, type GenerationProfile } from '../schema/profile';
 import type { FsrsState } from '../scheduling/scheduler';
 import { describeIssues } from './issues';
+import { coreMessages, formatNumber } from '../i18n/index';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -75,20 +76,21 @@ export interface CollectionCardsView {
  * everything before it is "Today", the day after is "Tomorrow".
  */
 export function describeNextReview(due: string | null, dayEnd: Date): string {
-  if (due === null) return 'Today';
+  const say = coreMessages().nextReview;
+  if (due === null) return say.today;
   const ahead = new Date(due).getTime() - dayEnd.getTime();
-  if (ahead < 0) return 'Today';
+  if (ahead < 0) return say.today;
   const days = Math.floor(ahead / DAY_MS) + 1;
-  if (days === 1) return 'Tomorrow';
-  if (days < 60) return `In ${String(days)} days`;
-  if (days < 365) return `In ${String(Math.round(days / 30.4375))} months`;
+  if (days === 1) return say.tomorrow;
+  if (days < 60) return say.inDays(days);
+  if (days < 365) return say.inMonths(Math.round(days / 30.4375));
   const years = Math.round((days / 365.25) * 10) / 10;
-  return years === 1 ? 'In 1 year' : `In ${String(years)} years`;
+  return say.inYears(formatNumber(years), years === 1);
 }
 
 /** A short name for the page behind an address: "course.example/lesson-4". */
 export function describeSourceUrl(url: string | null): string {
-  if (url === null) return 'Pasted text';
+  if (url === null) return coreMessages().pastedText;
   try {
     const parsed = new URL(url);
     const path = parsed.pathname.replace(/\/+$/, '');
@@ -188,7 +190,7 @@ export type CardEditResult = { ok: true; card: Card } | { ok: false; issues: str
  */
 export function editCard(context: DbContext, cardId: string, content: DraftCard): CardEditResult {
   const stored = getCard(context, cardId);
-  if (!stored) return { ok: false, issues: ['This card does not exist any more.'] };
+  if (!stored) return { ok: false, issues: [coreMessages().cardGone] };
   const parsed = cardContentSchema.safeParse({
     ...content,
     source: { ...content.source, url: stored.source.url },
@@ -210,7 +212,7 @@ export function editGenerationProfile(
   profile: GenerationProfile,
 ): ProfileEditResult {
   if (!getCollection(context, collectionId)) {
-    return { ok: false, issues: ['This collection does not exist any more.'] };
+    return { ok: false, issues: [coreMessages().collectionGone] };
   }
   const parsed = generationProfileSchema.safeParse(profile);
   if (!parsed.success) return { ok: false, issues: describeIssues(parsed.error) };

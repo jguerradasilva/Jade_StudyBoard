@@ -1,0 +1,152 @@
+// The texts the core gives the screens, in English (ADR 023). `CoreMessages` is this shape: every
+// other language must give every entry.
+import type { ClaudeErrorKind } from '../claude/errors';
+import type {
+  DIFFICULTIES,
+  EXPLANATION_LENGTHS,
+  QUESTION_LENGTHS,
+  QUESTION_STYLES,
+} from '../schema/profile';
+
+type Labels<Values extends readonly string[]> = Record<Values[number], string>;
+
+export const coreEn = {
+  claudeErrors: {
+    'invalid-key': 'The API key was not accepted. Check the key in Settings.',
+    permission: 'This API key is not allowed to do that. Check the key and the model in Settings.',
+    billing: 'The Anthropic account has no credit left. Add credit in the Anthropic Console.',
+    'rate-limit': 'The API rate limit was reached. Wait a moment and try again.',
+    unavailable: 'The Claude API is not available right now. Try again in a moment.',
+    network: 'Could not reach the Claude API. Check the internet connection.',
+    timeout: 'The request took too long and was stopped. Try again, or ask for fewer cards.',
+    cancelled: 'The request was cancelled.',
+    'bad-request': 'The Claude API did not accept the request.',
+    refusal: 'The model declined to draft cards from this content.',
+    truncated: 'The answer was cut off before it was complete. Ask for fewer cards.',
+    'invalid-response': 'The answer could not be read as cards. Try again.',
+    'nothing-to-draft':
+      'The capture has almost no text and no images, so there is nothing to draft from.',
+  } satisfies Record<ClaudeErrorKind, string> as Record<ClaudeErrorKind, string>,
+  drafting: {
+    busy: 'A draft request is already running.',
+    noKey: 'Add your Anthropic API key in Settings, or choose the Claude chat there.',
+    noUsableCards: 'The answer had no usable cards. Try again.',
+    noDraftsToCheck: 'There are no drafts to check.',
+    draftClosed: 'This draft is no longer open.',
+    chatUnreadable:
+      "This is not the answer that was asked for. Copy Claude's whole reply, with its JSON code block, and paste it again.",
+    noPromptWaiting: 'No prompt is waiting for an answer.',
+    chooseAnswerFirst: 'Choose an answer first.',
+  },
+  interval: (parts: { unit: 'lt-minute' | 'm' | 'h' | 'd' | 'mo' | 'y'; value: string }): string =>
+    parts.unit === 'lt-minute' ? '<1m' : `${parts.value}${parts.unit}`,
+  nextReview: {
+    today: 'Today',
+    tomorrow: 'Tomorrow',
+    inDays: (days: number) => `In ${String(days)} days`,
+    inMonths: (months: number) => `In ${String(months)} months`,
+    inYears: (years: string, one: boolean) => (one ? 'In 1 year' : `In ${years} years`),
+  },
+  pastedText: 'Pasted text',
+  sharedText: 'Shared text',
+  cardGone: 'This card does not exist any more.',
+  collectionGone: 'This collection does not exist any more.',
+  reminder: {
+    title: 'Time to review',
+    body: (n: number) => `${String(n)} ${n === 1 ? 'card is' : 'cards are'} waiting for you today.`,
+  },
+  sync: {
+    unknownTime: 'at an unknown time',
+    justNow: 'just now',
+    minutesAgo: (n: number) => `${String(n)} min ago`,
+    hoursAgo: (n: number) => `${String(n)} h ago`,
+    onDay: (day: string) => `on ${day}`,
+    notSetUp: 'Sync is not set up',
+    running: 'Syncing…',
+    notYet: 'Not synced yet',
+    failed: 'Sync failed: see Settings',
+    synced: (when: string) => `Synced ${when}`,
+    problems: {
+      'not-json': 'The sync file of this device is damaged, so nothing was synced or written.',
+      'newer-version':
+        'The sync file was written by a newer version of Jade Flashcards. Update the app on this device to sync.',
+      invalid: 'The sync file of this device is not valid, so nothing was synced or written.',
+      'contains-api-key':
+        'Something in your collections looks like an API key, so the sync file was not written.',
+    },
+    received: (what: string) => `Received ${what}.`,
+    sent: (what: string) => `Sent ${what}.`,
+    inSync: 'Everything was already in sync.',
+    skipped: (n: number, names: string) =>
+      `${String(n)} ${n === 1 ? 'file was' : 'files were'} skipped: ${names}.`,
+    kinds: {
+      collections: ['collection', 'collections'],
+      sources: ['source', 'sources'],
+      cards: ['card', 'cards'],
+      reviewLogs: ['review', 'reviews'],
+      devices: ['device', 'devices'],
+    } as Record<'collections' | 'sources' | 'cards' | 'reviewLogs' | 'devices', [string, string]>,
+  },
+  profile: {
+    // Records, so that the compiler asks for a label when the schema gains a value.
+    // Records, so that the compiler asks for a label when the schema gains a value.
+    questionLength: { short: 'Short', medium: 'Medium', long: 'Long' } as Labels<
+      typeof QUESTION_LENGTHS
+    >,
+    questionStyle: { direct: 'Direct', scenario: 'Scenario', mixed: 'Mixed' } as Labels<
+      typeof QUESTION_STYLES
+    >,
+    difficulty: { foundational: 'Foundational', exam: 'Exam', hard: 'Hard' } as Labels<
+      typeof DIFFICULTIES
+    >,
+    explanationLength: { short: 'Short', detailed: 'Detailed' } as Labels<
+      typeof EXPLANATION_LENGTHS
+    >,
+    languages: {
+      en: 'English',
+      'pt-BR': 'Portuguese (Brazil)',
+      'pt-PT': 'Portuguese (Portugal)',
+      es: 'Spanish',
+      fr: 'French',
+      de: 'German',
+      it: 'Italian',
+      ja: 'Japanese',
+    } as Record<string, string>,
+  },
+  draftVia: {
+    api: 'Anthropic API key',
+    chat: 'Claude chat (copy and paste)',
+  },
+  importIssue: {
+    file: 'File',
+    card: (n: number, where: string, message: string) => `Card ${String(n)} (${where}): ${message}`,
+    tooLarge: (mb: number) => `File: is larger than ${String(mb)} MB.`,
+    notJson: 'is not valid JSON',
+    otherFormat: (version: number, read: number) =>
+      `this file uses export format ${String(version)}, and this version of the app reads format ${String(read)}`,
+  },
+  robots: {
+    allowed: (rule: string) =>
+      `The site's robots.txt allows automated reading of this page (${rule}).`,
+    disallowed: (rule: string) =>
+      `The site's robots.txt asks automated readers not to read this page (${rule}).`,
+    noRule: "The site's robots.txt has no rule for this page.",
+    unreachable: "The site's robots.txt could not be read.",
+  },
+  validation: {
+    blank: 'must not be blank',
+    httpAddress: 'must be an http or https address',
+    languageTag: 'must be a language tag such as "en" or "pt-BR"',
+  },
+  capture: {
+    pageCut: 'The page is very long: the end of it was not read.',
+    frameCut: 'An embedded frame is very long: the end of it was not read.',
+    hidden: 'Hidden content',
+    embedded: 'Embedded content',
+    image: (id: number) => `Image ${String(id)}`,
+    screenshot: 'Screenshot',
+    menus: 'Menus and footer',
+  },
+};
+
+export type CoreMessages = typeof coreEn;

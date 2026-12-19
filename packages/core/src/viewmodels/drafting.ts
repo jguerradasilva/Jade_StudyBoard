@@ -32,6 +32,7 @@ import { LIMITS } from '../schema/common';
 import type { DraftSettings } from '../schema/profile';
 import { createDraftTriage } from './draft-triage';
 import { getDevicePreferences } from './preferences';
+import { coreMessages } from '../i18n/index';
 
 /**
  * Why no drafts were stored. Besides the kinds of the Claude client: `missing-key`: no API key on
@@ -104,7 +105,7 @@ export function createDrafter(services: {
   async function withKey<T>(
     request: (api: ClaudeApi, signal: AbortSignal) => Promise<T>,
   ): Promise<{ ok: true; result: T } | DraftFailure> {
-    if (running) return fail('busy', 'A draft request is already running.');
+    if (running) return fail('busy', coreMessages().drafting.busy);
     const controller = new AbortController();
     running = controller;
     try {
@@ -116,10 +117,7 @@ export function createDrafter(services: {
       }
       const key = await readKey();
       if (key === null) {
-        return fail(
-          'missing-key',
-          'Add your Anthropic API key in Settings, or choose the Claude chat there.',
-        );
+        return fail('missing-key', coreMessages().drafting.noKey);
       }
       return { ok: true, result: await request(createClaudeApi(key), controller.signal) };
     } catch (error) {
@@ -174,7 +172,7 @@ export function createDrafter(services: {
         }),
       );
       if (run.ok && run.result.cards.length === 0) {
-        return fail('no-cards', 'The answer had no usable cards. Try again.');
+        return fail('no-cards', coreMessages().drafting.noUsableCards);
       }
       return run;
     },
@@ -296,7 +294,7 @@ export async function checkCaptureQuality(
   captureId: string,
 ): Promise<QualityCheckResult> {
   const drafts = listDrafts(context, captureId).filter((draft) => draft.decision !== 'discard');
-  if (drafts.length === 0) return fail('no-cards', 'There are no drafts to check.');
+  if (drafts.length === 0) return fail('no-cards', coreMessages().drafting.noDraftsToCheck);
   const run = await drafter.review(captureId, drafts);
   if (!run.ok) return run;
   // A draft edited while the check ran is not the one that was judged.

@@ -12,6 +12,7 @@ import {
   type Block,
   type ExtractedImage,
 } from './payload';
+import { coreMessages } from '../i18n/index';
 
 /** An image found in the page. The bytes are fetched and kept by the app, not stored here. */
 export const capturedImageSchema = z.strictObject({
@@ -134,9 +135,7 @@ export function assembleCapture(input: {
     chars += size;
     if (extraction.stats.truncated) {
       problems.push(
-        frame === main
-          ? 'The page is very long: the end of it was not read.'
-          : 'An embedded frame is very long: the end of it was not read.',
+        frame === main ? coreMessages().capture.pageCut : coreMessages().capture.frameCut,
       );
     }
     const index = position;
@@ -244,7 +243,9 @@ export function captureFromText(input: {
     version: 1,
     kind,
     url,
-    title: input.title?.trim() || (kind === 'paste' ? 'Pasted text' : 'Shared text'),
+    title:
+      input.title?.trim() ||
+      (kind === 'paste' ? coreMessages().pastedText : coreMessages().sharedText),
     lang: null,
     capturedAt: input.capturedAt,
     frames: [{ index: 0, isMain: true, url: url ?? '', blocks, attributeTexts: [] }],

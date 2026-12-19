@@ -1,3 +1,5 @@
+import { coreMessages } from '../i18n/index';
+
 /** Why a call to the Claude API did not give cards. The screens choose what to offer from this. */
 export type ClaudeErrorKind =
   /** The API refused the key (HTTP 401). */
@@ -25,23 +27,6 @@ export type ClaudeErrorKind =
   | 'invalid-response'
   /** The capture has almost nothing to draft from. No request was sent. */
   | 'nothing-to-draft';
-
-const MESSAGES: Record<ClaudeErrorKind, string> = {
-  'invalid-key': 'The API key was not accepted. Check the key in Settings.',
-  permission: 'This API key is not allowed to do that. Check the key and the model in Settings.',
-  billing: 'The Anthropic account has no credit left. Add credit in the Anthropic Console.',
-  'rate-limit': 'The API rate limit was reached. Wait a moment and try again.',
-  unavailable: 'The Claude API is not available right now. Try again in a moment.',
-  network: 'Could not reach the Claude API. Check the internet connection.',
-  timeout: 'The request took too long and was stopped. Try again, or ask for fewer cards.',
-  cancelled: 'The request was cancelled.',
-  'bad-request': 'The Claude API did not accept the request.',
-  refusal: 'The model declined to draft cards from this content.',
-  truncated: 'The answer was cut off before it was complete. Ask for fewer cards.',
-  'invalid-response': 'The answer could not be read as cards. Try again.',
-  'nothing-to-draft':
-    'The capture has almost no text and no images, so there is nothing to draft from.',
-};
 
 const KEY_SHAPED = /sk-ant-[A-Za-z0-9_-]{8,}/g;
 
@@ -81,7 +66,7 @@ export class ClaudeError extends Error {
   readonly refusalCategory: string | null;
 
   constructor(kind: ClaudeErrorKind, details: ClaudeErrorDetails = {}) {
-    super(MESSAGES[kind]);
+    super(coreMessages().claudeErrors[kind]);
     this.name = 'ClaudeError';
     this.kind = kind;
     this.status = details.status ?? null;

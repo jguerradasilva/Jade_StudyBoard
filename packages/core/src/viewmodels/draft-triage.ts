@@ -19,6 +19,7 @@ import { draftCardSchema, type Card, type DraftCard } from '../schema/card';
 import { indexCards, type SimilarCard } from './duplicates';
 import { describeIssues } from './issues';
 import { createStore, type ReadableStore } from './store';
+import { coreMessages } from '../i18n/index';
 
 export interface TriageDraft extends StoredDraft {
   /** False when the quoted excerpt is not in the captured text: worth a look before keeping. */
@@ -170,7 +171,7 @@ export function createDraftTriage(options: { context: DbContext; captureId: stri
 
     edit(draftId, card) {
       const draft = store.getState().drafts.find((entry) => entry.id === draftId);
-      if (!isOpen() || !draft) return { ok: false, issues: ['This draft is no longer open.'] };
+      if (!isOpen() || !draft) return { ok: false, issues: [coreMessages().drafting.draftClosed] };
       const parsed = draftCardSchema.safeParse(card);
       if (!parsed.success) {
         return { ok: false, issues: describeIssues(parsed.error) };
