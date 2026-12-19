@@ -6,7 +6,7 @@ import { toWebUrl } from './web-url';
 
 /** One item another app shared, as the platform hands it over. */
 export interface SharedItem {
-  type: string;
+  shareType: string;
   value: string;
   mimeType?: string | null;
 }
@@ -23,7 +23,7 @@ export type SharedContent =
  */
 export function readSharedContent(items: readonly SharedItem[]): SharedContent {
   const texts = items
-    .filter((item) => item.type === 'text' || item.type === 'url')
+    .filter((item) => item.shareType === 'text' || item.shareType === 'url')
     .map((item) => item.value.trim())
     .filter((value) => value !== '');
   if (texts.length === 0) {
