@@ -224,7 +224,7 @@ const styles = StyleSheet.create({
   sectionHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   label: { fontSize: 14, fontWeight: '600', color: COLORS.text },
   textButton: { minHeight: MIN_TOUCH_TARGET, justifyContent: 'center', alignSelf: 'flex-end' },
-  link: { color: COLORS.primary, fontSize: 15, fontWeight: '600' },
+  link: { color: COLORS.accentText, fontSize: 15, fontWeight: '600' },
   remove: { color: COLORS.wrong, fontSize: 14 },
   reference: { gap: 0 },
   warning: {

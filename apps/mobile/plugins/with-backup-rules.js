@@ -1,4 +1,4 @@
-// Android Auto Backup rules for Jade Flashcards (F24, ADR 011).
+// Android Auto Backup rules for Jade StudyBoard (F24, ADR 011).
 //
 // Backed up: the database (expo-sqlite keeps it in files/SQLite) and ordinary preferences.
 // Left out: expo-secure-store's preferences, which hold the Anthropic API key and the device id.

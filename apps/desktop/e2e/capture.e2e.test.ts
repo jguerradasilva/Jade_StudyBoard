@@ -355,7 +355,7 @@ describe('isolation of the capture browser', () => {
     });
     // The app itself was never touched.
     expect(page.url()).toBe('jade://app/index.html');
-    expect(await call(page, 'app:info', null)).toMatchObject({ name: 'Jade Flashcards' });
+    expect(await call(page, 'app:info', null)).toMatchObject({ name: 'Jade StudyBoard' });
   });
 
   it('tells the app window how the browser is doing, and nothing else listens', async () => {

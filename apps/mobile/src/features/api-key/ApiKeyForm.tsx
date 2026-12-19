@@ -134,5 +134,5 @@ const styles = StyleSheet.create({
   },
   primaryText: { color: COLORS.onPrimary, fontSize: 16, fontWeight: '600' },
   secondary: { minHeight: MIN_TOUCH_TARGET, alignItems: 'center', justifyContent: 'center' },
-  link: { color: COLORS.primary, fontSize: 15, textDecorationLine: 'underline' },
+  link: { color: COLORS.accentText, fontSize: 15, textDecorationLine: 'underline' },
 });

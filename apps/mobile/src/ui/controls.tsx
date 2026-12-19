@@ -36,7 +36,7 @@ export function Button({
 }) {
   const off = disabled || busy;
   const textColor =
-    kind === 'primary' ? COLORS.onPrimary : kind === 'danger' ? COLORS.wrong : COLORS.primary;
+    kind === 'primary' ? COLORS.onPrimary : kind === 'danger' ? COLORS.wrong : COLORS.accentText;
   return (
     <Pressable
       accessibilityRole="button"

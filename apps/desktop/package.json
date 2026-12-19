@@ -1,6 +1,6 @@
 {
   "name": "@jade/desktop",
-  "productName": "Jade Flashcards",
+  "productName": "Jade StudyBoard",
   "private": true,
   "version": "0.0.0",
   "description": "Electron app (Workspace layout).",

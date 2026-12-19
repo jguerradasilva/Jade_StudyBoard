@@ -50,7 +50,7 @@ const RATING_COLORS: Record<Rating, string> = {
   Again: COLORS.wrong,
   Hard: COLORS.warning,
   Good: COLORS.correct,
-  Easy: COLORS.primary,
+  Easy: COLORS.info,
 };
 
 export function ReviewScreen() {
@@ -601,7 +601,7 @@ const styles = StyleSheet.create({
     padding: SPACING.medium,
   },
   outcome: { fontSize: 15, fontWeight: '600', color: COLORS.text },
-  link: { fontSize: 14, color: COLORS.primary, textDecorationLine: 'underline' },
+  link: { fontSize: 14, color: COLORS.accentText, textDecorationLine: 'underline' },
   actions: { paddingHorizontal: SPACING.medium, paddingTop: SPACING.small },
   reveal: {
     minHeight: MIN_TOUCH_TARGET + 4,
@@ -617,7 +617,7 @@ const styles = StyleSheet.create({
   check: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
   checkWaiting: { opacity: 0.5 },
   checkText: { color: COLORS.onPrimary },
-  chosen: { borderColor: COLORS.selectedText, backgroundColor: COLORS.selected },
+  chosen: { borderColor: COLORS.choice, backgroundColor: COLORS.choiceSurface },
   choose: { fontSize: 14, color: COLORS.muted },
   ratings: { flexDirection: 'row', gap: SPACING.small },
   rating: {

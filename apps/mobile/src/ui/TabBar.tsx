@@ -53,8 +53,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-around',
-    backgroundColor: COLORS.surface,
-    borderTopColor: COLORS.border,
+    // The frame of the app is dark, as on the desktop (ADR 025).
+    backgroundColor: COLORS.chrome,
+    borderTopColor: COLORS.chromeBorder,
     borderTopWidth: 1,
     paddingTop: 8,
   },
@@ -64,8 +65,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  label: { fontSize: 13, color: COLORS.muted },
-  labelFocused: { color: COLORS.selectedText, fontWeight: '600' },
+  label: { fontSize: 13, color: COLORS.onChromeMuted },
+  labelFocused: { color: COLORS.onChromeSelected, fontWeight: '600' },
   plus: {
     width: 56,
     height: 56,

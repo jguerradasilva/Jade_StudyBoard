@@ -64,3 +64,55 @@ export function StopIcon() {
 export function CrossIcon() {
   return <StrokeIcon path="M4 4l8 8M12 4l-8 8" />;
 }
+
+// Icons of the rail: 20 px, drawn on a 20-unit grid with a 1.5 stroke.
+function RailIcon({ d }: { d: string }) {
+  return (
+    <svg className="rail-icon" viewBox="0 0 20 20" aria-hidden="true">
+      <path
+        d={d}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function BoardIcon() {
+  return <RailIcon d="M3.5 3.5h5.5v7H3.5zM11 3.5h5.5v4H11zM11 9.5h5.5v7H11zM3.5 12.5h5.5v4H3.5z" />;
+}
+
+export function CardsIcon() {
+  return <RailIcon d="M6.5 6V4.5h9.5v9.5h-1.5M4 6.5h9.5V16H4zM6.5 10.8l1.6 1.6 3-3.3" />;
+}
+
+export function BrowserIcon() {
+  return (
+    <RailIcon d="M10 3a7 7 0 100 14 7 7 0 000-14zM3 10h14M10 3c2 2 2.8 4.4 2.8 7S12 15 10 17M10 3C8 5 7.2 7.400 7.2 10S8 15 10 17" />
+  );
+}
+
+export function NotebookIcon() {
+  return (
+    <RailIcon d="M5.500 3h9.500v14H5.500zM3.500 6.500h3M3.500 10h3M3.500 13.500h3M9 7h3.500M9 10h3.500" />
+  );
+}
+
+export function CalendarIcon() {
+  return (
+    <RailIcon d="M3.500 5h13v11.500h-13zM3.500 8.500h13M7 3v3.500M13 3v3.500M7 11.500h2M11 11.500h2M7 14h2" />
+  );
+}
+
+export function SettingsIcon() {
+  return (
+    <RailIcon d="M4 6h5M13 6h3M4 10h2M10 10h6M4 14h7M15 14h1M11 4.500v3M8 8.500v3M13 12.500v3" />
+  );
+}
+
+export function TimerIcon() {
+  return <RailIcon d="M10 5.500a6 6 0 100 12 6 6 0 000-12zM10 8.500V11.500l2 1.500M8 2.500h4" />;
+}

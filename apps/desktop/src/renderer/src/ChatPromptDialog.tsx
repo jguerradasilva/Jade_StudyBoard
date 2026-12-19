@@ -40,7 +40,8 @@ export function ChatPromptDialog({
   onOpenHere,
 }: {
   pending: Pending;
-  onOpenHere: () => void;
+  /** Null on a screen that would not survive the move, and so would lose the answer. */
+  onOpenHere: (() => void) | null;
 }) {
   const [answer, setAnswer] = useState('');
   const [copied, setCopied] = useState(false);
@@ -109,9 +110,11 @@ export function ChatPromptDialog({
           </li>
           <li>
             <span>{m.pasteStep}</span>
-            <button type="button" className="button" onClick={onOpenHere}>
-              {m.openHere}
-            </button>
+            {onOpenHere && (
+              <button type="button" className="button" onClick={onOpenHere}>
+                {m.openHere}
+              </button>
+            )}
             <button
               type="button"
               className="button"

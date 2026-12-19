@@ -2,8 +2,8 @@
 # version tag, on a runner of each system; not code-signed yet. Core and React are bundled into out/ by electron-vite; only the native
 # better-sqlite3 module is installed next to the app, rebuilt for Electron.
 appId: io.github.jguerradasilva.jadeflashcards
-productName: Jade Flashcards
-copyright: Copyright © 2026 Jade Flashcards contributors
+productName: Jade StudyBoard
+copyright: Copyright © 2026 Jade StudyBoard contributors
 directories:
   output: dist
   buildResources: build
@@ -21,7 +21,7 @@ win:
   target:
     - target: nsis
       arch: [x64]
-  artifactName: Jade-Flashcards-Setup-${version}-x64.${ext}
+  artifactName: Jade-StudyBoard-Setup-${version}-x64.${ext}
 nsis:
   oneClick: false
   perMachine: false
@@ -33,15 +33,15 @@ mac:
     - target: dmg
       arch: [arm64]
   category: public.app-category.education
-  artifactName: Jade-Flashcards-${version}-arm64.${ext}
+  artifactName: Jade-StudyBoard-${version}-arm64.${ext}
   # Signed ad hoc until there is an Apple Developer account (ADR 021): Apple silicon refuses to
   # run code with no signature at all, and an ad hoc signature needs no certificate. Hardened
   # runtime would reject the Electron frameworks, which carry another signature.
   identity: '-'
   hardenedRuntime: false
 dmg:
-  title: Jade Flashcards
+  title: Jade StudyBoard
 linux:
   target: dir
-  executableName: jade-flashcards
+  executableName: jade-studyboard
 publish: null

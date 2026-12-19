@@ -54,7 +54,7 @@ async function waitForPanes(app: LaunchedApp['app'], count: number) {
 
 function openBrowser(page: LaunchedApp['page']) {
   return page
-    .getByRole('navigation', { name: 'Sections' })
+    .getByRole('navigation', { name: 'Areas' })
     .getByRole('button', { name: 'Browser' })
     .click();
 }
@@ -120,6 +120,10 @@ describe('the study browser', () => {
     await assistant.press('Enter');
     await waitForPanes(app, 1);
 
+    await page
+      .getByRole('navigation', { name: 'Areas' })
+      .getByRole('button', { name: 'Cards' })
+      .click();
     await createCollection(page, 'Notes');
     await openCreate(page);
     await page.getByRole('button', { name: 'Paste text' }).click();

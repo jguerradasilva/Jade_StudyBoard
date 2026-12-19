@@ -1,10 +1,10 @@
-# Jade Flashcards — brief do projeto MVP 1
+# Jade StudyBoard — brief do projeto MVP 1
 
 Dec 17, 2026 · @Jerfeson
 
 ## Contexto e objetivos
 
-O MVP 1 do Jade Flashcards é um app de estudo com duas versões da mesma funcionalidade: **desktop** (Windows e Mac, Electron), onde o autor mais cria cards, e **Android**, onde mais revisa. As duas transformam conteúdo web em cards de múltipla escolha revisados, agendam com repetição espaçada e ficam sincronizadas. O app nasce para o estudo de certificações do próprio autor e é desenhado para poder ser vendido depois.
+O MVP 1 do Jade StudyBoard é um app de estudo com duas versões da mesma funcionalidade: **desktop** (Windows e Mac, Electron), onde o autor mais cria cards, e **Android**, onde mais revisa. As duas transformam conteúdo web em cards de múltipla escolha revisados, agendam com repetição espaçada e ficam sincronizadas. O app nasce para o estudo de certificações do próprio autor e é desenhado para poder ser vendido depois.
 
 **Problema.** Escrever bons cards de múltipla escolha para cada bloco de conteúdo de certificação é lento. As ferramentas existentes (Anki e similares) são fortes em agendamento, mas não leem uma fonte nem rascunham cards a partir dela.
 
@@ -26,7 +26,7 @@ O MVP 1 do Jade Flashcards é um app de estudo com duas versões da mesma funcio
 Cole este bloco nas instruções do Projeto (Claude) ou no topo do `CLAUDE.md` (Claude Code).
 
 ```markdown
-Você é o engenheiro sênior e arquiteto do Jade Flashcards, um app de flashcards local-first com
+Você é o engenheiro sênior e arquiteto do Jade StudyBoard, um app de flashcards local-first com
 duas versões da mesma funcionalidade: desktop (Electron) e Android (Expo / React Native), num
 monorepo TypeScript com um pacote core compartilhado.
 
@@ -139,7 +139,7 @@ O MVP 1 está pronto quando todos os itens “Obrigatório” abaixo passam num 
 
 ## Protótipo
 
-As telas do MVP 1 (Android e desktop) estão na página “Jade Flashcards — MVP 1” do [canvas de layout](https://claude.ai/artifact/D3bX8jacuMoN7GYD9b5FWX), e em `docs/prototype/` no repositório. O fluxo vai da esquerda para a direita e pode ser navegado com Play.
+As telas do MVP 1 (Android e desktop) estão na página “Jade StudyBoard — MVP 1” do [canvas de layout](https://claude.ai/artifact/D3bX8jacuMoN7GYD9b5FWX), e em `docs/prototype/` no repositório. O fluxo vai da esquerda para a direita e pode ser navegado com Play.
 
 | # | Tela | O que mostra | Requisitos |
 | --- | --- | --- | --- |
@@ -303,7 +303,7 @@ Os dois maiores riscos são a qualidade dos cards e a leitura das páginas; os d
 
 **Perguntas em aberto**
 
-- Nome do app: Jade Flashcards (decidido). Falta definir o package id (proposta: com.jguerra.jadeflashcards) e fazer a busca de marca no INPI antes de vender.
+- Nome do app: Jade StudyBoard (decidido). Falta definir o package id (proposta: com.jguerra.jadeflashcards) e fazer a busca de marca no INPI antes de vender.
 - Idioma da interface: inglês e português do Brasil, à escolha do usuário (decidido, ADR 023).
 - Quantidade padrão de cards por importação (proposta: 10) e máxima (proposta: 30).
 - Antes de publicar na Google Play: escrever a política de privacidade e os termos de uso, e preencher o formulário de segurança de dados (Data safety). Este brief não é aconselhamento jurídico; um advogado deve revisar esses textos antes de um lançamento pago.

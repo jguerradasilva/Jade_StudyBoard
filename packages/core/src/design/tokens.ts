@@ -8,17 +8,25 @@ export const COLORS = {
   border: '#E3E3DE',
   text: '#15171C',
   muted: '#5B616E',
-  /** Primary actions. */
-  primary: '#1F5FD1',
-  /** A primary action under the pointer or the finger. Not in the prototype: `primary`, darker. */
-  primaryPressed: '#1A52B6',
-  /** Text and icons on `primary`. */
-  onPrimary: '#FFFFFF',
-  /** The selected navigation item. */
-  selected: '#E8EFFC',
-  selectedText: '#174AA6',
+  /** Jade, the brand colour (ADR 025): primary actions, the logo, progress. */
+  primary: '#00A86B',
+  /** A primary action under the pointer or the finger: `primary`, darker. */
+  primaryPressed: '#009660',
+  /** Text and icons on `primary`: deep ink, because white on jade is below 4.5:1. */
+  onPrimary: '#04261B',
+  /** Jade as text, links and focus rings on a light surface: a darker step, 5.4:1 on white. */
+  accentText: '#007A4D',
+  /** The selected item of a list or a toggle on a light surface. */
+  selected: '#E3F5EE',
+  selectedText: '#00704A',
   /** The brand mark. */
-  brand: '#0F7B6C',
+  brand: '#00A86B',
+  /**
+   * Inside a card, green means the correct answer and nothing else (ADR 025). An option the
+   * user picked before the check is ink on a neutral surface.
+   */
+  choice: '#15171C',
+  choiceSurface: '#ECEEF2',
   /** Always with a check icon and the word "Correct": colour is never the only signal. */
   correct: '#00A86B',
   correctSurface: '#EDF7F3',
@@ -27,8 +35,22 @@ export const COLORS = {
   wrongSurface: '#FDF1F0',
   warning: '#B45309',
   warningSurface: '#FDF6E9',
-  /** Behind a dialog. Not in the prototype: `text` at 35% opacity. */
+  /** The "Easy" rating, so it does not read as "Good" or as correct. */
+  info: '#1F5FD1',
+  /** Behind a dialog: `text` at 35% opacity. */
   scrim: '#15171C59',
+  /** The frame of the app (ADR 025): a dark neutral rail and side panel around the work. */
+  chromeDeep: '#141518',
+  chrome: '#1D1F23',
+  chromeRaised: '#292C31',
+  chromeBorder: '#2F3238',
+  onChrome: '#ECEDEF',
+  onChromeMuted: '#9BA1AA',
+  /** The selected item of the frame: jade at low strength on the dark surface. */
+  chromeSelected: '#173A2D',
+  onChromeSelected: '#7BE3B9',
+  /** An error message on the dark frame. */
+  onChromeWrong: '#FF9D94',
 } as const;
 
 export type ColorToken = keyof typeof COLORS;

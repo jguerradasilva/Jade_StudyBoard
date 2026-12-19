@@ -30,16 +30,11 @@ describe('desktop shell', () => {
     const { page } = await start();
 
     expect(page.url()).toBe('jade://app/index.html');
-    expect(await page.title()).toBe('Jade Flashcards');
+    expect(await page.title()).toBe('Jade StudyBoard');
     const sections = page.getByRole('navigation', { name: 'Sections' }).getByRole('button');
-    expect(await sections.allTextContents()).toEqual([
-      'Review',
-      'Create',
-      'Drafts',
-      'Browser',
-      'Stats',
-      'Settings',
-    ]);
+    expect(await sections.allTextContents()).toEqual(['Review', 'Create', 'Drafts', 'Stats']);
+    const areas = page.getByRole('navigation', { name: 'Areas' }).getByRole('button');
+    expect(await areas.allTextContents()).toEqual(['Cards', 'Browser', 'Settings']);
     await page.getByRole('heading', { level: 1, name: 'Review' }).waitFor();
     await page.getByText('There are no cards yet.').waitFor();
     await page.getByText('Sync is not set up').waitFor();
@@ -47,9 +42,9 @@ describe('desktop shell', () => {
 
     // The colours come from the shared design tokens.
     const brand = await page
-      .locator('.brand-mark')
-      .evaluate((element) => getComputedStyle(element).backgroundColor);
-    expect(brand).toBe('rgb(15, 123, 108)');
+      .locator('.rail-logo')
+      .evaluate((element) => getComputedStyle(element).color);
+    expect(brand).toBe('rgb(0, 168, 107)');
   });
 
   it('shows the detail panel on the screens that have one', async () => {

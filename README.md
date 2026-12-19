@@ -1,4 +1,4 @@
-# Jade Flashcards
+# Jade StudyBoard
 
 Local-first flashcard app for professional certification study. Capture a block of content from a web page,
 get multiple-choice cards drafted by Claude in the style of the exam, approve them, and review with spaced

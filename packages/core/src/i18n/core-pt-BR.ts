@@ -78,7 +78,7 @@ export const corePtBR: CoreMessages = {
       'not-json':
         'O arquivo de sincronização deste aparelho está corrompido; nada foi sincronizado nem gravado.',
       'newer-version':
-        'O arquivo de sincronização foi gravado por uma versão mais nova do Jade Flashcards. Atualize o app neste aparelho para sincronizar.',
+        'O arquivo de sincronização foi gravado por uma versão mais nova do Jade StudyBoard. Atualize o app neste aparelho para sincronizar.',
       invalid:
         'O arquivo de sincronização deste aparelho não é válido; nada foi sincronizado nem gravado.',
       'contains-api-key':

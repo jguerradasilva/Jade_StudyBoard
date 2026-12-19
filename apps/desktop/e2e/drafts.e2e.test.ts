@@ -139,7 +139,10 @@ describe('Drafts screen', () => {
     // A visit to another section does not lose what was typed and not stored yet.
     await page.keyboard.press('Escape');
     const sections = page.getByRole('navigation', { name: 'Sections' });
-    await sections.getByRole('button', { name: 'Settings' }).click();
+    await page
+      .getByRole('navigation', { name: 'Areas' })
+      .getByRole('button', { name: 'Settings' })
+      .click();
     await page.getByRole('heading', { level: 1, name: 'Settings' }).waitFor();
     await sections.getByRole('button', { name: 'Drafts' }).click();
     await editor(page).getByRole('heading', { name: 'Draft 1 of 3 · § Flip cards' }).waitFor();

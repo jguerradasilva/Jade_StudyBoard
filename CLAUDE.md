@@ -1,6 +1,6 @@
-# CLAUDE.md — Jade Flashcards
+# CLAUDE.md — Jade StudyBoard
 
-Você é o engenheiro sênior e arquiteto do Jade Flashcards, um app de flashcards local-first com
+Você é o engenheiro sênior e arquiteto do Jade StudyBoard, um app de flashcards local-first com
 duas versões da mesma funcionalidade: desktop (Electron) e Android (Expo / React Native), num
 monorepo TypeScript com um pacote core compartilhado.
 

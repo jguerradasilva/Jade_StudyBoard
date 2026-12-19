@@ -206,7 +206,7 @@ const styles = StyleSheet.create({
   },
   profile: { flexDirection: 'row', alignItems: 'center' },
   edit: { minHeight: MIN_TOUCH_TARGET, minWidth: MIN_TOUCH_TARGET, justifyContent: 'center' },
-  link: { color: COLORS.primary, fontSize: 15, fontWeight: '600' },
+  link: { color: COLORS.accentText, fontSize: 15, fontWeight: '600' },
   paste: { minHeight: 200 },
   problem: { color: COLORS.wrong, fontSize: 14 },
 });

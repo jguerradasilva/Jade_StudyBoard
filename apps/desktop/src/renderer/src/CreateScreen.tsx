@@ -38,6 +38,8 @@ interface CreateScreenProps {
   hasKey: boolean;
   /** A dialog of the app is on show: the capture browser would cover it, so it steps aside. */
   covered: boolean;
+  /** Changes when the page of the browser is asked for: the paste box gives way to it. */
+  pageRequest: number;
   banner: ReactNode;
   onDrafted: (result: DraftCreateResult & { ok: true }) => void;
   onOpenSettings: () => void;
@@ -365,6 +367,7 @@ export function CreateScreen({
   summary,
   hasKey,
   covered,
+  pageRequest,
   banner,
   onDrafted,
   onOpenSettings,
@@ -375,6 +378,11 @@ export function CreateScreen({
   const browser = useBrowserState();
   const options = useDraftOptions();
   const [mode, setMode] = useState<Mode>('page');
+  const [seenPageRequest, setSeenPageRequest] = useState(pageRequest);
+  if (pageRequest !== seenPageRequest) {
+    setSeenPageRequest(pageRequest);
+    setMode('page');
+  }
   const [text, setText] = useState('');
   const pasteField = useRef<HTMLTextAreaElement>(null);
 

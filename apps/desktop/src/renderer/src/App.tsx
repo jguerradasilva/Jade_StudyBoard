@@ -14,7 +14,8 @@ import { StatsScreen } from './StatsScreen';
 import { Sidebar } from './Sidebar';
 import { useSync } from './useSync';
 import { useWorkspace } from './useWorkspace';
-import type { View } from './view';
+import { areaOf, type Area, type View } from './view';
+import { Rail } from './Rail';
 import { t, useLocale } from './i18n';
 
 function SettingsArea({ banner, children }: { banner: ReactNode; children: ReactNode }) {
@@ -56,6 +57,8 @@ export function App() {
   useLocale();
   const [view, setView] = useState<View>({ name: 'review' });
   const [setupClosed, setSetupClosed] = useState(false);
+  const lastCardsView = useRef<View>(view);
+  if (areaOf(view) === 'cards') lastCardsView.current = view;
   /** Goes up on each click of the daily reminder: the review starts again from what is due now. */
   const [reviewRun, setReviewRun] = useState(0);
   const { summary, error, refresh } = useWorkspace();
@@ -64,6 +67,8 @@ export function App() {
   const chatPrompt = useChatPrompt();
   const [chatDocked, setChatDocked] = useState(false);
   const [browserLayout, setBrowserLayout] = useState<BrowserLayout>('both');
+  /** Goes up when the study browser sends its lesson to Create: Create shows the page again. */
+  const [pageRequest, setPageRequest] = useState(0);
   const chatPromptId = chatPrompt?.id ?? null;
   useEffect(() => {
     setChatDocked(false);
@@ -124,6 +129,14 @@ export function App() {
     );
   }
 
+  const area = areaOf(view);
+  const openArea = (next: Area) => {
+    if (next === area) return;
+    // Cards opens where the user left it.
+    if (next === 'cards') setView(lastCardsView.current);
+    else if (next === 'browser') setView({ name: 'browser' });
+    else setView({ name: 'settings' });
+  };
   const relayOnShow = chatPrompt !== null && chatDocked && view.name === 'browser';
   // A dialog of this page would sit under the web views of the browsers, so they step aside.
   const dialogOnShow = chatPrompt !== null && !relayOnShow;
@@ -134,29 +147,39 @@ export function App() {
         <ChatPromptDialog
           key={chatPrompt.id}
           pending={chatPrompt}
-          onOpenHere={() => {
-            setChatDocked(true);
-            if (browserLayout === 'lesson') setBrowserLayout('both');
-            void call('assistant:state', null)
-              .then((state) =>
-                state.url === '' ? call('assistant:open', { site: 'claude' }) : null,
-              )
-              .catch(() => undefined);
-            setView({ name: 'browser' });
+          onOpenHere={
+            // Create stays mounted behind the browser; the screen of a review or of the drafts
+            // would be taken down, and the answer it waits for with it.
+            view.name !== 'create' && view.name !== 'browser'
+              ? null
+              : () => {
+                  setChatDocked(true);
+                  if (browserLayout === 'lesson') setBrowserLayout('both');
+                  void call('assistant:state', null)
+                    .then((state) =>
+                      state.url === '' ? call('assistant:open', { site: 'claude' }) : null,
+                    )
+                    .catch(() => undefined);
+                  setView({ name: 'browser' });
+                }
+          }
+        />
+      )}
+      <Rail area={area} onOpen={openArea} />
+      {/* Settings keeps the panel: the sync line and the way back to the cards stay in view. */}
+      {(area === 'cards' || area === 'settings') && (
+        <Sidebar
+          view={view}
+          summary={summary}
+          onNavigate={setView}
+          sync={syncState.sync}
+          onCollectionCreated={(id) => {
+            void refresh().then(() => {
+              setView({ name: 'collection', collectionId: id });
+            });
           }}
         />
       )}
-      <Sidebar
-        view={view}
-        summary={summary}
-        onNavigate={setView}
-        sync={syncState.sync}
-        onCollectionCreated={(id) => {
-          void refresh().then(() => {
-            setView({ name: 'collection', collectionId: id });
-          });
-        }}
-      />
       {/* Always mounted, so a capture survives a visit to Settings; hidden when not on show. */}
       <CreateScreen
         active={view.name === 'create'}
@@ -164,6 +187,7 @@ export function App() {
         summary={summary}
         hasKey={canAskClaude}
         covered={dialogOnShow}
+        pageRequest={pageRequest}
         banner={banner}
         onDrafted={() => {
           void refresh().then(() => {
@@ -242,6 +266,7 @@ export function App() {
             setChatDocked(false);
           }}
           onCreateCards={() => {
+            setPageRequest((request) => request + 1);
             setView({ name: 'create' });
           }}
         />

@@ -137,7 +137,10 @@ describe('Collection screen', () => {
 
     // An edit that was not stored survives a visit to another section.
     await editor(page).getByLabel('Explanation').fill('Five minutes, and a read renews it.');
-    await sections(page).getByRole('button', { name: 'Settings' }).click();
+    await page
+      .getByRole('navigation', { name: 'Areas' })
+      .getByRole('button', { name: 'Settings' })
+      .click();
     await page.getByRole('heading', { level: 1, name: 'Settings' }).waitFor();
     await openCollection(page, 'Notes');
     expect(await editor(page).getByLabel('Explanation').inputValue()).toBe(
@@ -249,7 +252,10 @@ describe('Collection screen', () => {
 
     // Unsaved changes survive a visit to another section, and typing in the profile of another
     // collection, which keeps its own.
-    await sections(page).getByRole('button', { name: 'Settings' }).click();
+    await page
+      .getByRole('navigation', { name: 'Areas' })
+      .getByRole('button', { name: 'Settings' })
+      .click();
     await page.getByRole('heading', { level: 1, name: 'Settings' }).waitFor();
     await openCollection(page, 'Biology');
     await profile(page).getByLabel('Question style').fill('Short questions about plants.');

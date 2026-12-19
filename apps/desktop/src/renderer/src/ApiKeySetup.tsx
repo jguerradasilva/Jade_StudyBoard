@@ -4,6 +4,7 @@ import { ApiKeyForm } from './ApiKeyForm';
 import { CheckIcon, WarningIcon } from './icons';
 import { t } from './i18n';
 import { LanguagePicker } from './LanguagePicker';
+import { Logo, Wordmark } from './Logo';
 
 interface ApiKeySetupProps {
   storage: ApiKeyStatus['storage'];
@@ -29,8 +30,10 @@ export function ApiKeySetup({ storage, onDone }: ApiKeySetupProps) {
     <main className="setup">
       <div className="setup-card">
         <div className="brand">
-          <span className="brand-mark" aria-hidden="true" />
-          <span className="brand-name">Jade Flashcards</span>
+          <span className="brand-mark">
+            <Logo size={22} />
+          </span>
+          <Wordmark />
         </div>
         <LanguagePicker />
         <h1>{m.title}</h1>

@@ -76,6 +76,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   settingsText: { fontSize: 20, color: COLORS.text },
-  statsText: { fontSize: 14, fontWeight: '600', color: COLORS.primary },
+  statsText: { fontSize: 14, fontWeight: '600', color: COLORS.accentText },
   links: { flexDirection: 'row', alignItems: 'center' },
 });
