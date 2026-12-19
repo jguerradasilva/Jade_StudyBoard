@@ -418,6 +418,10 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
       input: z.strictObject({ text: z.string().max(MAX_CHAT_ANSWER_LENGTH) }),
       run: ({ text }) => chat.answer(text),
     },
+    'chat:pending': {
+      input: noInput,
+      run: () => chat.getState().pending,
+    },
     'clipboard:write': {
       input: z.strictObject({ text: z.string().max(MAX_CLIPBOARD_LENGTH) }),
       run: ({ text }) => {

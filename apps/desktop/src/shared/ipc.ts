@@ -149,6 +149,8 @@ export interface IpcContract {
    * with a message, the prompt kept, when it is not the asked JSON.
    */
   'chat:answer': { input: { text: string }; output: { ok: true } | { ok: false; message: string } };
+  /** The prompt waiting for the Claude chat now, for a window that opens while one waits. */
+  'chat:pending': { input: null; output: { id: number; text: string; leftOutImages: number } | null };
   /** Puts a text on the system clipboard: the prompt for the Claude chat. */
   'clipboard:write': { input: { text: string }; output: null };
   /** Study statistics of one collection, or of all with null (MVP 2). */
@@ -292,6 +294,7 @@ const CHANNELS: Record<IpcChannel, true> = {
   'preferences:setReminder': true,
   'preferences:setDraftVia': true,
   'chat:answer': true,
+  'chat:pending': true,
   'clipboard:write': true,
   'stats:get': true,
   'stats:readiness': true,

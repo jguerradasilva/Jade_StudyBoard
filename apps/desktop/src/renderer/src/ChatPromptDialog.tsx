@@ -19,16 +19,24 @@ export function ChatPromptDialog() {
   const answerId = useId();
   const copyButton = useRef<HTMLButtonElement>(null);
 
-  useEffect(
-    () =>
-      window.jade.on('chat:prompt', (next) => {
-        setPending(next);
-        setAnswer('');
-        setCopied(false);
-        setProblem(null);
-      }),
-    [],
-  );
+  useEffect(() => {
+    let heard = false;
+    const stop = window.jade.on('chat:prompt', (next) => {
+      heard = true;
+      setPending(next);
+      setAnswer('');
+      setCopied(false);
+      setProblem(null);
+    });
+    // A window opened while a prompt already waits (macOS reopens it from the Dock) asks for it.
+    void call('chat:pending', null).then(
+      (current) => {
+        if (!heard) setPending(current);
+      },
+      () => undefined,
+    );
+    return stop;
+  }, []);
 
   useEffect(() => {
     copyButton.current?.focus();

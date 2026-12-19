@@ -887,6 +887,8 @@ describe('draft calls', () => {
     expect(pending?.text).toContain('Scenario questions in the style of the entrance exam.');
     // The chat mode carries text only.
     expect(pending?.leftOutImages).toBe(0);
+    // A window that opens now finds the prompt waiting.
+    expect(await dispatch('chat:pending', null)).toEqual({ ok: true, value: pending });
     expect(await dispatch('clipboard:write', { text: pending?.text ?? '' })).toEqual({
       ok: true,
       value: null,
