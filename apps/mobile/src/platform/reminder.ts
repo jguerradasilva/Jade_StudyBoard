@@ -1,7 +1,7 @@
-// The daily reminder (F21) as a local notification. The app cannot check the cards while it is
-// closed, so it schedules the next reminder ahead with the count core plans, and schedules it
+// The daily reminder (F21) as local notifications. The app cannot check the cards while it is
+// closed, so it schedules a week of reminders ahead with the counts core plans, and plans them
 // again each time it opens or goes to the background. Nothing leaves the phone.
-import { planReminder, type DbContext } from '@jade/core';
+import { planReminders, REMINDER_DAYS_AHEAD, type DbContext } from '@jade/core';
 import {
   AndroidImportance,
   cancelScheduledNotificationAsync,
@@ -13,7 +13,9 @@ import {
 } from 'expo-notifications';
 
 const CHANNEL = 'daily-review';
-const IDENTIFIER = 'daily-review';
+const identifier = (day: number) => `daily-review-${String(day)}`;
+/** Earlier versions scheduled one reminder under this name. */
+const OLD_IDENTIFIER = 'daily-review';
 
 /** Asks for permission to post notifications. True when the phone allows them. */
 export async function allowNotifications(): Promise<boolean> {
@@ -26,15 +28,20 @@ export async function allowNotifications(): Promise<boolean> {
   return (await requestPermissionsAsync()).granted;
 }
 
-/** Replaces the scheduled reminder with the one core plans now, if any and if allowed. */
+/** Replaces the scheduled reminders with the ones core plans now, if any and if allowed. */
 export async function scheduleReminder(context: DbContext): Promise<void> {
-  await cancelScheduledNotificationAsync(IDENTIFIER);
-  const planned = planReminder(context);
-  if (planned === null) return;
+  await cancelScheduledNotificationAsync(OLD_IDENTIFIER);
+  for (let day = 0; day < REMINDER_DAYS_AHEAD; day += 1) {
+    await cancelScheduledNotificationAsync(identifier(day));
+  }
+  const planned = planReminders(context);
+  if (planned.length === 0) return;
   if (!(await getPermissionsAsync()).granted) return;
-  await scheduleNotificationAsync({
-    identifier: IDENTIFIER,
-    content: { title: planned.title, body: planned.body },
-    trigger: { type: SchedulableTriggerInputTypes.DATE, date: planned.at, channelId: CHANNEL },
-  });
+  for (const [day, reminder] of planned.entries()) {
+    await scheduleNotificationAsync({
+      identifier: identifier(day),
+      content: { title: reminder.title, body: reminder.body },
+      trigger: { type: SchedulableTriggerInputTypes.DATE, date: reminder.at, channelId: CHANNEL },
+    });
+  }
 }

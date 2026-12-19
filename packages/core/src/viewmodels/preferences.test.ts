@@ -10,6 +10,7 @@ import {
   getDevicePreferences,
   setDraftModel,
   planReminder,
+  planReminders,
   setReminder,
   takeDueReminder,
 } from './preferences';
@@ -145,5 +146,19 @@ describe('planned reminder (F21 on Android)', () => {
     takeDueReminder(context, SAO_PAULO);
     clock.set('2026-12-18T11:00:00.000Z');
     expect(planReminder(context, SAO_PAULO)?.at).toEqual(new Date('2026-12-19T12:00:00.000Z'));
+  });
+
+  it('plans a week of reminders ahead, so they keep coming while the app stays closed', () => {
+    const { context, clock } = withCards(2);
+    setReminder(context, { enabled: true, time: '09:00' });
+    clock.set('2026-12-18T10:00:00.000Z'); // 07:00 in São Paulo
+    const planned = planReminders(context, 7, SAO_PAULO);
+    expect(planned).toHaveLength(7);
+    expect(planned[0]).toEqual(planReminder(context, SAO_PAULO));
+    expect(planned.map((entry) => entry.at.toISOString())).toEqual(
+      Array.from({ length: 7 }, (_, day) => `2026-12-${String(18 + day)}T12:00:00.000Z`),
+    );
+    expect(planned.every((entry) => entry.count === 2)).toBe(true);
+    expect(planReminders(withCards(0).context, 7, SAO_PAULO)).toEqual([]);
   });
 });
