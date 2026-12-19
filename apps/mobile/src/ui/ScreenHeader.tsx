@@ -4,6 +4,17 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { COLORS, MIN_TOUCH_TARGET, SPACING } from './theme';
 
+/** The way to Settings, at the top right of each main screen. */
+export function HeaderSettings() {
+  return (
+    <Link href="/settings" asChild>
+      <Pressable accessibilityRole="button" accessibilityLabel="Settings" style={styles.settings}>
+        <Text style={styles.settingsText}>⚙</Text>
+      </Pressable>
+    </Link>
+  );
+}
+
 /** The top of a main screen: a small label, a title and the way to Settings. */
 export function ScreenHeader({
   label,
@@ -24,11 +35,7 @@ export function ScreenHeader({
         </Text>
       </View>
       {detail !== undefined && <Text style={styles.detail}>{detail}</Text>}
-      <Link href="/settings" asChild>
-        <Pressable accessibilityRole="button" accessibilityLabel="Settings" style={styles.settings}>
-          <Text style={styles.settingsText}>⚙</Text>
-        </Pressable>
-      </Link>
+      <HeaderSettings />
     </View>
   );
 }

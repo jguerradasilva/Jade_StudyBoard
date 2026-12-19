@@ -4,15 +4,24 @@ import { DatabaseTooNewError, type DbContext } from '@jade/core';
 import { createContext, useContext, useState, type ReactNode } from 'react';
 
 import { Message } from '../ui/Message';
+import { readOrCreateDeviceId } from '../platform/device';
 import { openAppDatabase } from './open';
 
-const DatabaseContext = createContext<DbContext | null>(null);
+export interface AppData {
+  context: DbContext;
+  /** The id of this device, recorded on every review. */
+  deviceId: string;
+}
 
-type Opened = { ok: true; context: DbContext } | { ok: false; message: string };
+const DatabaseContext = createContext<AppData | null>(null);
+
+type Opened = { ok: true; data: AppData } | { ok: false; message: string };
 
 function open(): Opened {
   try {
-    return { ok: true, context: openAppDatabase().context };
+    const { context } = openAppDatabase();
+    const deviceId = readOrCreateDeviceId(() => context.ids.next('device'));
+    return { ok: true, data: { context, deviceId } };
   } catch (error) {
     return {
       ok: false,
@@ -28,11 +37,15 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
   const [opened] = useState(open);
   if (!opened.ok)
     return <Message title="Jade Flashcards cannot open your data" body={opened.message} />;
-  return <DatabaseContext.Provider value={opened.context}>{children}</DatabaseContext.Provider>;
+  return <DatabaseContext.Provider value={opened.data}>{children}</DatabaseContext.Provider>;
+}
+
+export function useAppData(): AppData {
+  const data = useContext(DatabaseContext);
+  if (!data) throw new Error('useAppData is used outside DatabaseProvider');
+  return data;
 }
 
 export function useDatabase(): DbContext {
-  const context = useContext(DatabaseContext);
-  if (!context) throw new Error('useDatabase is used outside DatabaseProvider');
-  return context;
+  return useAppData().context;
 }

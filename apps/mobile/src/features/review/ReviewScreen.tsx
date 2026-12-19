@@ -1,0 +1,450 @@
+// Review is the home screen of the Focus layout (screen 02, F13, F14, F15). The session, the
+// shuffle and the schedule are core's (`createReviewSession`, the same view model the desktop
+// uses); this screen renders its state and calls its actions. Everything is local: it works
+// offline.
+import {
+  createReviewSession,
+  endOfLocalDay,
+  type Rating,
+  type ReviewOption,
+  type ReviewState,
+} from '@jade/core';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
+import {
+  Linking,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { useAppData } from '../../db/DatabaseProvider';
+import { readSummary } from '../../db/today';
+import { useCoreQuery } from '../../db/useCoreQuery';
+import { systemRandom } from '../../platform/random';
+import { HeaderSettings } from '../../ui/ScreenHeader';
+import { COLORS, common, MIN_TOUCH_TARGET, RADII, SPACING } from '../../ui/theme';
+import {
+  dueText,
+  markLabel,
+  optionAccessibilityLabel,
+  optionLetter,
+  outcomeText,
+  progressOf,
+  sourceText,
+} from './present';
+
+const RATING_COLORS: Record<Rating, string> = {
+  Again: COLORS.wrong,
+  Hard: COLORS.warning,
+  Good: COLORS.correct,
+  Easy: COLORS.primary,
+};
+
+export function ReviewScreen() {
+  const { context, deviceId } = useAppData();
+  const insets = useSafeAreaInsets();
+  const { value: summary, refresh: refreshSummary } = useCoreQuery(readSummary);
+  const [collectionId, setCollectionId] = useState<string | null>(null);
+  const [choosing, setChoosing] = useState(false);
+
+  const session = useMemo(
+    () =>
+      createReviewSession({
+        context,
+        random: systemRandom,
+        deviceId,
+        ...(collectionId === null ? {} : { collectionId }),
+        dayEnd: () => endOfLocalDay(context.clock.now()),
+      }),
+    [context, deviceId, collectionId],
+  );
+  const state = useSyncExternalStore(session.subscribe, session.getState);
+
+  // Cards added or edited on another screen show when the user comes back.
+  useFocusEffect(
+    useCallback(() => {
+      session.refresh();
+    }, [session]),
+  );
+
+  const scopeName =
+    collectionId === null
+      ? 'All collections'
+      : (summary.collections.find((entry) => entry.id === collectionId)?.name ?? 'Collection');
+
+  const rate = (rating: Rating) => {
+    session.rate(rating);
+    refreshSummary();
+  };
+
+  return (
+    <View style={common.screen}>
+      <View style={[styles.header, { paddingTop: insets.top + SPACING.small }]}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Collection: ${scopeName}. Change`}
+          onPress={() => {
+            setChoosing(true);
+          }}
+          style={styles.scope}
+        >
+          <Text style={styles.scopeLabel}>Collection</Text>
+          <Text style={styles.scopeName} numberOfLines={1}>
+            {scopeName} ▾
+          </Text>
+        </Pressable>
+        <Text style={styles.due}>{dueText(state)}</Text>
+        <HeaderSettings />
+      </View>
+      <View
+        style={styles.track}
+        accessibilityRole="progressbar"
+        accessibilityValue={{ min: 0, max: 100, now: Math.round(progressOf(state) * 100) }}
+      >
+        <View style={[styles.fill, { width: `${String(progressOf(state) * 100)}%` }]} />
+      </View>
+
+      {state.phase === 'done' || !state.card ? (
+        <Done reviewed={state.reviewed} hasCollections={summary.collections.length > 0} />
+      ) : (
+        <>
+          <ScrollView contentContainerStyle={common.content}>
+            <CardView
+              state={state}
+              onSelect={(optionId) => {
+                session.selectOption(optionId);
+              }}
+            />
+          </ScrollView>
+          <View style={[styles.actions, { paddingBottom: SPACING.small }]}>
+            {state.phase === 'question' ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  session.reveal();
+                }}
+                style={({ pressed }) => [styles.reveal, pressed && styles.pressed]}
+              >
+                <Text style={styles.revealText}>Show answer</Text>
+              </Pressable>
+            ) : (
+              <View
+                style={styles.ratings}
+                accessibilityRole="radiogroup"
+                accessibilityLabel="How well did you know it?"
+              >
+                {state.ratings.map((choice) => (
+                  <Pressable
+                    key={choice.rating}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${choice.rating}, again in ${choice.interval}`}
+                    onPress={() => {
+                      rate(choice.rating);
+                    }}
+                    style={({ pressed }) => [styles.rating, pressed && styles.pressed]}
+                  >
+                    <Text style={[styles.ratingName, { color: RATING_COLORS[choice.rating] }]}>
+                      {choice.rating}
+                    </Text>
+                    <Text style={styles.ratingInterval}>{choice.interval}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            )}
+          </View>
+        </>
+      )}
+
+      <ScopePicker
+        visible={choosing}
+        current={collectionId}
+        collections={summary.collections}
+        onClose={() => {
+          setChoosing(false);
+        }}
+        onChoose={(id) => {
+          setChoosing(false);
+          setCollectionId(id);
+        }}
+      />
+    </View>
+  );
+}
+
+function CardView({ state, onSelect }: { state: ReviewState; onSelect: (id: string) => void }) {
+  const card = state.card;
+  if (!card) return null;
+  const answered = state.phase === 'answered';
+  const source = sourceText(state.source);
+  const url = state.source?.url ?? null;
+  return (
+    <View style={common.card}>
+      {card.tags.length > 0 && (
+        <View style={styles.tags}>
+          {card.tags.slice(0, 3).map((tag) => (
+            <Text key={tag} style={styles.tag}>
+              {tag}
+            </Text>
+          ))}
+        </View>
+      )}
+      <Text style={styles.question} accessibilityRole="header">
+        {card.question}
+      </Text>
+      <View style={styles.options}>
+        {card.options.map((option, index) => (
+          <OptionButton
+            key={option.id}
+            option={option}
+            index={index}
+            disabled={answered}
+            onPress={() => {
+              onSelect(option.id);
+            }}
+          />
+        ))}
+      </View>
+      {answered && (
+        <View style={styles.explanation}>
+          <Text style={styles.outcome} accessibilityLiveRegion="polite">
+            {outcomeText(state)}
+          </Text>
+          {state.explanation !== null && <Text style={common.body}>{state.explanation}</Text>}
+          {source !== null &&
+            (url === null ? (
+              <Text style={common.muted}>{source}</Text>
+            ) : (
+              <Pressable
+                accessibilityRole="link"
+                onPress={() => {
+                  // Only http and https addresses are stored (core's schema).
+                  void Linking.openURL(url);
+                }}
+              >
+                <Text style={styles.link}>{source}</Text>
+              </Pressable>
+            ))}
+        </View>
+      )}
+    </View>
+  );
+}
+
+function OptionButton({
+  option,
+  index,
+  disabled,
+  onPress,
+}: {
+  option: ReviewOption;
+  index: number;
+  disabled: boolean;
+  onPress: () => void;
+}) {
+  const label = markLabel(option.mark);
+  const marked: StyleProp<ViewStyle> =
+    option.mark === 'correct' ? styles.correct : option.mark === 'wrong' ? styles.wrong : null;
+  const color =
+    option.mark === 'correct'
+      ? COLORS.correct
+      : option.mark === 'wrong'
+        ? COLORS.wrong
+        : COLORS.text;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={optionAccessibilityLabel(index, option.text, option.mark)}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [styles.option, marked, pressed && styles.optionPressed]}
+    >
+      <Text style={[styles.optionText, { color }]}>
+        {optionLetter(index)}. {option.text}
+      </Text>
+      {label !== null && (
+        <Text style={[styles.markLabel, { color }]}>
+          {option.mark === 'correct' ? '✓ ' : '✕ '}
+          {label}
+        </Text>
+      )}
+    </Pressable>
+  );
+}
+
+function Done({ reviewed, hasCollections }: { reviewed: number; hasCollections: boolean }) {
+  return (
+    <View style={common.content}>
+      <View style={common.card}>
+        <Text style={common.heading} accessibilityRole="header">
+          {reviewed > 0 ? 'Done for today' : 'Nothing to review today'}
+        </Text>
+        <Text style={common.muted}>
+          {reviewed > 0
+            ? `${String(reviewed)} ${reviewed === 1 ? 'card' : 'cards'} reviewed. See you tomorrow.`
+            : hasCollections
+              ? 'New cards and due reviews show up here.'
+              : 'Create a collection, then add cards with the + button.'}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+function ScopePicker({
+  visible,
+  current,
+  collections,
+  onClose,
+  onChoose,
+}: {
+  visible: boolean;
+  current: string | null;
+  collections: readonly { id: string; name: string; dueCount: number; newCount: number }[];
+  onClose: () => void;
+  onChoose: (id: string | null) => void;
+}) {
+  const entries = [
+    { id: null, name: 'All collections', count: null },
+    ...collections.map((entry) => ({
+      id: entry.id,
+      name: entry.name,
+      count: entry.dueCount + entry.newCount,
+    })),
+  ];
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close">
+        <View style={[common.card, styles.sheet]}>
+          <Text style={common.heading} accessibilityRole="header">
+            Review
+          </Text>
+          {entries.map((entry) => (
+            <Pressable
+              key={entry.id ?? 'all'}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: entry.id === current }}
+              onPress={() => {
+                onChoose(entry.id);
+              }}
+              style={({ pressed }) => [
+                styles.scopeEntry,
+                entry.id === current && styles.scopeEntrySelected,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text style={common.body}>{entry.name}</Text>
+              {entry.count !== null && <Text style={common.muted}>{String(entry.count)}</Text>}
+            </Pressable>
+          ))}
+        </View>
+      </Pressable>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.small,
+    paddingHorizontal: SPACING.medium,
+    paddingBottom: SPACING.small,
+  },
+  scope: { flex: 1, minHeight: MIN_TOUCH_TARGET, justifyContent: 'center' },
+  scopeLabel: { fontSize: 13, color: COLORS.muted },
+  scopeName: { fontSize: 20, fontWeight: '600', color: COLORS.text },
+  due: { fontSize: 14, color: COLORS.muted },
+  track: {
+    height: 6,
+    marginHorizontal: SPACING.medium,
+    borderRadius: 3,
+    backgroundColor: COLORS.border,
+    overflow: 'hidden',
+  },
+  fill: { height: 6, backgroundColor: COLORS.primary },
+  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.small },
+  tag: {
+    fontSize: 13,
+    color: COLORS.muted,
+    backgroundColor: COLORS.background,
+    borderRadius: RADII.small,
+    paddingHorizontal: SPACING.small,
+    paddingVertical: 2,
+  },
+  question: { fontSize: 20, fontWeight: '600', color: COLORS.text, lineHeight: 27 },
+  options: { gap: SPACING.small },
+  option: {
+    minHeight: MIN_TOUCH_TARGET,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.small,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADII.medium,
+    paddingHorizontal: SPACING.medium,
+    paddingVertical: 10,
+    backgroundColor: COLORS.surface,
+  },
+  optionPressed: { backgroundColor: COLORS.selected },
+  correct: { borderColor: COLORS.correct, backgroundColor: COLORS.correctSurface },
+  wrong: { borderColor: COLORS.wrong, backgroundColor: COLORS.wrongSurface },
+  optionText: { flex: 1, fontSize: 16, lineHeight: 22 },
+  markLabel: { fontSize: 13, fontWeight: '600' },
+  explanation: {
+    gap: SPACING.small,
+    backgroundColor: COLORS.background,
+    borderRadius: RADII.medium,
+    padding: SPACING.medium,
+  },
+  outcome: { fontSize: 15, fontWeight: '600', color: COLORS.text },
+  link: { fontSize: 14, color: COLORS.primary, textDecorationLine: 'underline' },
+  actions: { paddingHorizontal: SPACING.medium, paddingTop: SPACING.small },
+  reveal: {
+    minHeight: MIN_TOUCH_TARGET + 4,
+    borderRadius: RADII.medium,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  revealText: { fontSize: 16, fontWeight: '600', color: COLORS.text },
+  ratings: { flexDirection: 'row', gap: SPACING.small },
+  rating: {
+    flex: 1,
+    minHeight: 56,
+    borderRadius: RADII.medium,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  ratingName: { fontSize: 16, fontWeight: '600' },
+  ratingInterval: { fontSize: 12, color: COLORS.muted },
+  pressed: { backgroundColor: COLORS.selected },
+  backdrop: {
+    flex: 1,
+    justifyContent: 'center',
+    padding: SPACING.large,
+    backgroundColor: 'rgba(21, 23, 28, 0.4)',
+  },
+  sheet: { gap: SPACING.small },
+  scopeEntry: {
+    minHeight: MIN_TOUCH_TARGET,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: SPACING.small,
+    borderRadius: RADII.small,
+  },
+  scopeEntrySelected: { backgroundColor: COLORS.selected },
+});
