@@ -1,16 +1,20 @@
 // Opens the database once and hands its context to every screen. A failure to open is shown
 // instead of the app: nothing works without the data.
-import { DatabaseTooNewError, type DbContext } from '@jade/core';
+import { createDrafter, DatabaseTooNewError, type DbContext, type Drafter } from '@jade/core';
 import { createContext, useContext, useState, type ReactNode } from 'react';
 
 import { Message } from '../ui/Message';
+import { createClaudeApi } from '../platform/claude';
 import { readOrCreateDeviceId } from '../platform/device';
+import { keyVault } from '../platform/key-vault';
 import { openAppDatabase } from './open';
 
 export interface AppData {
   context: DbContext;
   /** The id of this device, recorded on every review. */
   deviceId: string;
+  /** Draft requests, one at a time, with the key from the vault (core's drafter). */
+  drafter: Drafter;
 }
 
 const DatabaseContext = createContext<AppData | null>(null);
@@ -21,7 +25,8 @@ function open(): Opened {
   try {
     const { context } = openAppDatabase();
     const deviceId = readOrCreateDeviceId(() => context.ids.next('device'));
-    return { ok: true, data: { context, deviceId } };
+    const drafter = createDrafter({ context, readKey: () => keyVault.read(), createClaudeApi });
+    return { ok: true, data: { context, deviceId, drafter } };
   } catch (error) {
     return {
       ok: false,

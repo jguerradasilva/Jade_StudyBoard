@@ -11,7 +11,9 @@ import type { CaptureBrowserState, ViewBounds } from '../../shared/capture';
 import { clampBounds, readLimited } from './geometry';
 import { capturePage } from './pipeline';
 import type { CaptureBrowser } from './service';
-import { browserUserAgent, isAllowedCaptureNavigation, isWebUrl } from './web-url';
+import { isAllowedCaptureNavigation, isWebUrl } from '@jade/core';
+
+import { browserUserAgent } from './web-url';
 
 /** Kept on disk, so a sign-in lasts between runs. Separate from the session of the app. */
 export const CAPTURE_PARTITION = 'persist:capture';

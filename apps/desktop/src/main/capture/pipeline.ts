@@ -14,7 +14,7 @@ import { nativeImage, type NativeImage, type WebContents, type WebFrameMain } fr
 import type { CapturedImageInfo, ScreenshotInfo, ScreenshotMode } from '../../shared/capture';
 import { decodeDataUrl, fitSize, readLimited, sliceTile, visiblePart } from './geometry';
 import type { PageCaptureResult, StoredImage } from './service';
-import { isWebUrl } from './web-url';
+import { isWebUrl } from '@jade/core';
 
 const FRAME_TIMEOUT_MS = 15_000;
 const IMAGE_TIMEOUT_MS = 15_000;

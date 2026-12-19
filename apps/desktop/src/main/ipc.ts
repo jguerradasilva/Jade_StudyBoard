@@ -82,7 +82,7 @@ import type { DraftsState } from '../shared/drafts';
 import type { CaptureFiles } from './capture/files';
 import type { UserFiles } from './user-files';
 import type { CaptureBrowser, PageCapture, StoredImage } from './capture/service';
-import { isWebUrl, toWebUrl } from './capture/web-url';
+import { isWebUrl, toWebUrl } from '@jade/core';
 import type { KeyVault } from './key-vault';
 
 interface Handler<C extends IpcChannel> {
