@@ -10,7 +10,7 @@ import type { WebContents } from 'electron';
 import type { CaptureBrowserState, ViewBounds } from '../../shared/capture';
 import { clampBounds, readLimited } from './geometry';
 import { capturePage } from './pipeline';
-import type { CaptureBrowser } from './service';
+import type { CaptureBrowser, WebPaneBrowser } from './service';
 import { isAllowedCaptureNavigation, isWebUrl } from '@jade/core';
 
 import { browserUserAgent } from './web-url';
@@ -79,11 +79,20 @@ export interface CaptureBrowserOptions {
   onState: (state: CaptureBrowserState) => void;
 }
 
-export function createCaptureBrowser(options: CaptureBrowserOptions): CaptureBrowser {
+/** A web view of the capture session placed in the app window: what both panes share. */
+interface WebPane extends WebPaneBrowser {
+  /** The page of the pane while it is attached to the window. */
+  attachedContents: () => WebContents | null;
+  publish: () => void;
+}
+
+function createWebPane(
+  options: Omit<CaptureBrowserOptions, 'clock'>,
+  isCapturing: () => boolean,
+): WebPane {
   let view: WebContentsView | null = null;
   let host: BrowserWindow | null = null;
   let loadError: string | null = null;
-  let capturing = false;
 
   const state = (): CaptureBrowserState => {
     const contents = view?.webContents;
@@ -95,7 +104,7 @@ export function createCaptureBrowser(options: CaptureBrowserOptions): CaptureBro
         canGoBack: false,
         canGoForward: false,
         loadError,
-        capturing,
+        capturing: isCapturing(),
       };
     }
     const url = contents.getURL();
@@ -106,7 +115,7 @@ export function createCaptureBrowser(options: CaptureBrowserOptions): CaptureBro
       canGoBack: contents.navigationHistory.canGoBack(),
       canGoForward: contents.navigationHistory.canGoForward(),
       loadError,
-      capturing,
+      capturing: isCapturing(),
     };
   };
 
@@ -208,19 +217,50 @@ export function createCaptureBrowser(options: CaptureBrowserOptions): CaptureBro
       const url = state().url;
       return url === '' ? null : url;
     },
-    capture: async (screenshot) => {
+    attachedContents: () => {
       const contents = view?.webContents;
-      if (!contents || contents.isDestroyed() || !host) {
+      return contents && !contents.isDestroyed() && host ? contents : null;
+    },
+    publish,
+  };
+}
+
+/**
+ * The assistant pane of the study browser (ADR 024): a second web view under the same rules.
+ * The app only places it and navigates it; it never reads the page or runs a script in it.
+ */
+export function createAssistantBrowser(
+  options: Omit<CaptureBrowserOptions, 'clock'>,
+): WebPaneBrowser {
+  const { show, hide, load, history, state, currentUrl } = createWebPane(options, () => false);
+  return { show, hide, load, history, state, currentUrl };
+}
+
+export function createCaptureBrowser(options: CaptureBrowserOptions): CaptureBrowser {
+  let capturing = false;
+  const pane = createWebPane(options, () => capturing);
+  const { show, hide, load, history, state, currentUrl } = pane;
+
+  return {
+    show,
+    hide,
+    load,
+    history,
+    state,
+    currentUrl,
+    capture: async (screenshot) => {
+      const contents = pane.attachedContents();
+      if (!contents) {
         return { ok: false, message: mainMessages().openPageFirst };
       }
       if (capturing) return { ok: false, message: 'A capture is already running.' };
       capturing = true;
-      publish();
+      pane.publish();
       try {
         return await capturePage(contents, { screenshot, clock: options.clock });
       } finally {
         capturing = false;
-        publish();
+        pane.publish();
       }
     },
     getText: async (url) => {

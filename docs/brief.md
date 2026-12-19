@@ -264,7 +264,7 @@ TypeScript de ponta a ponta, sobre o Expo. Os itens marcados *verificar* são hi
 - Estrutura: `packages/core/src/` (`db/`, `schema/`, `scheduling/`, `claude/`, `capture/`, `sync/`, `viewmodels/`), `apps/desktop/` (Electron: `main/`, `preload/`, `renderer/`), `apps/mobile/` (Expo Router: `app/`, `src/features/`), `docs/adr/`.
 - Os prompts ficam em arquivos versionados em `packages/core/src/claude/prompts/`, com um pequeno conjunto de páginas de referência e as propriedades esperadas dos cards, para testes de regressão.
 
-## Roadmap: MVP 1, MVP 2, MVP 3
+## Roadmap: MVP 1, MVP 2, MVP 3, MVP 4
 
 Cada MVP funciona sozinho; o próximo só começa quando o portão do anterior for cumprido. As durações são estimativas para trabalho em meio período, não compromissos.
 
@@ -275,6 +275,8 @@ Roadmap: MVP 1 (desktop + Android, ~13 semanas) → Portão 1: cria no PC e revi
 **MVP 2 · Cards melhores.** Uma segunda chamada ao Claude avalia cada rascunho (um fato por card, distratores plausíveis, resposta sustentada pelo trecho da fonte) e marca os fracos. Detecção de quase-duplicados na coleção. Um tutor que explica por que a alternativa escolhida está errada e pode rascunhar um card de contraste. Domínios do guia da prova como tags. Questões com mais de uma resposta. Estatísticas básicas. Portão 2: 5 a 10 testers no teste interno da Google Play e com o instalador desktop continuam usando por 3 semanas.
 
 **MVP 3 · Produto.** Prontidão e cobertura por domínio da prova. Alertas quando a página de origem muda e os cards podem estar desatualizados. Questões de cenário, mais parecidas com as provas reais. Lançamento público na Google Play e do instalador desktop (Windows e Mac), depois uma versão iOS. A decisão de negócio: manter a chave própria do usuário ou criar um backend com assinatura; com assinatura, entra a conta própria com sincronização em tempo real.
+
+**MVP 4 · Jade StudyBoard, a suíte de estudos** (ADR 025). O app passa a se chamar Jade StudyBoard e ganha, em volta dos cards: navegador de estudo no desktop, com a aula e o chat de um assistente lado a lado (ADR 024); modo simulado, com quantidade de questões, tempo e coleções à escolha, em modo foco e com relatório por domínio (ADR 027); Pomodoro; notas adesivas; calendário; caderno com caneta, marca-texto e borracha (ADR 026); OpenAI e Gemini além do Claude, por chave de API ou pelo chat (ADR 028); e o Board, a tela inicial que junta o trabalho do dia. Identidade nova: verde jade `#00A86B` como cor base, o coração desenhado pela filha do autor como logo, e um visual sóbrio inspirado na suíte Adobe; os cards mantêm a apresentação atual, com o verde só na resposta correta. As regras fixas continuam valendo (local-first, core, cofre, licenças, só múltipla escolha). Três pontos do brief mudam de propósito: o produto deixa de ser só flashcards, D3 deixa de ter um único provedor, e o navegador de dois painéis é só do desktop.
 
 ## Riscos e perguntas em aberto
 

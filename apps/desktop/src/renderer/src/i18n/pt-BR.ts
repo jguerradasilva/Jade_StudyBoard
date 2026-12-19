@@ -28,6 +28,7 @@ export const ptBR: DesktopMessages = {
     review: 'Revisar',
     create: 'Criar',
     drafts: 'Rascunhos',
+    browser: 'Navegador',
     stats: 'Estatísticas',
     settings: 'Configurações',
     toReview: 'cards para revisar hoje',
@@ -65,6 +66,7 @@ export const ptBR: DesktopMessages = {
     copyPrompt: 'Copiar prompt',
     pasteStep: 'Cole-o numa conversa nova com o Claude e envie.',
     openClaude: 'Abrir claude.ai',
+    openHere: 'Abrir o chat aqui',
     answerStep: 'Copie a resposta inteira do Claude e cole aqui.',
     imagesLeftOut: (n) =>
       n === 1
@@ -446,6 +448,24 @@ export const ptBR: DesktopMessages = {
       `Descartar ${n === 1 ? 'o rascunho' : `todos os ${String(n)} rascunhos`} e esta captura? Nada é salvo na coleção.`,
     discardThem: 'Descartar',
     draft: 'Rascunho',
+  },
+  browser: {
+    title: 'Navegador',
+    layout: 'Painéis à mostra',
+    layouts: { both: 'Os dois', lesson: 'Aula', assistant: 'Assistente' },
+    lesson: 'Aula',
+    assistant: 'Assistente',
+    createCards: 'Criar cards desta página',
+    openChat: 'Abrir um chat',
+    addressPlaceholder: 'Digite um endereço da web',
+    lessonEmpty: 'Abra a aula que você está estudando.',
+    lessonHint:
+      'É o mesmo navegador de Criar: uma página aberta aqui já está pronta para capturar lá, e o login vale nos dois.',
+    assistantEmpty: 'Abra um chat ao lado da aula.',
+    assistantHint:
+      'Escolha Claude, ChatGPT ou Gemini acima e entre como em qualquer navegador. O app nunca lê esta página: você copia e cola.',
+    relayPlaceholder: 'Cole aqui a resposta inteira do chat',
+    relayDetails: 'Mostrar os passos',
   },
   // @end
 };

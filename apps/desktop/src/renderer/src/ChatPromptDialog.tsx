@@ -10,24 +10,14 @@ import { t } from './i18n';
 
 type Pending = NonNullable<IpcEvents['chat:prompt']>;
 
-export function ChatPromptDialog() {
+/** The prompt that waits for the chat, or null. Kept up to date by the main process. */
+export function useChatPrompt(): Pending | null {
   const [pending, setPending] = useState<Pending | null>(null);
-  const [answer, setAnswer] = useState('');
-  const [copied, setCopied] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  const titleId = useId();
-  const answerId = useId();
-  const copyButton = useRef<HTMLButtonElement>(null);
-
   useEffect(() => {
     let heard = false;
     const stop = window.jade.on('chat:prompt', (next) => {
       heard = true;
       setPending(next);
-      setAnswer('');
-      setCopied(false);
-      setProblem(null);
     });
     // A window opened while a prompt already waits (macOS reopens it from the Dock) asks for it.
     void call('chat:pending', null).then(
@@ -38,12 +28,32 @@ export function ChatPromptDialog() {
     );
     return stop;
   }, []);
+  return pending;
+}
+
+/**
+ * Give it the id of the prompt as `key`, so each prompt starts with an empty answer.
+ * `onOpenHere` moves the prompt to the study browser, next to the assistant pane (ADR 024).
+ */
+export function ChatPromptDialog({
+  pending,
+  onOpenHere,
+}: {
+  pending: Pending;
+  onOpenHere: () => void;
+}) {
+  const [answer, setAnswer] = useState('');
+  const [copied, setCopied] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const titleId = useId();
+  const answerId = useId();
+  const copyButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     copyButton.current?.focus();
-  }, [pending?.id]);
+  }, []);
 
-  if (!pending) return null;
   const m = t().chat;
 
   const copy = async () => {
@@ -99,6 +109,9 @@ export function ChatPromptDialog() {
           </li>
           <li>
             <span>{m.pasteStep}</span>
+            <button type="button" className="button" onClick={onOpenHere}>
+              {m.openHere}
+            </button>
             <button
               type="button"
               className="button"

@@ -14,7 +14,7 @@ interface SidebarProps {
   sync: SyncView | null;
 }
 
-const SECTIONS = ['review', 'create', 'drafts', 'stats', 'settings'] as const;
+const SECTIONS = ['review', 'create', 'drafts', 'browser', 'stats', 'settings'] as const;
 
 function NewCollection({ onCreated }: { onCreated: (id: string) => void }) {
   const [open, setOpen] = useState(false);

@@ -5,6 +5,8 @@ export type View =
   /** `collectionId`: the collection the new cards are for, already chosen. */
   | { name: 'create'; collectionId?: string }
   | { name: 'drafts' }
+  /** The study browser: the lesson and an assistant chat side by side (ADR 024). */
+  | { name: 'browser' }
   | { name: 'stats' }
   | { name: 'settings' }
   | { name: 'collection'; collectionId: string };

@@ -33,7 +33,8 @@ export type PageCaptureResult = ({ ok: true } & PageCapture) | { ok: false; mess
 
 export type HistoryAction = 'back' | 'forward' | 'reload' | 'stop';
 
-export interface CaptureBrowser {
+/** A pane of the study browser: placed in the window and navigated, nothing more (ADR 024). */
+export interface WebPaneBrowser {
   /** Puts the browser in the app window, in this rectangle of it. */
   show: (bounds: ViewBounds) => void;
   hide: () => void;
@@ -43,6 +44,9 @@ export interface CaptureBrowser {
   state: () => CaptureBrowserState;
   /** The address of the page on show. Null when there is no web page. */
   currentUrl: () => string | null;
+}
+
+export interface CaptureBrowser extends WebPaneBrowser {
   capture: (screenshot: ScreenshotMode) => Promise<PageCaptureResult>;
   /** Reads a small text file, without cookies. For robots.txt. Throws when unreachable. */
   getText: (url: string) => Promise<{ status: number; text: string }>;

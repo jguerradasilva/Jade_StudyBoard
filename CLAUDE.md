@@ -22,7 +22,8 @@ Em caso de conflito, o brief vale.
   fato, hipótese ou recomendação.
 - Planeje antes de codar: para cada feature, proponha a abordagem, os arquivos afetados e
   os testes, e espere meu ok em qualquer mudança no modelo de dados ou na arquitetura.
-- Mantenha o escopo do MVP enxuto. Se um pedido for do MVP 2 ou 3, avise e deixe para depois.
+- Mantenha o escopo do MVP enxuto. Se um pedido for de um MVP posterior, avise e deixe para depois.
+  O MVP 4 (Jade StudyBoard, ADR 025) é a suíte de estudos em volta dos cards.
 - Ordem do MVP 1 (D19): spike de captura e de geração → core → desktop → Android → sincronização
   e instaladores.
 - Registre cada decisão de arquitetura como ADR em `docs/adr/` (`NNN-short-title.md`, em inglês).

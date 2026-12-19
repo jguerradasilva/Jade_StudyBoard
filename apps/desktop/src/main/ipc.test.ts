@@ -189,6 +189,7 @@ function setup(
 ) {
   database = openDatabase(':memory:');
   const capture = fakeCaptureBrowser();
+  const assistant = fakeCaptureBrowser();
   const { vault, state } = memoryVault(storage);
   const fake = createFakeClaudeApi(answers);
   const keysUsed: string[] = [];
@@ -225,6 +226,7 @@ function setup(
       return Promise.resolve();
     },
     captureBrowser: capture.browser,
+    assistantBrowser: assistant.browser,
     userFiles: {
       save: (name, text) => {
         if (userFiles.cancelSave) return Promise.resolve(false);
@@ -297,6 +299,7 @@ function setup(
     keysUsed,
     opened,
     capture: capture.state,
+    assistant: assistant.state,
     context: database.context,
   };
 }
@@ -631,6 +634,48 @@ describe('capture calls', () => {
       });
     }
     expect(capture.loaded).toEqual(['https://example.com/lesson']);
+  });
+
+  it('navigates the assistant pane to a named chat or a web address, apart from the lesson', async () => {
+    const { handlers, capture, assistant } = setup();
+    const dispatch = createIpcDispatcher(handlers);
+    const bounds = { x: 700, y: 96, width: 500, height: 600 };
+
+    expect(await dispatch('assistant:open', { site: 'claude' })).toEqual({ ok: true, value: null });
+    expect(await dispatch('assistant:open', { site: 'gemini' })).toEqual({ ok: true, value: null });
+    expect(await dispatch('assistant:navigate', { address: 'chatgpt.com' })).toEqual({
+      ok: true,
+      value: { ok: true, url: 'https://chatgpt.com/' },
+    });
+    expect(await dispatch('assistant:navigate', { address: 'file:///etc/passwd' })).toMatchObject({
+      ok: true,
+      value: { ok: false },
+    });
+    expect(await dispatch('assistant:open', { site: 'https://evil.example/' })).toMatchObject({
+      ok: false,
+    });
+    expect(await dispatch('assistant:show', { bounds })).toEqual({ ok: true, value: null });
+    expect(await dispatch('assistant:history', { action: 'reload' })).toEqual({
+      ok: true,
+      value: null,
+    });
+    expect(await dispatch('assistant:hide', null)).toEqual({ ok: true, value: null });
+
+    expect(assistant.loaded).toEqual([
+      'https://claude.ai/new',
+      'https://gemini.google.com/app',
+      'https://chatgpt.com/',
+    ]);
+    expect(assistant.shown).toEqual([bounds]);
+    expect(assistant.history).toEqual(['reload']);
+    expect(assistant.hidden).toBe(1);
+    expect(await dispatch('assistant:state', null)).toMatchObject({
+      ok: true,
+      value: { url: 'https://chatgpt.com/' },
+    });
+    // Nothing of it reaches the lesson pane, the one a capture reads.
+    expect(capture.loaded).toEqual([]);
+    expect(capture.shown).toEqual([]);
   });
 
   it('passes the rectangle, the history actions and the state through', async () => {
