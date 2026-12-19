@@ -20,7 +20,7 @@ export const COLORS = {
   /** The brand mark. */
   brand: '#0F7B6C',
   /** Always with a check icon and the word "Correct": colour is never the only signal. */
-  correct: '#13795B',
+  correct: '#00A86B',
   correctSurface: '#EDF7F3',
   /** Always with an X icon and the words "Your answer". */
   wrong: '#B42318',
