@@ -29,7 +29,7 @@ import type {
 import { call, messageOf } from './api';
 import { captureNotes } from './captureNotes';
 import { BackIcon, ForwardIcon, ReloadIcon, StopIcon, WarningIcon } from './icons';
-import { t } from './i18n';
+import { t, useLocale } from './i18n';
 
 interface CreateScreenProps {
   /** False while another section is on show: the screen keeps its state and hides the browser. */
@@ -391,6 +391,23 @@ export function CreateScreen({
   const [kept, setKept] = useState<ReadonlySet<string>>(new Set());
   const [captureProblem, setCaptureProblem] = useState<string | null>(null);
   const previews = usePartPreviews(outcome);
+  // The parts are described in the main process: ask again when the language changes, keeping
+  // the capture and what the user kept (ids do not change).
+  const locale = useLocale();
+  const outcomeId = outcome?.pendingId ?? null;
+  useEffect(() => {
+    if (outcomeId === null) return;
+    let current = true;
+    void call('capture:parts', { pendingId: outcomeId })
+      .then((parts) => {
+        if (!current || parts === null) return;
+        setOutcome((shown) => (shown?.pendingId === outcomeId ? { ...shown, parts } : shown));
+      })
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, [locale, outcomeId]);
 
   const [focus, setFocus] = useState('');
   const [cardCount, setCardCount] = useState<number | null>(null);

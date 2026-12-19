@@ -592,6 +592,13 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
         return null;
       },
     },
+    'capture:parts': {
+      input: z.strictObject({ pendingId: z.string().max(MAX_ID_LENGTH) }),
+      run: ({ pendingId }) =>
+        pending?.id === pendingId
+          ? listCaptureParts(pending.capture.capture, extrasOf(pending))
+          : null,
+    },
     'capture:paste': {
       input: z.strictObject({ text: z.string().max(CAPTURE_LIMITS.maxCharsPerFrame * 2) }),
       run: ({ text }) => {

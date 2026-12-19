@@ -812,12 +812,27 @@ describe('capture calls', () => {
     ]);
     expect(JSON.stringify(value)).not.toContain(Buffer.from(IMAGE_BYTES).toString('base64'));
     expect(typeof value['pendingId']).toBe('string');
+    // After a change of language the parts are described again, for the capture still waiting.
+    try {
+      setLocale('pt-BR');
+      const again = await dispatch('capture:parts', { pendingId: value['pendingId'] as string });
+      if (!again.ok || again.value === null) throw new Error('expected the parts');
+      const parts = again.value as { id: string; label: string }[];
+      expect(parts.map((part) => part.id)).toEqual(['text', 'image:1', 'screenshot']);
+      expect(parts[0]?.label).not.toBe((value['parts'] as { label: string }[])[0]?.label);
+    } finally {
+      setLocale('en');
+    }
     // The other pages of a confirmed site need no new question.
     capture.url = 'https://example.com/course/lesson-2';
     expect(await dispatch('capture:run', { screenshot: 'none' })).toMatchObject({
       value: { ok: true },
     });
     expect(await dispatch('capture:discard', { pendingId: value['pendingId'] as string })).toEqual({
+      ok: true,
+      value: null,
+    });
+    expect(await dispatch('capture:parts', { pendingId: value['pendingId'] as string })).toEqual({
       ok: true,
       value: null,
     });
