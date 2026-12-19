@@ -4,11 +4,13 @@ import { StatusBar } from 'expo-status-bar';
 import { DatabaseProvider } from '../src/db/DatabaseProvider';
 import { KeyGate } from '../src/features/api-key/KeyGate';
 import { useReminderSchedule } from '../src/features/settings/useReminderSchedule';
+import { useSyncInBackground } from '../src/features/settings/useSyncInBackground';
 import { COLORS } from '../src/ui/theme';
 
 /** Work the app does while any screen is open. */
 function Background() {
   useReminderSchedule();
+  useSyncInBackground();
   return null;
 }
 
