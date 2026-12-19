@@ -1,5 +1,5 @@
 // Readiness and coverage by exam domain (MVP 3). A card belongs to the first domain of the
-// collection's profile that one of its tags names (drafting puts it first, ADR 015). Readiness is
+// collection's profile, in the profile's order, that one of its tags names (ADR 015, ADR 018). Readiness is
 // the mean chance of recalling the cards of a domain today: a card never reviewed counts as 0, so
 // a domain with few studied cards is not shown as ready. Both apps show these numbers.
 import { and, eq, isNull } from 'drizzle-orm';
@@ -58,9 +58,11 @@ export function getCollectionReadiness(
   const sums = names.map(() => ({ cards: 0, studied: 0, recall: 0 }));
   let outsideDomains = 0;
   for (const row of rows) {
-    const index = row.tags
+    // The first domain in the order of the profile, whatever the order of the tags.
+    const indexes = row.tags
       .map((tag) => byKey.get(tag.trim().toLowerCase()))
-      .find((found) => found !== undefined);
+      .filter((found) => found !== undefined);
+    const index = indexes.length === 0 ? undefined : Math.min(...indexes);
     const sum = index === undefined ? undefined : sums[index];
     if (!sum) {
       outsideDomains += 1;
