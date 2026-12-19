@@ -70,7 +70,13 @@ export function NewImportScreen() {
       return;
     }
     setProblem(null);
-    holdCapture({ collectionId: collection.id, capture: result.capture, screenshot: null });
+    // Pasted text has no address: there is no page to compare (ADR 020).
+    holdCapture({
+      collectionId: collection.id,
+      capture: result.capture,
+      screenshot: null,
+      sourceChangedCount: 0,
+    });
     router.push('/capture-review');
   };
 

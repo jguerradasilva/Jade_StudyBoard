@@ -752,7 +752,10 @@ describe('capture calls', () => {
       'pendingId',
       'screenshots',
       'screenshotsComplete',
+      'sourceChangedCount',
     ]);
+    // No card was saved from this page before: nothing to mark.
+    expect(value['sourceChangedCount']).toBe(0);
     // The parts the user can keep or cut: only what the main process really holds.
     expect((value['parts'] as { id: string }[]).map((part) => part.id)).toEqual([
       'text',

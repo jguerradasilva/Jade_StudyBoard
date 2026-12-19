@@ -166,10 +166,9 @@ describe('Create screen', () => {
       ...card('What did the old version of the page say?'),
       source: { section: '', excerpt: 'A sentence that is not on the page any more' },
     };
-    const { page } = await start(
-      [[card('How long does a cache entry live?'), gone], [card('Again, how long?')]],
-      { withKey: true },
-    );
+    const { page, log } = await start([[card('How long does a cache entry live?'), gone]], {
+      withKey: true,
+    });
     await createCollection(page, 'Prompt caching');
     await openCreate(page);
     await openPage(page, servers.lessonUrl);
@@ -185,10 +184,13 @@ describe('Create screen', () => {
     await openPage(page, servers.lessonUrl);
     await page.getByRole('button', { name: 'Capture page' }).click();
     await page.getByRole('heading', { name: 'Captured from this page' }).waitFor();
+    // The cards are checked as soon as the page is read: no draft request is needed for it.
     await panel(page)
-      .getByRole('button', { name: /^Draft / })
-      .click();
-    await page.getByRole('heading', { level: 1, name: '1 draft · Prompt caching' }).waitFor();
+      .getByText('This page changed: 1 saved card quotes text that is not on it any more.', {
+        exact: false,
+      })
+      .waitFor();
+    expect(log().requests).toHaveLength(1);
 
     await page
       .getByRole('navigation', { name: 'Collections' })

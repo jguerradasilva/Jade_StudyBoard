@@ -60,6 +60,7 @@ import {
   setSyncFolder,
   getStudyStats,
   dismissSourceAlert,
+  checkSourcesAgainstCapture,
   getCollectionReadiness,
   setSetting,
   validateApiKey,
@@ -135,6 +136,8 @@ interface PendingCapture {
   capture: PageCapture;
   /** The screenshot that was asked for with the capture. Null: none. */
   screenshotMode: 'visible' | 'full' | null;
+  /** Saved cards from this page whose excerpt was not on it (ADR 020). */
+  sourceChangedCount: number;
 }
 
 /** The bytes of an image of a capture. An image with the address of another shares its bytes. */
@@ -174,6 +177,7 @@ function outcomeOf(pending: PendingCapture): CaptureOutcome {
     screenshots: held.screenshots,
     screenshotsComplete: held.screenshotsComplete,
     durationMs: held.durationMs,
+    sourceChangedCount: pending.sourceChangedCount,
   };
 }
 
@@ -501,6 +505,8 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
           id: randomUUID(),
           capture: result,
           screenshotMode: screenshot === 'none' ? null : screenshot,
+          // The saved cards of this page are checked now, before any draft request (ADR 020).
+          sourceChangedCount: checkSourcesAgainstCapture(context, result.capture).changed,
         };
         return { ok: true, ...outcomeOf(pending) };
       },
@@ -547,6 +553,8 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
             durationMs: 0,
           },
           screenshotMode: null,
+          // Pasted text has no address: there is no page to compare.
+          sourceChangedCount: 0,
         };
         return { ok: true, ...outcomeOf(pending) };
       },
@@ -613,7 +621,6 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
         const result = await draftFromCapture(context, drafter, {
           collectionId,
           capture: selection.capture,
-          fullPage: held.capture,
           images: images.map(({ id, image }) => ({ id, ...encodeImage(image) })),
           screenshots: screenshots.map(encodeImage),
           includeChrome: selection.includeChrome,

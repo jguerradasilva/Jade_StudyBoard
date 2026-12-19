@@ -110,6 +110,35 @@ describe('source alerts', () => {
     expect(listSourceAlerts(context, collection.id).size).toBe(0);
   });
 
+  it('tells pages apart by their query, unless the stored address had to be shortened', () => {
+    const { context, collection } = setup();
+    // Another lesson of the same path: the cards of the page without a query are not its own.
+    expect(checkSourcesAgainstCapture(context, page('Nothing.', `${PAGE}?lesson=2`))).toEqual({
+      checked: 0,
+      changed: 0,
+    });
+
+    // An address too long to store was kept without its query: that card is the same page.
+    const long = `${PAGE}?${'x'.repeat(2100)}`;
+    const shortened = createCards(context, collection.id, [
+      {
+        question: 'What was on the long page?',
+        options: [
+          { id: 'a', text: 'Yes' },
+          { id: 'b', text: 'No' },
+        ],
+        correctOptionIds: ['a'],
+        explanation: 'Because.',
+        source: { url: 'https://course.example/lessons/long', section: '', excerpt: 'Old text.' },
+        tags: [],
+      },
+    ]);
+    expect(
+      checkSourcesAgainstCapture(context, page('New text.', long.replace('/caching?', '/long?'))),
+    ).toEqual({ checked: 1, changed: 1 });
+    expect([...listSourceAlerts(context, collection.id).keys()]).toEqual([shortened[0]?.id]);
+  });
+
   it('checks nothing for pasted text or another page', () => {
     const { context, collection } = setup();
     expect(checkSourcesAgainstCapture(context, page('Nothing.', null))).toEqual({

@@ -9,6 +9,8 @@ export interface PendingCapture {
   capture: CapturedPage;
   /** The visible area of the page, as a JPEG in base64, when the user asked for it. */
   screenshot: { base64: string; width: number; height: number } | null;
+  /** Saved cards from this page whose excerpt was not on it when it was read (ADR 020). */
+  sourceChangedCount: number;
 }
 
 let pending: PendingCapture | null = null;

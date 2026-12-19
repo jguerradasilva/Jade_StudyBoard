@@ -31,6 +31,7 @@ function outcome(changes: Partial<CaptureOutcome> = {}): CaptureOutcome {
     screenshots: [],
     screenshotsComplete: true,
     durationMs: 1,
+    sourceChangedCount: 0,
     ...changes,
   };
 }
