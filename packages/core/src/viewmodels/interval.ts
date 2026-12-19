@@ -1,3 +1,5 @@
+import { coreMessages, formatNumber } from '../i18n/index';
+
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
@@ -8,12 +10,13 @@ const DAY = 24 * HOUR;
  */
 export function describeInterval(from: string | Date, to: string | Date): string {
   const ms = Math.max(0, new Date(to).getTime() - new Date(from).getTime());
-  if (ms < MINUTE) return '<1m';
-  if (ms < HOUR) return `${String(Math.round(ms / MINUTE))}m`;
-  if (ms < DAY) return `${String(Math.round(ms / HOUR))}h`;
+  const say = coreMessages().interval;
+  if (ms < MINUTE) return say({ unit: 'lt-minute', value: '' });
+  if (ms < HOUR) return say({ unit: 'm', value: String(Math.round(ms / MINUTE)) });
+  if (ms < DAY) return say({ unit: 'h', value: String(Math.round(ms / HOUR)) });
   const days = ms / DAY;
-  if (days < 30.5) return `${String(Math.round(days))}d`;
-  if (days < 365) return `${String(Math.round(days / 30.4375))}mo`;
+  if (days < 30.5) return say({ unit: 'd', value: String(Math.round(days)) });
+  if (days < 365) return say({ unit: 'mo', value: String(Math.round(days / 30.4375)) });
   const years = Math.round((days / 365.25) * 10) / 10;
-  return `${String(years)}y`;
+  return say({ unit: 'y', value: formatNumber(years) });
 }

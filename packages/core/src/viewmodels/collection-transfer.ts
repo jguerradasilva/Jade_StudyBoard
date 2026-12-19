@@ -18,12 +18,16 @@ import {
 import { collectionSchema } from '../schema/collection';
 import type { ReviewLog, SchedulingEntry } from '../schema/review';
 import { listCardSchedules, rebuildCardStates } from '../scheduling/reviews';
+import { coreMessages } from '../i18n/index';
 
 /** The largest file an import reads. A collection of 5,000 cards is far below it. */
 export const MAX_IMPORT_FILE_BYTES = 20 * 1024 * 1024;
 
 /** The problem reported for a file over `MAX_IMPORT_FILE_BYTES`, by core or by an app that did not read it. */
-export const IMPORT_TOO_LARGE_ISSUE = `File: is larger than ${String(MAX_IMPORT_FILE_BYTES / 1024 / 1024)} MB.`;
+/** The issue for a file over `MAX_IMPORT_FILE_BYTES`, in the active language. */
+export function importTooLargeIssue(): string {
+  return coreMessages().importIssue.tooLarge(MAX_IMPORT_FILE_BYTES / 1024 / 1024);
+}
 
 export interface CollectionExport {
   /** A name for the file, for example `claude-associate-2026-12-19.json`. */
@@ -150,7 +154,7 @@ export function importCollection(context: DbContext, text: string): CollectionIm
   if (new TextEncoder().encode(text).length > MAX_IMPORT_FILE_BYTES) {
     return {
       ok: false,
-      issues: [IMPORT_TOO_LARGE_ISSUE],
+      issues: [importTooLargeIssue()],
     };
   }
   const parsed = parseExportJson(text);

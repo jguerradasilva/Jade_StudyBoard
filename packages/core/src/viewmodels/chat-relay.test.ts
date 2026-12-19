@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { ClaudeError } from '../claude/errors';
-import { CHAT_ANSWER_UNREADABLE, createChatRelayQueue } from './chat-relay';
+import { chatAnswerUnreadable, createChatRelayQueue } from './chat-relay';
 
 const prompt = { text: 'Draft cards', leftOutImages: 0, answerSchema: { required: ['cards'] } };
 
@@ -20,7 +20,7 @@ describe('createChatRelayQueue', () => {
     void queue.relay(prompt, {});
     expect(queue.answer('Sure! What topic?')).toEqual({
       ok: false,
-      message: CHAT_ANSWER_UNREADABLE,
+      message: chatAnswerUnreadable(),
     });
     expect(queue.getState().pending).not.toBeNull();
   });

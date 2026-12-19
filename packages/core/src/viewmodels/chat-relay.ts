@@ -5,6 +5,7 @@ import type { ChatPrompt, ChatRelay } from '../claude/chat';
 import { readChatAnswer } from '../claude/chat';
 import { ClaudeError } from '../claude/errors';
 import { createStore, type ReadableStore } from './store';
+import { coreMessages } from '../i18n/index';
 
 export interface PendingChatPrompt {
   /** Changes with every prompt, so a screen can tell a new prompt from the one it showed. */
@@ -28,8 +29,10 @@ export interface ChatRelayQueue extends ReadableStore<ChatRelayState> {
   cancel: () => void;
 }
 
-export const CHAT_ANSWER_UNREADABLE =
-  "This is not the answer that was asked for. Copy Claude's whole reply, with its JSON code block, and paste it again.";
+/** What the user is told when the pasted text is not the asked JSON, in the active language. */
+export function chatAnswerUnreadable(): string {
+  return coreMessages().drafting.chatUnreadable;
+}
 
 export function createChatRelayQueue(): ChatRelayQueue {
   const store = createStore<ChatRelayState>({ pending: null });
@@ -60,9 +63,9 @@ export function createChatRelayQueue(): ChatRelayQueue {
       });
     },
     answer: (text) => {
-      if (!waiting) return { ok: false, message: 'No prompt is waiting for an answer.' };
+      if (!waiting) return { ok: false, message: coreMessages().drafting.noPromptWaiting };
       if (readChatAnswer(text, waiting.prompt.answerSchema) === null) {
-        return { ok: false, message: CHAT_ANSWER_UNREADABLE };
+        return { ok: false, message: chatAnswerUnreadable() };
       }
       const { resolve } = waiting;
       finish();

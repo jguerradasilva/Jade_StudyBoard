@@ -23,7 +23,7 @@ import type { DraftsState } from '../../shared/drafts';
 import { call, messageOf } from './api';
 import { focusOnMount } from './focus';
 import { WarningIcon } from './icons';
-import { plural } from './text';
+import { t } from './i18n';
 
 interface DraftsScreenProps {
   summary: WorkspaceSummary;
@@ -94,17 +94,18 @@ function DraftTable({
   onSelect: (draftId: string) => void;
   onToggle: (draft: Draft) => void;
 }) {
+  const m = t().drafts;
   return (
     <table className="draft-table">
       <thead>
         <tr>
           <th scope="col" className="keep-column">
-            Keep
+            {m.keep}
           </th>
-          <th scope="col">Question</th>
-          <th scope="col">Section</th>
+          <th scope="col">{m.question}</th>
+          <th scope="col">{m.section}</th>
           <th scope="col" className="number-column">
-            Options
+            {m.options}
           </th>
         </tr>
       </thead>
@@ -121,7 +122,7 @@ function DraftTable({
             <td className="keep-column">
               <input
                 type="checkbox"
-                aria-label={`Keep draft ${String(index + 1)}`}
+                aria-label={m.keepDraft(index + 1)}
                 checked={isKept(draft)}
                 disabled={disabled}
                 onClick={(event) => {
@@ -144,24 +145,18 @@ function DraftTable({
                 {draft.card.question}
               </button>
               {!draft.excerptFound && (
-                <span
-                  className="source-flag"
-                  title="The quoted excerpt was not found in the captured text."
-                >
-                  <WarningIcon /> Check the source
+                <span className="source-flag" title={m.excerptMissingTitle}>
+                  <WarningIcon /> {m.checkSource}
                 </span>
               )}
               {draft.similarTo && (
-                <span
-                  className="source-flag"
-                  title={`Asks almost the same as: ${draft.similarTo.question}`}
-                >
-                  <WarningIcon /> Similar card
+                <span className="source-flag" title={m.similarTitle(draft.similarTo.question)}>
+                  <WarningIcon /> {m.similar}
                 </span>
               )}
               {draft.quality?.verdict === 'weak' && (
                 <span className="source-flag" title={draft.quality.problems.join(' ')}>
-                  <WarningIcon /> Weak
+                  <WarningIcon /> {m.weak}
                 </span>
               )}
             </td>
@@ -209,6 +204,8 @@ function DraftEditor({
   }, [draft.id]);
   const several = wantSeveral || form.correctOptionIds.length > 1;
   const section = draft.card.source.section;
+  const m = t().drafts;
+  const e = t().cardEditor;
 
   const leaveOnEscape = (event: React.KeyboardEvent<HTMLElement>) => {
     // Back to the list, where J, K, Space and E work.
@@ -227,13 +224,13 @@ function DraftEditor({
     <>
       <div className="panel-scroll">
         <h2 className="editor-title">
-          Draft {position} of {total}
+          {m.position(position, total)}
           {section && <span className="muted"> · § {section}</span>}
         </h2>
 
         <div className="panel-section">
           <label className="field-label" htmlFor={`${id}-question`}>
-            Question
+            {e.question}
           </label>
           <textarea
             ref={questionField}
@@ -250,9 +247,7 @@ function DraftEditor({
         </div>
 
         <fieldset className="panel-section option-fields">
-          <legend className="field-label">
-            Options · mark the correct {several ? 'ones' : 'one'}
-          </legend>
+          <legend className="field-label">{e.options(several)}</legend>
           <label className="check-row">
             <input
               type="checkbox"
@@ -263,14 +258,14 @@ function DraftEditor({
                 onChange(withSeveralAnswers(form, event.target.checked));
               }}
             />
-            More than one correct answer
+            {e.several}
           </label>
           {form.options.map((option, index) => (
             <div key={option.id} className="option-field">
               <input
                 type={several ? 'checkbox' : 'radio'}
                 name={`${id}-correct`}
-                aria-label={`Option ${String(index + 1)} is correct`}
+                aria-label={e.optionCorrect(index + 1)}
                 checked={form.correctOptionIds.includes(option.id)}
                 disabled={disabled}
                 onChange={(event) => {
@@ -280,7 +275,7 @@ function DraftEditor({
               <input
                 type="text"
                 className="text-input"
-                aria-label={`Option ${String(index + 1)}`}
+                aria-label={e.option(index + 1)}
                 value={option.text}
                 disabled={disabled}
                 onKeyDown={leaveOnEscape}
@@ -299,7 +294,7 @@ function DraftEditor({
 
         <div className="panel-section">
           <label className="field-label" htmlFor={`${id}-explanation`}>
-            Explanation
+            {e.explanation}
           </label>
           <textarea
             id={`${id}-explanation`}
@@ -316,7 +311,7 @@ function DraftEditor({
 
         <div className="panel-section">
           <label className="field-label" htmlFor={`${id}-excerpt`}>
-            Source excerpt
+            {e.excerpt}
           </label>
           <textarea
             id={`${id}-excerpt`}
@@ -332,19 +327,15 @@ function DraftEditor({
           />
           {!draft.excerptFound && (
             <p id={`${id}-excerpt-flag`} className="hint left warning-text">
-              This excerpt was not found in the captured text. Check the card against the page
-              before keeping it.
+              {m.excerptMissing}
             </p>
           )}
           {draft.similarTo && (
-            <p className="hint left warning-text">
-              Asks almost the same as “{draft.similarTo.question}”. Keep it only if it adds
-              something.
-            </p>
+            <p className="hint left warning-text">{m.similarHint(draft.similarTo.question)}</p>
           )}
           {draft.quality?.verdict === 'weak' && (
             <div className="hint left warning-text">
-              <p>The quality check found:</p>
+              <p>{m.qualityFound}</p>
               <ul className="quality-problems">
                 {draft.quality.problems.map((problem) => (
                   <li key={problem}>{problem}</li>
@@ -352,16 +343,14 @@ function DraftEditor({
               </ul>
             </div>
           )}
-          {draft.quality?.verdict === 'ok' && (
-            <p className="hint left">The quality check found no problem.</p>
-          )}
+          {draft.quality?.verdict === 'ok' && <p className="hint left">{m.qualityOk}</p>}
         </div>
       </div>
 
       <div className="panel-footer editor-footer">
         {issues.length > 0 && (
           <div className="notice warning" role="alert">
-            <p>This draft cannot be saved as it is:</p>
+            <p>{m.cannotSave}</p>
             <ul className="issue-list">
               {issues.map((issue) => (
                 <li key={issue}>{issue}</li>
@@ -377,10 +366,10 @@ function DraftEditor({
               disabled={disabled}
               onClick={onSaveEdit}
             >
-              Save changes
+              {e.saveChanges}
             </button>
             <button type="button" className="button small" disabled={disabled} onClick={onRevert}>
-              Revert
+              {e.revert}
             </button>
           </div>
         )}
@@ -394,7 +383,7 @@ function DraftEditor({
               onDecide('discard');
             }}
           >
-            Discard
+            {m.discard}
           </button>
           <button
             type="button"
@@ -405,12 +394,10 @@ function DraftEditor({
               onDecide('keep');
             }}
           >
-            Keep
+            {m.keep}
           </button>
         </div>
-        <p className="hint left">
-          Shortcuts: J / K move between drafts · Space keeps or drops · E edits
-        </p>
+        <p className="hint left">{m.shortcuts}</p>
       </div>
     </>
   );
@@ -565,7 +552,7 @@ export function DraftsScreen({
       const result = await call('drafts:save', { captureId: current.captureId });
       const collection = summary.collections.find((entry) => entry.id === result.collectionId);
       setNotice({
-        text: `${plural(result.savedCount, 'card', 'cards')} saved to ${collection?.name ?? 'the collection'}.`,
+        text: t().drafts.saved(result.savedCount, collection?.name ?? null),
         collectionId: result.collectionId,
       });
       setError(null);
@@ -584,7 +571,7 @@ export function DraftsScreen({
     try {
       await call('drafts:discardAll', { captureId: state.captureId });
       setConfirmingDiscard(false);
-      setNotice({ text: 'The drafts were discarded. Nothing was saved.', collectionId: null });
+      setNotice({ text: t().drafts.discarded, collectionId: null });
       setError(null);
       onChanged();
       await load(null);
@@ -611,8 +598,8 @@ export function DraftsScreen({
         setNotice({
           text:
             result.weakCount === 0
-              ? `Checked ${plural(result.checkedCount, 'draft', 'drafts')}: no problem found.`
-              : `Checked ${plural(result.checkedCount, 'draft', 'drafts')}: ${plural(result.weakCount, 'looks', 'look')} weak.`,
+              ? t().drafts.checkedOk(result.checkedCount)
+              : t().drafts.checkedWeak(result.checkedCount, result.weakCount),
           collectionId: null,
         });
       } else if (result.kind !== 'cancelled') {
@@ -638,12 +625,9 @@ export function DraftsScreen({
         show(result.state, null);
         setAdjustment('');
         setError(null);
-        const left =
-          result.rejectedCount > 0
-            ? ` ${plural(result.rejectedCount, 'draft was', 'drafts were')} left out for breaking a rule of a card.`
-            : '';
+        const left = result.rejectedCount > 0 ? t().drafts.leftOut(result.rejectedCount) : '';
         setNotice({
-          text: `${plural(result.state.drafts.length, 'new draft', 'new drafts')} from the same capture.${left}`,
+          text: t().drafts.regenerated(result.state.drafts.length, left),
           collectionId: null,
         });
         onChanged();
@@ -715,7 +699,7 @@ export function DraftsScreen({
                 if (notice.collectionId !== null) onOpenCollection(notice.collectionId);
               }}
             >
-              Open the collection
+              {t().drafts.openCollection}
             </button>
           )}
         </p>
@@ -728,14 +712,14 @@ export function DraftsScreen({
       <main ref={focusOnMount} tabIndex={-1} className="work-area" aria-busy={captures === null}>
         {messages}
         <header className="work-header">
-          <h1>Drafts</h1>
-          <p className="muted">Cards drafted from a capture wait here for your approval.</p>
+          <h1>{t().drafts.title}</h1>
+          <p className="muted">{t().drafts.lead}</p>
         </header>
         {captures !== null && (
           <div className="empty-state">
-            <p>No drafts waiting.</p>
+            <p>{t().drafts.none}</p>
             <button type="button" className="text-link" onClick={onOpenCreate}>
-              Capture a page or paste text in Create
+              {t().drafts.goCreate}
             </button>
           </div>
         )}
@@ -745,8 +729,8 @@ export function DraftsScreen({
 
   const collection = summary.collections.find((entry) => entry.id === state.collectionId);
   const position = state.drafts.findIndex((draft) => draft.id === selectedId) + 1;
-  const origin =
-    state.url === null ? 'From pasted text' : `From the capture of ${state.title || state.url}`;
+  const m = t().drafts;
+  const origin = state.url === null ? m.fromPaste : m.fromCapture(state.title || state.url);
 
   return (
     <>
@@ -755,7 +739,7 @@ export function DraftsScreen({
         {captures !== null && captures.length > 1 && (
           <div className="capture-picker">
             <label className="field-label" htmlFor="drafts-capture">
-              Capture
+              {m.capture}
             </label>
             <select
               id="drafts-capture"
@@ -768,8 +752,7 @@ export function DraftsScreen({
             >
               {captures.map((capture) => (
                 <option key={capture.id} value={capture.id}>
-                  {capture.title || capture.url || 'Pasted text'} ·{' '}
-                  {plural(capture.draftCount, 'draft', 'drafts')}
+                  {capture.title || capture.url || m.pastedText} · {m.count(capture.draftCount)}
                 </option>
               ))}
             </select>
@@ -778,10 +761,13 @@ export function DraftsScreen({
         <header className="work-header drafts-header">
           <div className="drafts-heading">
             <h1>
-              {plural(state.drafts.length, 'draft', 'drafts')}
+              {m.count(state.drafts.length)}
               {collection && ` · ${collection.name}`}
             </h1>
-            <p className="muted">{origin} · nothing is saved until you approve</p>
+            <p className="muted">
+              {origin}
+              {m.notSaved}
+            </p>
           </div>
           <div className="drafts-actions">
             <button
@@ -789,10 +775,10 @@ export function DraftsScreen({
               className="button"
               disabled={busy}
               aria-busy={checking}
-              title="Asks Claude to look for weak drafts. One more request with your API key."
+              title={m.checkTitle}
               onClick={() => void checkQuality()}
             >
-              {checking ? 'Checking…' : 'Check quality'}
+              {checking ? m.checking : m.check}
             </button>
             <button
               type="button"
@@ -804,7 +790,7 @@ export function DraftsScreen({
                 setRegeneration(regeneration === 'closed' ? 'asking' : 'closed');
               }}
             >
-              Regenerate all
+              {m.regenerateAll}
             </button>
             <button
               type="button"
@@ -816,7 +802,7 @@ export function DraftsScreen({
                 setConfirmingDiscard(!confirmingDiscard);
               }}
             >
-              Discard all
+              {m.discardAll}
             </button>
             <button
               type="button"
@@ -824,7 +810,7 @@ export function DraftsScreen({
               disabled={busy || keptCount === 0}
               onClick={() => void save()}
             >
-              Save {keptCount} to collection
+              {m.saveTo(keptCount)}
             </button>
           </div>
         </header>
@@ -838,32 +824,28 @@ export function DraftsScreen({
             }}
           >
             <label className="field-label" htmlFor={adjustmentId}>
-              What should change? (optional)
+              {m.whatChange}
             </label>
             <input
               id={adjustmentId}
               type="text"
               className="text-input"
               maxLength={MAX_ADJUSTMENT_LENGTH}
-              placeholder="For example: harder questions, more about limits and quotas"
+              placeholder={m.changePlaceholder}
               value={adjustment}
               disabled={regeneration === 'running'}
               onChange={(event) => {
                 setAdjustment(event.target.value);
               }}
             />
-            <p className="hint left">
-              Drafts again from the same capture and replaces all{' '}
-              {plural(state.drafts.length, 'draft', 'drafts')}, including your edits. This sends one
-              more request with your API key.
-            </p>
+            <p className="hint left">{m.regenerateHint(state.drafts.length)}</p>
             <div className="form-actions">
               <button
                 type="submit"
                 className="button small primary"
                 disabled={regeneration === 'running'}
               >
-                {regeneration === 'running' ? 'Drafting…' : 'Regenerate'}
+                {regeneration === 'running' ? m.drafting : m.regenerate}
               </button>
               <button
                 type="button"
@@ -873,18 +855,15 @@ export function DraftsScreen({
                   else setRegeneration('closed');
                 }}
               >
-                Cancel
+                {t().common.cancel}
               </button>
             </div>
           </form>
         )}
 
         {confirmingDiscard && (
-          <div className="card inline-form" role="group" aria-label="Discard all drafts">
-            <p>
-              Discard all {plural(state.drafts.length, 'draft', 'drafts')} and this capture? Nothing
-              is saved to the collection.
-            </p>
+          <div className="card inline-form" role="group" aria-label={m.discardGroup}>
+            <p>{m.discardAsk(state.drafts.length)}</p>
             <div className="form-actions">
               <button
                 type="button"
@@ -892,7 +871,7 @@ export function DraftsScreen({
                 disabled={busy}
                 onClick={() => void discardAll()}
               >
-                Discard them
+                {m.discardThem}
               </button>
               <button
                 type="button"
@@ -901,7 +880,7 @@ export function DraftsScreen({
                   setConfirmingDiscard(false);
                 }}
               >
-                Cancel
+                {t().common.cancel}
               </button>
             </div>
           </div>
@@ -915,7 +894,7 @@ export function DraftsScreen({
           onToggle={(draft) => void decide(draft, isKept(draft) ? 'discard' : 'keep')}
         />
       </main>
-      <aside className="detail-panel capture-panel" aria-label="Draft">
+      <aside className="detail-panel capture-panel" aria-label={m.draft}>
         {selected && form && (
           <DraftEditor
             draft={selected}

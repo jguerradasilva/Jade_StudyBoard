@@ -4,6 +4,7 @@ import { useState, type SubmitEvent } from 'react';
 import { call, messageOf } from './api';
 import type { SyncView } from '../../shared/ipc';
 import type { View } from './view';
+import { t } from './i18n';
 
 interface SidebarProps {
   view: View;
@@ -13,13 +14,7 @@ interface SidebarProps {
   sync: SyncView | null;
 }
 
-const SECTIONS = [
-  { name: 'review', label: 'Review' },
-  { name: 'create', label: 'Create' },
-  { name: 'drafts', label: 'Drafts' },
-  { name: 'stats', label: 'Stats' },
-  { name: 'settings', label: 'Settings' },
-] as const;
+const SECTIONS = ['review', 'create', 'drafts', 'stats', 'settings'] as const;
 
 function NewCollection({ onCreated }: { onCreated: (id: string) => void }) {
   const [open, setOpen] = useState(false);
@@ -57,20 +52,20 @@ function NewCollection({ onCreated }: { onCreated: (id: string) => void }) {
           setOpen(true);
         }}
       >
-        + New collection
+        {t().sidebar.newCollection}
       </button>
     );
   }
   return (
     <form className="new-collection" onSubmit={(event) => void submit(event)}>
       <label className="visually-hidden" htmlFor="new-collection-name">
-        Collection name
+        {t().sidebar.collectionName}
       </label>
       <input
         id="new-collection-name"
         autoFocus
         value={name}
-        placeholder="Collection name"
+        placeholder={t().sidebar.collectionName}
         maxLength={120}
         aria-invalid={error !== null}
         aria-describedby={error ? 'new-collection-error' : undefined}
@@ -91,13 +86,13 @@ function NewCollection({ onCreated }: { onCreated: (id: string) => void }) {
         <button
           type="submit"
           className="button primary small"
-          aria-label="Create collection"
+          aria-label={t().sidebar.createCollection}
           disabled={busy}
         >
-          Create
+          {t().common.create}
         </button>
         <button type="button" className="button small" onClick={close}>
-          Cancel
+          {t().common.cancel}
         </button>
       </div>
     </form>
@@ -109,9 +104,10 @@ export function Sidebar({ view, summary, onNavigate, onCollectionCreated, sync }
     review: summary.reviewCount,
     drafts: summary.draftCount,
   };
+  const m = t().sidebar;
   const countLabels: Partial<Record<View['name'], string>> = {
-    review: 'cards to review today',
-    drafts: 'drafts waiting',
+    review: m.toReview,
+    drafts: m.draftsWaiting,
   };
 
   return (
@@ -121,9 +117,10 @@ export function Sidebar({ view, summary, onNavigate, onCollectionCreated, sync }
         <span className="brand-name">Jade Flashcards</span>
       </div>
 
-      <nav aria-label="Sections">
+      <nav aria-label={m.sections}>
         <ul className="nav-list">
-          {SECTIONS.map((section) => {
+          {SECTIONS.map((name) => {
+            const section = { name, label: m[name] };
             const count = counts[section.name];
             return (
               <li key={section.name}>
@@ -151,7 +148,7 @@ export function Sidebar({ view, summary, onNavigate, onCollectionCreated, sync }
 
       <nav aria-labelledby="collections-heading" className="collections">
         <h2 id="collections-heading" className="section-label">
-          Collections
+          {m.collections}
         </h2>
         <ul className="nav-list">
           {summary.collections.map((collection) => (
@@ -171,7 +168,7 @@ export function Sidebar({ view, summary, onNavigate, onCollectionCreated, sync }
                 <span className="nav-item-text">{collection.name}</span>
                 <span className="count">
                   {collection.cardCount}
-                  <span className="visually-hidden"> cards</span>
+                  <span className="visually-hidden"> {m.cardsHidden}</span>
                 </span>
               </button>
             </li>

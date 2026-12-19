@@ -10,6 +10,8 @@ import {
   getDevicePreferences,
   setDraftModel,
   setDraftVia,
+  interfaceLanguage,
+  setLanguage,
   planReminder,
   planReminders,
   setReminder,
@@ -49,6 +51,7 @@ describe('device preferences', () => {
     expect(getDevicePreferences(context)).toEqual({
       draftModel: DEFAULT_DRAFT_MODEL,
       draftVia: 'api',
+      language: null,
       reminder: DEFAULT_REMINDER,
     });
     expect(DEFAULT_REMINDER.enabled).toBe(false);
@@ -67,6 +70,17 @@ describe('device preferences', () => {
     expect(() => setDraftVia(context, 'email')).toThrow();
     expect(getDevicePreferences(context).draftVia).toBe('chat');
     expect(setDraftVia(context, 'api').draftVia).toBe('api');
+  });
+
+  it('keeps the chosen interface language, or follows the system (ADR 023)', () => {
+    const { context } = createTestDatabase();
+    expect(interfaceLanguage(context, 'pt-BR')).toBe('pt-BR');
+    expect(interfaceLanguage(context, 'de-DE')).toBe('en');
+    expect(setLanguage(context, 'en').language).toBe('en');
+    expect(interfaceLanguage(context, 'pt-BR')).toBe('en');
+    expect(() => setLanguage(context, 'fr')).toThrow();
+    expect(setLanguage(context, null).language).toBeNull();
+    expect(interfaceLanguage(context, 'pt')).toBe('pt-BR');
   });
 
   it('keeps a reminder time on a 24-hour clock and refuses anything else', () => {

@@ -3,11 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_GENERATION_PROFILE } from '../schema/profile';
 import {
   choicesOf,
-  DIFFICULTY_LABELS,
   domainsText,
   languageChoices,
   parseDomains,
   PROFILE_LANGUAGES,
+  profileLabels,
   tidyProfile,
 } from './profile-form';
 
@@ -18,7 +18,7 @@ describe('profile form', () => {
   });
 
   it('lists the choices in their order', () => {
-    expect(choicesOf(DIFFICULTY_LABELS).map(([value]) => value)).toEqual([
+    expect(choicesOf(profileLabels().difficulty).map(([value]) => value)).toEqual([
       'foundational',
       'exam',
       'hard',

@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { LIMITS, nonBlankString, timestampSchema } from './common';
 import { cardIdSchema, collectionIdSchema, sourceIdSchema } from './ids';
+import { coreMessages } from '../i18n/index';
 
 export const optionSchema = z.object({
   /** Stable within the card ("a", "b"…). The file order is the canonical order (the review shuffles). */
@@ -12,7 +13,7 @@ export const optionSchema = z.object({
 /** Where a card came from (F12). `url` is null for pasted text (F8). */
 export const sourceSchema = z.object({
   url: z
-    .url({ protocol: /^https?$/, error: 'must be an http or https address' })
+    .url({ protocol: /^https?$/, error: () => coreMessages().validation.httpAddress })
     .max(LIMITS.maxUrlLength)
     .nullable(),
   section: z.string().max(LIMITS.maxSectionLength),

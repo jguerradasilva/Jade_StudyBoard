@@ -2,11 +2,8 @@
 // for it. The rules of a profile are core's: a save that breaks one comes back with the reason.
 import {
   choicesOf,
-  DIFFICULTY_LABELS,
-  EXPLANATION_LENGTH_LABELS,
   languageChoices,
-  QUESTION_LENGTH_LABELS,
-  QUESTION_STYLE_LABELS,
+  profileLabels,
   tidyProfile,
   type GenerationProfile,
 } from '@jade/core';
@@ -15,6 +12,7 @@ import { useId, useState } from 'react';
 import type { CollectionDetails } from '../../shared/capture';
 import { call, messageOf } from './api';
 import { CrossIcon, WarningIcon } from './icons';
+import { t } from './i18n';
 
 /** One choice out of a few, side by side. */
 export function Segmented<Value extends string | number>({
@@ -110,6 +108,8 @@ export function ProfileEditor({
     }
   };
 
+  const m = t().profile;
+  const labels = profileLabels();
   const languages = languageChoices(form.questionLanguage);
   const optionCounts = Array.from(
     { length: optionRange.max - optionRange.min + 1 },
@@ -126,19 +126,19 @@ export function ProfileEditor({
     >
       <div className="panel-scroll">
         <div>
-          <h2 className="editor-title">Generation profile</h2>
-          <p className="muted">Sent with every draft request for this collection.</p>
+          <h2 className="editor-title">{m.title}</h2>
+          <p className="muted">{m.lead}</p>
         </div>
 
         <div className="panel-section">
           <label className="field-label" htmlFor={`${id}-style`}>
-            Question style
+            {m.style}
           </label>
           <textarea
             id={`${id}-style`}
             className="text-input editor-text"
             rows={5}
-            placeholder="For example: scenario questions, one paragraph of context, only one clearly correct option."
+            placeholder={m.stylePlaceholder}
             value={form.styleInstructions}
             disabled={saving}
             onChange={(event) => {
@@ -149,13 +149,13 @@ export function ProfileEditor({
 
         <div className="panel-section">
           <label className="field-label" htmlFor={`${id}-domains`}>
-            Exam domains · one per line
+            {m.domains}
           </label>
           <textarea
             id={`${id}-domains`}
             className="text-input editor-text"
             rows={3}
-            placeholder="As the exam guide names them. Each drafted card is tagged with its domain."
+            placeholder={m.domainsPlaceholder}
             // Kept as typed, blank lines included; the save tidies it.
             value={(form.examDomains ?? []).join('\n')}
             disabled={saving}
@@ -167,7 +167,7 @@ export function ProfileEditor({
 
         <div className="panel-section">
           <div className="section-heading">
-            <h3 className="field-label">Reference questions · {form.referenceQuestions.length}</h3>
+            <h3 className="field-label">{m.references(form.referenceQuestions.length)}</h3>
             <button
               type="button"
               className="text-link"
@@ -176,7 +176,7 @@ export function ProfileEditor({
                 change({ ...form, referenceQuestions: [...form.referenceQuestions, ''] });
               }}
             >
-              + Add
+              {m.add}
             </button>
           </div>
           {form.referenceQuestions.map((question, index) => (
@@ -185,7 +185,7 @@ export function ProfileEditor({
               <textarea
                 className="text-input editor-text"
                 rows={3}
-                aria-label={`Reference question ${String(index + 1)}`}
+                aria-label={m.reference(index + 1)}
                 value={question}
                 disabled={saving}
                 onChange={(event) => {
@@ -200,7 +200,7 @@ export function ProfileEditor({
               <button
                 type="button"
                 className="icon-button"
-                aria-label={`Remove reference question ${String(index + 1)}`}
+                aria-label={m.removeReference(index + 1)}
                 disabled={saving}
                 onClick={() => {
                   change({
@@ -215,13 +215,13 @@ export function ProfileEditor({
           ))}
           <p className="notice warning">
             <WarningIcon />
-            <span>Public practice questions or your own only. Never real exam questions.</span>
+            <span>{m.referenceWarning}</span>
           </p>
         </div>
 
         <div className="panel-section">
           <label className="field-label" htmlFor={`${id}-language`}>
-            Question language
+            {m.questionLanguage}
           </label>
           <select
             id={`${id}-language`}
@@ -241,7 +241,7 @@ export function ProfileEditor({
         </div>
 
         <Segmented
-          legend="Default options"
+          legend={m.defaultOptions}
           value={form.defaultOptionsPerCard}
           choices={optionCounts}
           disabled={saving}
@@ -250,36 +250,36 @@ export function ProfileEditor({
           }}
         />
         <Segmented
-          legend="Kind of question"
+          legend={m.kind}
           value={form.questionStyle ?? 'direct'}
-          choices={choicesOf(QUESTION_STYLE_LABELS)}
+          choices={choicesOf(labels.questionStyle)}
           disabled={saving}
           onChange={(questionStyle) => {
             change({ ...form, questionStyle });
           }}
         />
         <Segmented
-          legend="Question length"
+          legend={m.length}
           value={form.questionLength}
-          choices={choicesOf(QUESTION_LENGTH_LABELS)}
+          choices={choicesOf(labels.questionLength)}
           disabled={saving}
           onChange={(questionLength) => {
             change({ ...form, questionLength });
           }}
         />
         <Segmented
-          legend="Difficulty"
+          legend={m.difficulty}
           value={form.difficulty}
-          choices={choicesOf(DIFFICULTY_LABELS)}
+          choices={choicesOf(labels.difficulty)}
           disabled={saving}
           onChange={(difficulty) => {
             change({ ...form, difficulty });
           }}
         />
         <Segmented
-          legend="Explanation"
+          legend={m.explanation}
           value={form.explanationLength}
-          choices={choicesOf(EXPLANATION_LENGTH_LABELS)}
+          choices={choicesOf(labels.explanationLength)}
           disabled={saving}
           onChange={(explanationLength) => {
             change({ ...form, explanationLength });
@@ -291,7 +291,7 @@ export function ProfileEditor({
         {issues.length > 0 && (
           <div className="notice warning" role="alert">
             <div>
-              <p>This profile cannot be saved as it is:</p>
+              <p>{m.cannotSave}</p>
               <ul className="issue-list">
                 {issues.map((issue) => (
                   <li key={issue}>{issue}</li>
@@ -301,11 +301,11 @@ export function ProfileEditor({
           </div>
         )}
         <p className="hint left" role="status">
-          {saved ? 'Profile saved.' : dirty ? 'You have changes that are not saved.' : ''}
+          {saved ? m.saved : dirty ? m.unsaved : ''}
         </p>
         <div className="form-actions">
           <button type="submit" className="button primary" disabled={saving || !dirty}>
-            Save profile
+            {m.save}
           </button>
           {dirty && (
             <button
@@ -319,7 +319,7 @@ export function ProfileEditor({
                 onUnsavedChange(null);
               }}
             >
-              Revert
+              {m.revert}
             </button>
           )}
         </div>

@@ -4,6 +4,7 @@
 import type { CapturedImage, CapturedPage } from './capture';
 import { isChrome, selectImagesForDraft } from './linearize';
 import type { Block } from './payload';
+import { coreMessages } from '../i18n/index';
 
 /** Images kept by default: as many as one draft request carries. */
 export const DEFAULT_KEPT_IMAGES = 20;
@@ -45,8 +46,8 @@ function wordCount(blocks: readonly Block[]): number {
   return blocks.reduce((sum, block) => sum + block.text.split(/\s+/).filter(Boolean).length, 0);
 }
 
-function plural(count: number, one: string, many: string): string {
-  return `${count.toLocaleString('en-US')} ${count === 1 ? one : many}`;
+function say() {
+  return coreMessages().capture;
 }
 
 function previewOf(blocks: readonly Block[]): string {
@@ -91,8 +92,8 @@ export function listCaptureParts(capture: CapturedPage, extras: CaptureExtras = 
     parts.push({
       id: 'text',
       kind: 'text',
-      label: capture.kind === 'page' ? 'Page text' : 'Text',
-      detail: plural(wordCount(text), 'word', 'words'),
+      label: capture.kind === 'page' ? say().pageText : say().text,
+      detail: say().words(wordCount(text)),
       preview: previewOf(text),
       imageId: null,
       keptByDefault: true,
@@ -103,8 +104,8 @@ export function listCaptureParts(capture: CapturedPage, extras: CaptureExtras = 
     parts.push({
       id: 'hidden-text',
       kind: 'hidden-text',
-      label: 'Hidden content',
-      detail: `${plural(hidden.length, 'block', 'blocks')} · flip cards, tabs, closed panels`,
+      label: coreMessages().capture.hidden,
+      detail: say().hiddenBlocks(hidden.length),
       preview: previewOf(hidden),
       imageId: null,
       keptByDefault: true,
@@ -117,8 +118,8 @@ export function listCaptureParts(capture: CapturedPage, extras: CaptureExtras = 
     parts.push({
       id: `frame:${String(frame.index)}`,
       kind: 'frame',
-      label: 'Embedded content',
-      detail: [host, plural(wordCount(blocks), 'word', 'words')].filter(Boolean).join(' · '),
+      label: coreMessages().capture.embedded,
+      detail: [host, say().words(wordCount(blocks))].filter(Boolean).join(' · '),
       preview: previewOf(blocks),
       imageId: null,
       keptByDefault: true,
@@ -129,8 +130,8 @@ export function listCaptureParts(capture: CapturedPage, extras: CaptureExtras = 
     parts.push({
       id: `image:${String(image.id)}`,
       kind: 'image',
-      label: image.alt?.trim() || `Image ${String(image.id)}`,
-      detail: [drawn ? 'drawing' : 'image', image.hidden ? 'hidden' : '']
+      label: image.alt?.trim() || coreMessages().capture.image(image.id),
+      detail: [drawn ? say().drawing : say().imageKind, image.hidden ? say().hiddenFlag : '']
         .filter(Boolean)
         .join(' · '),
       preview: '',
@@ -143,11 +144,8 @@ export function listCaptureParts(capture: CapturedPage, extras: CaptureExtras = 
     parts.push({
       id: 'screenshot',
       kind: 'screenshot',
-      label: 'Screenshot',
-      detail:
-        screenshot.mode === 'full'
-          ? `whole page · ${plural(screenshot.count, 'part', 'parts')}`
-          : 'visible area',
+      label: coreMessages().capture.screenshot,
+      detail: screenshot.mode === 'full' ? say().wholePage(screenshot.count) : say().visibleArea,
       preview: '',
       imageId: null,
       // Asked for on purpose when it is the whole page; the visible area comes with every capture.
@@ -159,8 +157,8 @@ export function listCaptureParts(capture: CapturedPage, extras: CaptureExtras = 
     parts.push({
       id: 'furniture',
       kind: 'furniture',
-      label: 'Menus and footer',
-      detail: `${plural(furniture.length, 'block', 'blocks')} · navigation`,
+      label: coreMessages().capture.menus,
+      detail: say().navigation(furniture.length),
       preview: previewOf(furniture),
       imageId: null,
       keptByDefault: false,

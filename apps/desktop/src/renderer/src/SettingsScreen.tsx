@@ -1,13 +1,14 @@
 import { useEffect, useId, useState } from 'react';
 
-import { describeSyncTime } from '@jade/core';
+import { describeSyncTime, draftViaLabels } from '@jade/core';
 
 import type { ApiKeyStatus, PreferencesView, ReminderPreference } from '../../shared/ipc';
 import { call, messageOf } from './api';
 import { ApiKeyForm } from './ApiKeyForm';
 import { CheckIcon, WarningIcon } from './icons';
 import { ImportRefused } from './ImportRefused';
-import { plural } from './text';
+import { t } from './i18n';
+import { LanguagePicker } from './LanguagePicker';
 import type { useSync } from './useSync';
 
 interface ApiKeyProps {
@@ -25,30 +26,24 @@ interface SettingsScreenProps extends ApiKeyProps {
 type TestResult = { ok: true } | { ok: false; message: string };
 
 function describeKey(status: ApiKeyStatus): string {
-  if (!status.hasKey) return 'No API key on this computer yet. Drafting cards needs one.';
-  return status.storage === 'vault'
-    ? 'Stored in the system keychain on this computer.'
-    : 'Kept in memory until you close the app: this system has no keychain.';
+  const m = t().settings;
+  if (!status.hasKey) return m.keyMissing;
+  return status.storage === 'vault' ? m.keyInVault : m.keyInMemory;
 }
-
-const PLATFORM_NAMES = { desktop: 'computer', android: 'Android phone' } as const;
 
 /** The sync folder, Sync now and the devices (F25, ADR 013). */
 function SyncSection({ sync: { sync, problem, act } }: { sync: ReturnType<typeof useSync> }) {
   if (!sync) return null;
+  const m = t().settings;
   const now = new Date();
   const others = sync.devices.filter((device) => !device.isThisDevice);
   return (
     <section className="card" aria-labelledby="sync-heading" aria-busy={sync.running}>
-      <h2 id="sync-heading">Sync</h2>
-      <p className="muted">
-        Each device keeps its own sync file in a folder of your cloud drive and reads the files of
-        the others, so collections, cards and reviews match everywhere. Choose the same folder on
-        your phone.
-      </p>
+      <h2 id="sync-heading">{m.syncTitle}</h2>
+      <p className="muted">{m.syncLead}</p>
       <p>
-        <strong>Sync folder: </strong>
-        {sync.folder ?? 'none chosen'}
+        <strong>{m.syncFolder}</strong>
+        {sync.folder ?? m.noFolder}
       </p>
       <div className="form-actions">
         <button
@@ -57,7 +52,7 @@ function SyncSection({ sync: { sync, problem, act } }: { sync: ReturnType<typeof
           disabled={sync.running}
           onClick={() => void act('sync:chooseFolder')}
         >
-          {sync.folder === null ? 'Choose folder' : 'Change folder'}
+          {sync.folder === null ? m.chooseFolder : m.changeFolder}
         </button>
         {sync.folder !== null && (
           <>
@@ -67,7 +62,7 @@ function SyncSection({ sync: { sync, problem, act } }: { sync: ReturnType<typeof
               disabled={sync.running}
               onClick={() => void act('sync:now')}
             >
-              {sync.running ? 'Syncing…' : 'Sync now'}
+              {sync.running ? m.syncing : m.syncNow}
             </button>
             <button
               type="button"
@@ -75,7 +70,7 @@ function SyncSection({ sync: { sync, problem, act } }: { sync: ReturnType<typeof
               disabled={sync.running}
               onClick={() => void act('sync:stop')}
             >
-              Stop syncing
+              {m.stopSync}
             </button>
           </>
         )}
@@ -83,7 +78,7 @@ function SyncSection({ sync: { sync, problem, act } }: { sync: ReturnType<typeof
       {sync.lastSync && (
         <p className={sync.lastSync.ok ? 'notice correct' : 'notice warning'} role="status">
           {sync.lastSync.ok ? <CheckIcon /> : <WarningIcon />}
-          {`Last sync ${describeSyncTime(sync.lastSync.at, now)}. ${sync.lastSync.message}`}
+          {m.lastSync(describeSyncTime(sync.lastSync.at, now), sync.lastSync.message)}
         </p>
       )}
       {problem && (
@@ -94,12 +89,12 @@ function SyncSection({ sync: { sync, problem, act } }: { sync: ReturnType<typeof
       )}
       {others.length > 0 && (
         <p className="muted">
-          Other devices:{' '}
+          {m.otherDevices}{' '}
           {others
             .map(
               (device) =>
-                `${device.name} (${PLATFORM_NAMES[device.platform]}${
-                  device.lastSyncAt ? `, wrote ${describeSyncTime(device.lastSyncAt, now)}` : ''
+                `${device.name} (${m.platforms[device.platform]}${
+                  device.lastSyncAt ? m.deviceWrote(describeSyncTime(device.lastSyncAt, now)) : ''
                 })`,
             )
             .join(', ')}
@@ -127,14 +122,15 @@ function ApiKeySection({ keyStatus, onKeyChanged }: ApiKeyProps) {
     }
   };
 
+  const m = t().settings;
   return (
     <section className="card" aria-labelledby="api-key-heading">
-      <h2 id="api-key-heading">Anthropic API key</h2>
+      <h2 id="api-key-heading">{m.keyTitle}</h2>
       <p className="muted">{describeKey(keyStatus)}</p>
 
       {replacing ? (
         <ApiKeyForm
-          submitLabel="Verify & save"
+          submitLabel={m.verifySave}
           autoFocus
           onCancel={() => {
             setReplacing(false);
@@ -153,7 +149,7 @@ function ApiKeySection({ keyStatus, onKeyChanged }: ApiKeyProps) {
             disabled={!keyStatus.hasKey || testing}
             onClick={() => void test()}
           >
-            {testing ? 'Testing…' : 'Test key'}
+            {testing ? m.testing : m.testKey}
           </button>
           <button
             type="button"
@@ -163,7 +159,7 @@ function ApiKeySection({ keyStatus, onKeyChanged }: ApiKeyProps) {
               setResult(null);
             }}
           >
-            {keyStatus.hasKey ? 'Replace key' : 'Add key'}
+            {keyStatus.hasKey ? m.replaceKey : m.addKey}
           </button>
         </div>
       )}
@@ -171,7 +167,7 @@ function ApiKeySection({ keyStatus, onKeyChanged }: ApiKeyProps) {
       {result && !replacing && (
         <p className={result.ok ? 'notice correct' : 'notice warning'} role="status">
           {result.ok ? <CheckIcon /> : <WarningIcon />}
-          {result.ok ? 'The key works.' : result.message}
+          {result.ok ? m.keyWorks : result.message}
         </p>
       )}
     </section>
@@ -186,11 +182,13 @@ function DraftViaSection({
   preferences: PreferencesView;
   onChange: (via: PreferencesView['draftVia']) => void;
 }) {
+  const m = t().settings;
+  const labels = draftViaLabels();
   return (
     <section className="card" aria-labelledby="draft-via-heading">
-      <h2 id="draft-via-heading">How Jade asks Claude</h2>
+      <h2 id="draft-via-heading">{m.viaTitle}</h2>
       <fieldset className="choice-list">
-        <legend className="visually-hidden">How Jade asks Claude</legend>
+        <legend className="visually-hidden">{m.viaTitle}</legend>
         {preferences.vias.map((via) => (
           <label key={via.id} className="check-line">
             <input
@@ -202,15 +200,11 @@ function DraftViaSection({
                 onChange(via.id);
               }}
             />
-            <span>{via.label}</span>
+            <span>{labels[via.id]}</span>
           </label>
         ))}
       </fieldset>
-      <p className="muted">
-        {preferences.draftVia === 'chat'
-          ? 'For each request Jade shows a prompt: paste it into a chat with Claude, then paste Claude’s answer back. No API key and no extra cost beyond your Claude plan. Images and screenshots are left out.'
-          : 'Jade sends each request to the Claude API with your key. You pay Anthropic for what you use.'}
-      </p>
+      <p className="muted">{preferences.draftVia === 'chat' ? m.viaChat : m.viaApi}</p>
     </section>
   );
 }
@@ -222,12 +216,13 @@ function ModelSection({
   preferences: PreferencesView;
   onChange: (model: string) => void;
 }) {
+  const m = t().settings;
   return (
     <section className="card" aria-labelledby="model-heading">
-      <h2 id="model-heading">Model</h2>
-      <p className="muted">The model that drafts cards on this computer.</p>
+      <h2 id="model-heading">{m.modelTitle}</h2>
+      <p className="muted">{m.modelLead}</p>
       <fieldset className="choice-list">
-        <legend className="visually-hidden">Model for drafting cards</legend>
+        <legend className="visually-hidden">{m.modelLegend}</legend>
         {preferences.models.map((model, index) => (
           <label key={model.id} className="check-line">
             <input
@@ -241,7 +236,7 @@ function ModelSection({
             />
             <span>
               {model.label}
-              {index === 0 ? ' (default)' : ''}
+              {index === 0 ? m.defaultModel : ''}
             </span>
           </label>
         ))}
@@ -258,9 +253,10 @@ function ReminderSection({
   onChange: (reminder: ReminderPreference) => void;
 }) {
   const timeId = useId();
+  const m = t().settings;
   return (
     <section className="card" aria-labelledby="reminder-heading">
-      <h2 id="reminder-heading">Daily reminder</h2>
+      <h2 id="reminder-heading">{m.reminderTitle}</h2>
       <label className="check-line">
         <input
           type="checkbox"
@@ -269,10 +265,10 @@ function ReminderSection({
             onChange({ ...reminder, enabled: event.target.checked });
           }}
         />
-        <span>Remind me once a day when cards are waiting</span>
+        <span>{m.reminderCheck}</span>
       </label>
       <div className="settings-field">
-        <label htmlFor={timeId}>At</label>
+        <label htmlFor={timeId}>{m.reminderAt}</label>
         <input
           id={timeId}
           type="time"
@@ -285,9 +281,7 @@ function ReminderSection({
           }}
         />
       </div>
-      <p className="muted">
-        A system notification, shown while the app is open, minimized included.
-      </p>
+      <p className="muted">{m.reminderHint}</p>
     </section>
   );
 }
@@ -319,9 +313,11 @@ function TransferSection({
       });
       if (!result.saved) return;
       setNotice(
-        `Exported ${plural(result.cardCount, 'card', 'cards')}` +
-          (withReviews ? ` and ${plural(result.reviewCount, 'review', 'reviews')}` : '') +
-          ` to ${result.fileName}.`,
+        t().settings.exported(
+          result.cardCount,
+          withReviews ? result.reviewCount : null,
+          result.fileName,
+        ),
       );
     } catch (caught) {
       setProblem(messageOf(caught));
@@ -346,23 +342,21 @@ function TransferSection({
     }
   };
 
+  const m = t().settings;
   return (
     <section className="card" aria-labelledby="transfer-heading">
-      <h2 id="transfer-heading">Export and import</h2>
-      <p className="muted">
-        A collection as a JSON file, with its generation profile. An import always adds a new
-        collection.
-      </p>
+      <h2 id="transfer-heading">{m.transferTitle}</h2>
+      <p className="muted">{m.transferLead}</p>
       {collections.length > 0 && (
         <form
           className="settings-field"
-          aria-label="Export a collection"
+          aria-label={m.exportForm}
           onSubmit={(event) => {
             event.preventDefault();
             void exportFile();
           }}
         >
-          <label htmlFor={selectId}>Collection</label>
+          <label htmlFor={selectId}>{m.collection}</label>
           <select
             id={selectId}
             className="input"
@@ -385,16 +379,16 @@ function TransferSection({
                 setWithReviews(event.target.checked);
               }}
             />
-            <span>Include the review history</span>
+            <span>{m.withReviews}</span>
           </label>
           <button type="submit" className="button" disabled={busy}>
-            Export…
+            {m.export}
           </button>
         </form>
       )}
       <div className="form-actions">
         <button type="button" className="button" disabled={busy} onClick={() => void importFile()}>
-          Import a collection…
+          {m.import}
         </button>
       </div>
       {notice && (
@@ -452,6 +446,12 @@ export function SettingsScreen(props: SettingsScreenProps) {
 
   return (
     <div className="settings">
+      <section className="card" aria-labelledby="language-heading">
+        <h2 id="language-heading" className="visually-hidden">
+          {t().settings.languageTitle}
+        </h2>
+        <LanguagePicker showHint />
+      </section>
       <SyncSection sync={props.sync} />
       {problem && (
         <p className="notice warning" role="alert">

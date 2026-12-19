@@ -1,4 +1,4 @@
-import { plural } from './text';
+import { t } from './i18n';
 
 const SHOWN_ISSUES = 20;
 
@@ -8,19 +8,19 @@ export function ImportRefused({ issues, onClose }: { issues: string[]; onClose: 
   return (
     <div className="card inline-form notice warning" role="alert">
       <div>
-        <p>This file was not imported. Nothing was changed:</p>
+        <p>{t().importRefused.lead}</p>
         <ul className="issue-list">
           {issues.slice(0, SHOWN_ISSUES).map((issue) => (
             <li key={issue}>{issue}</li>
           ))}
         </ul>
         {issues.length > SHOWN_ISSUES && (
-          <p>And {plural(issues.length - SHOWN_ISSUES, 'more problem', 'more problems')}.</p>
+          <p>{t().importRefused.more(issues.length - SHOWN_ISSUES)}</p>
         )}
       </div>
       <div className="form-actions">
         <button type="button" className="button small" onClick={onClose}>
-          Close
+          {t().common.close}
         </button>
       </div>
     </div>

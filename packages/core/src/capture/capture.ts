@@ -12,6 +12,7 @@ import {
   type Block,
   type ExtractedImage,
 } from './payload';
+import { coreMessages } from '../i18n/index';
 
 /** An image found in the page. The bytes are fetched and kept by the app, not stored here. */
 export const capturedImageSchema = z.strictObject({
@@ -134,9 +135,7 @@ export function assembleCapture(input: {
     chars += size;
     if (extraction.stats.truncated) {
       problems.push(
-        frame === main
-          ? 'The page is very long: the end of it was not read.'
-          : 'An embedded frame is very long: the end of it was not read.',
+        frame === main ? coreMessages().capture.pageCut : coreMessages().capture.frameCut,
       );
     }
     const index = position;
@@ -217,7 +216,7 @@ export function captureFromText(input: {
   url?: string | null;
 }): CaptureResult {
   if (input.text.length > CAPTURE_LIMITS.maxCharsPerFrame) {
-    return { ok: false, error: 'the text is too long' };
+    return { ok: false, error: coreMessages().capture.paste.tooLong };
   }
   const paragraphs = input.text
     .split(/\n\s*\n/)
@@ -225,7 +224,7 @@ export function captureFromText(input: {
     .filter((part) => part.length > 0);
   // Refused instead of cut short: a draft from part of the text would look complete.
   if (paragraphs.length > CAPTURE_LIMITS.maxBlocks) {
-    return { ok: false, error: 'the text has too many paragraphs' };
+    return { ok: false, error: coreMessages().capture.paste.tooManyParagraphs };
   }
   const blocks: Block[] = paragraphs.map((text) => ({
     kind: 'text',
@@ -237,20 +236,22 @@ export function captureFromText(input: {
     level: null,
     text,
   }));
-  if (blocks.length === 0) return { ok: false, error: 'there is no text to read' };
+  if (blocks.length === 0) return { ok: false, error: coreMessages().capture.paste.noText };
   const kind = input.kind ?? 'paste';
   const url = input.url ?? null;
   const capture = capturedPageSchema.safeParse({
     version: 1,
     kind,
     url,
-    title: input.title?.trim() || (kind === 'paste' ? 'Pasted text' : 'Shared text'),
+    title:
+      input.title?.trim() ||
+      (kind === 'paste' ? coreMessages().pastedText : coreMessages().sharedText),
     lang: null,
     capturedAt: input.capturedAt,
     frames: [{ index: 0, isMain: true, url: url ?? '', blocks, attributeTexts: [] }],
     images: [],
     problems: [],
   });
-  if (!capture.success) return { ok: false, error: 'the text could not be read' };
+  if (!capture.success) return { ok: false, error: coreMessages().capture.paste.unreadable };
   return { ok: true, capture: capture.data, imageSources: [] };
 }

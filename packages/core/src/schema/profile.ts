@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { LIMITS, nonBlankString } from './common';
+import { coreMessages } from '../i18n/index';
 
 export const QUESTION_LENGTHS = ['short', 'medium', 'long'] as const;
 export const DIFFICULTIES = ['foundational', 'exam', 'hard'] as const;
@@ -19,7 +20,7 @@ export const generationProfileSchema = z.object({
     .max(LIMITS.maxReferenceQuestions),
   /** BCP 47 language tag, for example "en" or "pt-BR". */
   questionLanguage: z.string().regex(/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/, {
-    error: 'must be a language tag such as "en" or "pt-BR"',
+    error: () => coreMessages().validation.languageTag,
   }),
   questionLength: z.enum(QUESTION_LENGTHS),
   difficulty: z.enum(DIFFICULTIES),

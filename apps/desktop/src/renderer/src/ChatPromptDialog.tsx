@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { IpcEvents } from '../../shared/ipc';
 import { call, messageOf } from './api';
 import { CheckIcon, WarningIcon } from './icons';
+import { t } from './i18n';
 
 type Pending = NonNullable<IpcEvents['chat:prompt']>;
 
@@ -19,22 +20,31 @@ export function ChatPromptDialog() {
   const answerId = useId();
   const copyButton = useRef<HTMLButtonElement>(null);
 
-  useEffect(
-    () =>
-      window.jade.on('chat:prompt', (next) => {
-        setPending(next);
-        setAnswer('');
-        setCopied(false);
-        setProblem(null);
-      }),
-    [],
-  );
+  useEffect(() => {
+    let heard = false;
+    const stop = window.jade.on('chat:prompt', (next) => {
+      heard = true;
+      setPending(next);
+      setAnswer('');
+      setCopied(false);
+      setProblem(null);
+    });
+    // A window opened while a prompt already waits (macOS reopens it from the Dock) asks for it.
+    void call('chat:pending', null).then(
+      (current) => {
+        if (!heard) setPending(current);
+      },
+      () => undefined,
+    );
+    return stop;
+  }, []);
 
   useEffect(() => {
     copyButton.current?.focus();
   }, [pending?.id]);
 
   if (!pending) return null;
+  const m = t().chat;
 
   const copy = async () => {
     try {
@@ -73,22 +83,22 @@ export function ChatPromptDialog() {
           if (event.key === 'Escape') cancel();
         }}
       >
-        <h2 id={titleId}>Ask Claude in the chat</h2>
+        <h2 id={titleId}>{m.title}</h2>
         <ol className="chat-steps">
           <li>
-            <span>Copy the prompt.</span>
+            <span>{m.copyStep}</span>
             <button
               ref={copyButton}
               type="button"
               className="button primary"
               onClick={() => void copy()}
             >
-              {copied ? 'Copied' : 'Copy prompt'}
+              {copied ? m.copied : m.copyPrompt}
             </button>
             {copied && <CheckIcon />}
           </li>
           <li>
-            <span>Paste it into a new chat with Claude and send it.</span>
+            <span>{m.pasteStep}</span>
             <button
               type="button"
               className="button"
@@ -96,17 +106,17 @@ export function ChatPromptDialog() {
                 void call('links:open', { link: 'claude-chat' }).catch(() => undefined)
               }
             >
-              Open claude.ai
+              {m.openClaude}
             </button>
           </li>
           <li>
-            <label htmlFor={answerId}>Copy Claude&apos;s whole reply and paste it here.</label>
+            <label htmlFor={answerId}>{m.answerStep}</label>
           </li>
         </ol>
         {pending.leftOutImages > 0 && (
           <p className="notice warning">
             <WarningIcon />
-            {`${String(pending.leftOutImages)} image${pending.leftOutImages === 1 ? ' is' : 's are'} left out: the chat mode sends text only.`}
+            {m.imagesLeftOut(pending.leftOutImages)}
           </p>
         )}
         <textarea
@@ -134,15 +144,21 @@ export function ChatPromptDialog() {
             disabled={busy || answer.trim() === ''}
             onClick={() => void submit()}
           >
-            Use this answer
+            {m.useAnswer}
           </button>
           <button type="button" className="button" onClick={cancel}>
-            Cancel
+            {t().common.cancel}
           </button>
         </div>
         <details className="chat-prompt">
-          <summary>Show the prompt</summary>
-          <textarea className="input" readOnly rows={8} value={pending.text} aria-label="Prompt" />
+          <summary>{m.showPrompt}</summary>
+          <textarea
+            className="input"
+            readOnly
+            rows={8}
+            value={pending.text}
+            aria-label={m.prompt}
+          />
         </details>
       </div>
     </div>

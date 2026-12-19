@@ -1,9 +1,8 @@
 // The words of the collection screens, kept apart from the components so they can be tested
 // without a phone.
 import {
-  DIFFICULTY_LABELS,
   languageChoices,
-  QUESTION_LENGTH_LABELS,
+  profileLabels,
   type CollectionCard,
   type GenerationProfile,
 } from '@jade/core';
@@ -19,11 +18,12 @@ export function profileSummary(profile: GenerationProfile): string {
     languageChoices(profile.questionLanguage).find(
       ([tag]) => tag === profile.questionLanguage,
     )?.[1] ?? profile.questionLanguage;
+  const labels = profileLabels();
   return [
-    `${DIFFICULTY_LABELS[profile.difficulty]} difficulty`,
+    `${labels.difficulty[profile.difficulty]} difficulty`,
     language,
     plural(profile.defaultOptionsPerCard, 'option', 'options'),
-    `${QUESTION_LENGTH_LABELS[profile.questionLength]} questions`,
+    `${labels.questionLength[profile.questionLength]} questions`,
   ].join(' · ');
 }
 

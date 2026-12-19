@@ -1,6 +1,6 @@
 // What the Create panel says under the captured parts.
 import type { CaptureOutcome, DraftOptions } from '../../shared/capture';
-import { plural } from './text';
+import { t } from './i18n';
 
 /** What could not be captured or will not be sent, so the user is not surprised by the cards. */
 export function captureNotes(
@@ -12,24 +12,20 @@ export function captureNotes(
   const notes: string[] = [...outcome.capture.problems];
   const unread = outcome.images.filter((image) => image.problem !== null).length;
   if (unread > 0) {
-    notes.push(
-      `${plural(unread, 'image', 'images')} could not be read and ${unread === 1 ? 'is' : 'are'} not listed.`,
-    );
+    notes.push(t().captureNotes.imagesUnread(unread));
   }
   if (!outcome.screenshotsComplete) {
-    notes.push('The page is very long: the screenshot does not reach its end.');
+    notes.push(t().captureNotes.screenshotShort);
   }
   if (options) {
     const keptImages = outcome.parts.filter(
       (part) => part.kind === 'image' && kept.has(part.id),
     ).length;
     if (keptImages > options.maxImages) {
-      notes.push(`Only the first ${String(options.maxImages)} kept images are sent.`);
+      notes.push(t().captureNotes.onlyImages(options.maxImages));
     }
     if (kept.has('screenshot') && outcome.screenshots.length > options.maxScreenshots) {
-      notes.push(
-        `Only the first ${String(options.maxScreenshots)} parts of the screenshot are sent.`,
-      );
+      notes.push(t().captureNotes.onlyScreenshots(options.maxScreenshots));
     }
   }
   return notes;

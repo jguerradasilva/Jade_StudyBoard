@@ -1,5 +1,6 @@
 // The only way the interface reaches the rest of the app: the calls of the IPC contract.
 import type { IpcChannel, IpcFailureCode, IpcInput, IpcOutput, JadeBridge } from '../../shared/ipc';
+import { t } from './i18n';
 
 declare global {
   interface Window {
@@ -28,5 +29,5 @@ export async function call<C extends IpcChannel>(
 }
 
 export function messageOf(error: unknown): string {
-  return error instanceof IpcError ? error.message : 'Something went wrong. Please try again.';
+  return error instanceof IpcError ? error.message : t().common.somethingWrong;
 }

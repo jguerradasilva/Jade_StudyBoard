@@ -2,7 +2,7 @@
 // device and are never synced (ADR 009); their rules and defaults are core's.
 import {
   DRAFT_VIA,
-  DRAFT_VIA_LABELS,
+  draftViaLabels,
   setDraftVia,
   type DraftVia,
   DRAFT_MODEL_LABELS,
@@ -37,7 +37,7 @@ export function DraftViaSection({
       <Segmented
         legend="Ask Claude with"
         value={value}
-        choices={DRAFT_VIA.map((via) => [via, DRAFT_VIA_LABELS[via]] as const)}
+        choices={DRAFT_VIA.map((via) => [via, draftViaLabels()[via]] as const)}
         onChange={(via) => {
           onChange(setDraftVia(context, via).draftVia);
         }}

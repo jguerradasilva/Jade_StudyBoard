@@ -11,6 +11,7 @@ export * from './claude/index';
 export * from './consent/index';
 export * from './db/index';
 export * from './design/index';
+export * from './i18n/index';
 export type * from './ports';
 export * from './scheduling/index';
 export * from './schema/index';
