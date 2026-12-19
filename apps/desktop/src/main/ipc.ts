@@ -50,6 +50,7 @@ import {
   needsDomainConsent,
   parseApiKey,
   QUESTION_LENGTHS,
+  QUESTION_STYLES,
   RATINGS,
   RecordNotFoundError,
   renameCollection,
@@ -58,6 +59,7 @@ import {
   setReminder,
   setSyncFolder,
   getStudyStats,
+  dismissSourceAlert,
   getCollectionReadiness,
   setSetting,
   validateApiKey,
@@ -215,6 +217,7 @@ const profileInput = z.strictObject({
     .array(z.string().max(LIMITS.maxTagLength * 2))
     .max(LIMITS.maxExamDomains * 2)
     .optional(),
+  questionStyle: z.enum(QUESTION_STYLES).optional(),
 });
 
 /** Local to this device: not part of the sync file. */
@@ -610,6 +613,7 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
         const result = await draftFromCapture(context, drafter, {
           collectionId,
           capture: selection.capture,
+          fullPage: held.capture,
           images: images.map(({ id, image }) => ({ id, ...encodeImage(image) })),
           screenshots: screenshots.map(encodeImage),
           includeChrome: selection.includeChrome,
@@ -782,15 +786,23 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
         query: z.string().max(200),
         state: z.enum(FSRS_STATES).nullable(),
         sourceKey: z.string().max(LIMITS.maxUrlLength).nullable(),
+        sourceChanged: z.boolean(),
       }),
-      run: ({ collectionId, query, state, sourceKey }) => {
+      run: ({ collectionId, query, state, sourceKey, sourceChanged }) => {
         const view = getCollectionCards(context, {
           collectionId,
           dayEnd: endOfLocalDay(context.clock.now()),
-          filter: { query, state, sourceKey },
+          filter: { query, state, sourceKey, sourceChanged },
         });
         if (!view) throw new RecordNotFoundError('collections', collectionId);
         return view;
+      },
+    },
+    'cards:dismissSourceAlert': {
+      input: z.strictObject({ cardId: z.string().max(MAX_ID_LENGTH) }),
+      run: ({ cardId }) => {
+        dismissSourceAlert(context, cardId);
+        return null;
       },
     },
     'cards:update': {

@@ -2,6 +2,7 @@
 // a time, with the generation profile of the collection and the model chosen on this device, and
 // the capture and its drafts stored once the answer is in. The apps hand in the key, the client
 // and the images; both apps draft through this.
+import { checkSourcesAgainstCapture } from '../db/repositories/source-alerts';
 import { isChrome } from '../capture/linearize';
 import type { CapturedPage } from '../capture/capture';
 import {
@@ -50,6 +51,11 @@ export interface DraftJob {
   collectionId: string;
   /** What to draft from: already cut down to what the user kept. */
   capture: CapturedPage;
+  /**
+   * The whole page as captured, before parts were left out. The cards saved earlier from the same
+   * address are checked against it (MVP 3, ADR 020). Left out: no check.
+   */
+  fullPage?: CapturedPage;
   images: readonly DraftImage[];
   screenshots: readonly DraftScreenshot[];
   includeChrome: boolean;
@@ -175,6 +181,8 @@ export type DraftCreateResult =
       unverifiedCount: number;
       /** Another model answered because the chosen one declined. */
       fallbackUsed: boolean;
+      /** Saved cards from this page whose excerpt is not on it any more (MVP 3). */
+      sourceChangedCount: number;
     }
   | DraftFailure;
 
@@ -201,6 +209,9 @@ export async function draftFromCapture(
     deleteCapture(context, stored.id);
     throw error;
   }
+  const sourceCheck = job.fullPage
+    ? checkSourcesAgainstCapture(context, job.fullPage)
+    : { checked: 0, changed: 0 };
   return {
     ok: true,
     captureId: stored.id,
@@ -208,6 +219,7 @@ export async function draftFromCapture(
     rejectedCount: result.rejected.length,
     unverifiedCount: result.cards.filter((drafted) => !drafted.excerptFound).length,
     fallbackUsed: result.fallbackUsed,
+    sourceChangedCount: sourceCheck.changed,
   };
 }
 

@@ -37,6 +37,7 @@ export const REFERENCE_CASES: ReferenceCase[] = [
       explanationLength: 'short',
       defaultOptionsPerCard: 4,
       examDomains: ['Prompt caching and cost', 'Tool use and agents'],
+      questionStyle: 'scenario',
     },
     settings: { cardCount: 3, optionsPerCard: 4 },
     expected: {

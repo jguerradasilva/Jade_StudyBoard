@@ -7,4 +7,5 @@ export * from './repositories/collections';
 export * from './repositories/drafts';
 export * from './repositories/review-logs';
 export * from './repositories/settings';
+export * from './repositories/source-alerts';
 export * as tables from './schema';

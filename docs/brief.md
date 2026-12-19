@@ -190,7 +190,8 @@ Cada card é uma pergunta de múltipla escolha; o conteúdo e o agendamento são
       "difficulty": "exam",
       "explanationLength": "short",
       "defaultOptionsPerCard": 4,
-      "examDomains": ["Domain 1: ...", "Domain 2: ..."]
+      "examDomains": ["Domain 1: ...", "Domain 2: ..."],
+      "questionStyle": "scenario"
     }
   },
   "cards": [

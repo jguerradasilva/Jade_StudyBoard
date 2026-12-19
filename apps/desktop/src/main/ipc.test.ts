@@ -1557,6 +1557,7 @@ describe('collection and card calls', () => {
         query: '',
         state: null,
         sourceKey: null,
+        sourceChanged: false,
         ...filter,
       });
     return { ...test, dispatch, call, list, collection, cards };
@@ -1591,6 +1592,7 @@ describe('collection and card calls', () => {
         query: '',
         state: null,
         sourceKey: null,
+        sourceChanged: false,
       }),
     ).toMatchObject({ ok: false, code: 'not-found' });
   });

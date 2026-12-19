@@ -48,13 +48,14 @@ describe('readiness by exam domain', () => {
     });
   });
 
-  it('puts each card in the first domain its tags name, whatever the case', () => {
+  it('puts each card in the first profile domain its tags name, whatever the case', () => {
     const { context, collection, made } = deck(
       ['Agentic Architecture', 'Prompt Engineering', 'Context Management'],
       [
         ['agentic architecture', 'tools'],
         ['tools', 'prompt engineering'],
-        ['Prompt Engineering'],
+        // Two domains: the one listed first in the profile counts, whatever the tag order.
+        ['Prompt Engineering', 'Agentic Architecture'],
         ['something else'],
         ['agentic architecture'],
       ],
@@ -66,8 +67,8 @@ describe('readiness by exam domain', () => {
     const readiness = getCollectionReadiness(context, collection.id);
     expect(readiness.domains.map(({ name, cards, studied }) => ({ name, cards, studied }))).toEqual(
       [
-        { name: 'Agentic Architecture', cards: 1, studied: 0 },
-        { name: 'Prompt Engineering', cards: 2, studied: 0 },
+        { name: 'Agentic Architecture', cards: 2, studied: 0 },
+        { name: 'Prompt Engineering', cards: 1, studied: 0 },
         { name: 'Context Management', cards: 0, studied: 0 },
       ],
     );

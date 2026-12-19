@@ -1,6 +1,6 @@
 // What the editor of a generation profile (F3) offers, with its labels, and the tidy-up before a
 // save. Both apps show the same choices.
-import type { GenerationProfile } from '../schema/profile';
+import type { GenerationProfile, QuestionStyle } from '../schema/profile';
 
 /** The languages offered for the questions, as BCP 47 tags with their names. */
 export const PROFILE_LANGUAGES: readonly (readonly [tag: string, name: string])[] = [
@@ -19,6 +19,12 @@ export const QUESTION_LENGTH_LABELS: Record<GenerationProfile['questionLength'],
   short: 'Short',
   medium: 'Medium',
   long: 'Long',
+};
+/** The kind of question (MVP 3). A profile without one asks direct questions. */
+export const QUESTION_STYLE_LABELS: Record<QuestionStyle, string> = {
+  direct: 'Direct',
+  scenario: 'Scenario',
+  mixed: 'Mixed',
 };
 export const DIFFICULTY_LABELS: Record<GenerationProfile['difficulty'], string> = {
   foundational: 'Foundational',

@@ -239,6 +239,10 @@ describe('Collection screen', () => {
     await profile(page).getByLabel('Question language').selectOption('pt-BR');
     await profile(page).getByRole('group', { name: 'Default options' }).getByLabel('5').check();
     await profile(page).getByRole('group', { name: 'Question length' }).getByLabel('Long').check();
+    await profile(page)
+      .getByRole('group', { name: 'Kind of question' })
+      .getByLabel('Scenario')
+      .check();
     await profile(page).getByRole('group', { name: 'Difficulty' }).getByLabel('Hard').check();
     await profile(page).getByRole('group', { name: 'Explanation' }).getByLabel('Detailed').check();
     await profile(page).getByText('You have changes that are not saved.').waitFor();
@@ -272,6 +276,7 @@ describe('Collection screen', () => {
     expect(system).toContain('A heron stands still in shallow water. What is it doing?');
     // The domains go with the profile, tidied when it was saved.
     expect(system).toContain('- Birds\\n- Mammals\\n');
+    expect(system).toContain('Question style: scenario (every question is a scenario question)');
     await sections(page).getByText('1 drafts waiting').waitFor({ state: 'attached' });
 
     // Stats lists the domains of the profile, with no card in any of them yet (MVP 3).

@@ -9,6 +9,11 @@ import {
   updateGenerationProfile,
 } from '../db/repositories/collections';
 import { deleteCapture, listCapturesWithDrafts } from '../db/repositories/drafts';
+import {
+  dismissSourceAlert,
+  listSourceAlerts,
+  type SourceAlert,
+} from '../db/repositories/source-alerts';
 import { listCardSchedules } from '../scheduling/reviews';
 import { cardContentSchema, type Card, type CardContent, type DraftCard } from '../schema/card';
 import type { Collection } from '../schema/collection';
@@ -30,6 +35,11 @@ export interface CollectionCard {
   nextReview: string;
   /** Names the page the card came from, for the filter. Empty for pasted text. */
   sourceKey: string;
+  /**
+   * Set when the page was captured again and the card's excerpt was not on it (MVP 3): the card
+   * may be out of date. Null otherwise.
+   */
+  sourceChanged: SourceAlert | null;
 }
 
 export interface CardSourceOption {
@@ -41,6 +51,8 @@ export interface CardSourceOption {
 export interface CardFilter {
   /** Words to find in the question, the options and the tags. All of them must be there. */
   query?: string;
+  /** Only the cards whose page changed. */
+  sourceChanged?: boolean;
   state?: FsrsState | null;
   /** A `sourceKey`. Null or left out: every source. */
   sourceKey?: string | null;
@@ -51,6 +63,8 @@ export interface CollectionCardsView {
   /** Before the filter. */
   cardCount: number;
   dueTodayCount: number;
+  /** Cards whose page changed since they were saved (before the filter). */
+  sourceChangedCount: number;
   sources: CardSourceOption[];
   /** After the filter, oldest first. */
   cards: CollectionCard[];
@@ -109,6 +123,7 @@ export function filterCollectionCards(
   return cards.filter((entry) => {
     if (filter.state && entry.state !== filter.state) return false;
     if (filter.sourceKey != null && entry.sourceKey !== filter.sourceKey) return false;
+    if (filter.sourceChanged && entry.sourceChanged === null) return false;
     if (words.length === 0) return true;
     const text = searchText(entry.card);
     return words.every((word) => text.includes(word));
@@ -127,6 +142,7 @@ export function getCollectionCards(
     stored.map((card) => card.id),
   );
   const dayEndText = input.dayEnd.toISOString();
+  const alerts = listSourceAlerts(context, input.collectionId);
   const all = stored.map((card): CollectionCard => {
     const schedule = schedules.get(card.id);
     const due = schedule?.due ?? null;
@@ -137,6 +153,7 @@ export function getCollectionCards(
       dueToday: due === null || due < dayEndText,
       nextReview: describeNextReview(due, input.dayEnd),
       sourceKey: card.source.url ?? '',
+      sourceChanged: alerts.get(card.id) ?? null,
     };
   });
 
@@ -157,6 +174,7 @@ export function getCollectionCards(
     collectionId: input.collectionId,
     cardCount: all.length,
     dueTodayCount: all.filter((entry) => entry.dueToday).length,
+    sourceChangedCount: all.filter((entry) => entry.sourceChanged !== null).length,
     sources: [...sources.values()].sort((a, b) => a.label.localeCompare(b.label)),
     cards: filterCollectionCards(all, input.filter ?? {}),
   };
@@ -176,7 +194,10 @@ export function editCard(context: DbContext, cardId: string, content: DraftCard)
     source: { ...content.source, url: stored.source.url },
   } satisfies CardContent);
   if (!parsed.success) return { ok: false, issues: describeIssues(parsed.error) };
-  return { ok: true, card: updateCard(context, cardId, parsed.data) };
+  const card = updateCard(context, cardId, parsed.data);
+  // The user looked at the card and saved it: an alert that its page changed is answered.
+  dismissSourceAlert(context, cardId);
+  return { ok: true, card };
 }
 
 export type ProfileEditResult =

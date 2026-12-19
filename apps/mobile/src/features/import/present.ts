@@ -36,5 +36,10 @@ export function draftedText(result: Extract<DraftCreateResult, { ok: true }>): s
     );
   }
   if (result.fallbackUsed) parts.push('Another model answered: the chosen one declined.');
+  if (result.sourceChangedCount > 0) {
+    parts.push(
+      `This page changed: ${plural(result.sourceChangedCount, 'saved card quotes', 'saved cards quote')} text that is not on it any more. They are marked in the collection.`,
+    );
+  }
   return parts.join(' ');
 }

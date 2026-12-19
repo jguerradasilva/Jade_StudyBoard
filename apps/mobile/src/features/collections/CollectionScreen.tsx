@@ -27,13 +27,13 @@ import { importPickedFile, shareCollection } from './transfer';
 
 type Panel = 'none' | 'menu' | 'rename' | 'delete' | 'export';
 
-function readCollection(context: DbContext, id: string, query: string) {
+function readCollection(context: DbContext, id: string, query: string, changedOnly: boolean) {
   const collection = getCollection(context, id);
   if (!collection) return null;
   const view = getCollectionCards(context, {
     collectionId: id,
     dayEnd: endOfLocalDay(context.clock.now()),
-    filter: { query },
+    filter: { query, sourceChanged: changedOnly },
   });
   return view ? { collection, view } : null;
 }
@@ -42,7 +42,11 @@ export function CollectionScreen() {
   const context = useDatabase();
   const { id, saved } = useLocalSearchParams<{ id: string; saved?: string }>();
   const [query, setQuery] = useState('');
-  const read = useCallback((db: DbContext) => readCollection(db, id, query), [id, query]);
+  const [changedOnly, setChangedOnly] = useState(false);
+  const read = useCallback(
+    (db: DbContext) => readCollection(db, id, query, changedOnly),
+    [id, query, changedOnly],
+  );
   const { value, refresh } = useCoreQuery(read);
   const [panel, setPanel] = useState<Panel>('none');
   const [name, setName] = useState('');
@@ -214,6 +218,23 @@ export function CollectionScreen() {
       {notice !== null && <Status>{notice}</Status>}
       <Issues title="This file was not imported. Nothing was changed:" issues={importIssues} />
 
+      {(view.sourceChangedCount > 0 || changedOnly) && (
+        <View style={[common.card, styles.changed]}>
+          <Text style={styles.changedText}>
+            {view.sourceChangedCount === 0
+              ? 'No card is marked any more.'
+              : `${plural(view.sourceChangedCount, 'card quotes', 'cards quote')} text that was not on the page when it was captured again: check ${view.sourceChangedCount === 1 ? 'it' : 'them'}.`}
+          </Text>
+          <Button
+            label={changedOnly ? 'Show all cards' : 'Show them'}
+            kind="secondary"
+            onPress={() => {
+              setChangedOnly((only) => !only);
+            }}
+          />
+        </View>
+      )}
+
       <Field
         label="Search cards"
         placeholder="Words in the question, options or tags"
@@ -358,6 +379,7 @@ function CardRow({ collectionId, entry }: { collectionId: string; entry: Collect
             {entry.card.question}
           </Text>
           <Text style={common.muted}>{cardLine(entry)}</Text>
+          {entry.sourceChanged && <Text style={styles.changedChip}>Page changed</Text>}
         </View>
         <Text style={styles.chevron}>›</Text>
       </Pressable>
@@ -366,6 +388,13 @@ function CardRow({ collectionId, entry }: { collectionId: string; entry: Collect
 }
 
 const styles = StyleSheet.create({
+  changed: {
+    gap: SPACING.small,
+    backgroundColor: COLORS.warningSurface,
+    borderColor: COLORS.warningSurface,
+  },
+  changedText: { color: COLORS.warning, fontSize: 15 },
+  changedChip: { color: COLORS.warning, fontSize: 13, fontWeight: '600' },
   header: { gap: SPACING.medium },
   footer: { gap: SPACING.small, paddingTop: SPACING.small },
   row: { flexDirection: 'row', gap: SPACING.small },

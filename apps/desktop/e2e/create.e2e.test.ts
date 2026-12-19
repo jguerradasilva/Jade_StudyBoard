@@ -161,6 +161,58 @@ describe('Create screen', () => {
     expect(manifest.screenshots).toEqual([]);
   });
 
+  it('marks the saved cards whose excerpt is gone when the page is captured again', async () => {
+    const gone = {
+      ...card('What did the old version of the page say?'),
+      source: { section: '', excerpt: 'A sentence that is not on the page any more' },
+    };
+    const { page } = await start(
+      [[card('How long does a cache entry live?'), gone], [card('Again, how long?')]],
+      { withKey: true },
+    );
+    await createCollection(page, 'Prompt caching');
+    await openCreate(page);
+    await openPage(page, servers.lessonUrl);
+    await captureConfirmed(page);
+    await panel(page)
+      .getByRole('button', { name: /^Draft / })
+      .click();
+    await page.getByRole('button', { name: 'Save 2 to collection' }).click();
+    await page.getByRole('status').getByText('2 cards saved to Prompt caching.').waitFor();
+
+    // The same page again: the site was confirmed before, so it is read at once.
+    await openCreate(page);
+    await openPage(page, servers.lessonUrl);
+    await page.getByRole('button', { name: 'Capture page' }).click();
+    await page.getByRole('heading', { name: 'Captured from this page' }).waitFor();
+    await panel(page)
+      .getByRole('button', { name: /^Draft / })
+      .click();
+    await page.getByRole('heading', { level: 1, name: '1 draft · Prompt caching' }).waitFor();
+
+    await page
+      .getByRole('navigation', { name: 'Collections' })
+      .getByRole('button', { name: 'Prompt caching' })
+      .click();
+    await page
+      .getByText('1 card quotes text that was not on the page when it was captured again')
+      .waitFor();
+    const rows = page.locator('.card-table tbody tr');
+    expect(await rows.count()).toBe(2);
+    expect(await rows.filter({ hasText: 'Page changed' }).count()).toBe(1);
+    await page.getByRole('button', { name: 'Show them' }).click();
+    await rows
+      .filter({ hasText: 'How long does a cache entry live?' })
+      .waitFor({ state: 'detached' });
+    await rows.first().locator('.row-button').click();
+    await page.getByText(/the excerpt of this card was not on it/).waitFor();
+    await page.getByRole('button', { name: 'Mark as checked' }).click();
+    await page.getByText('No card is marked any more.').waitFor();
+    await page.getByRole('button', { name: 'Show all cards' }).click();
+    await rows.nth(1).waitFor();
+    expect(await rows.filter({ hasText: 'Page changed' }).count()).toBe(0);
+  });
+
   it('keeps the capture through a visit to Settings, and says when the API fails', async () => {
     const { app, page, log } = await start([], { withKey: true });
     await createCollection(page, 'Prompt caching');

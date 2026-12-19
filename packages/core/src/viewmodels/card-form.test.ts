@@ -26,6 +26,7 @@ function entry(tags: string[]): CollectionCard {
     dueToday: true,
     nextReview: 'Today',
     sourceKey: 'https://course.example/lesson-1',
+    sourceChanged: null,
   };
 }
 

@@ -17,6 +17,7 @@ import type { CollectionDetails } from '../../shared/capture';
 import { call, IpcError, messageOf } from './api';
 import { ImportRefused } from './ImportRefused';
 import { CardEditor } from './CardEditor';
+import { WarningIcon } from './icons';
 import { ProfileEditor } from './ProfileEditor';
 import { plural } from './text';
 
@@ -93,6 +94,7 @@ function CardTable({
               >
                 {entry.card.question}
               </button>
+              {entry.sourceChanged && <span className="chip chip-warning">Page changed</span>}
             </td>
             <td className="muted source-column">
               {entry.card.source.url === null ? 'Pasted text' : hostOf(entry.card.source.url)}
@@ -134,6 +136,7 @@ export function CollectionScreen({
   const [query, setQuery] = useState('');
   const [stateFilter, setStateFilter] = useState<FsrsState | null>(null);
   const [sourceFilter, setSourceFilter] = useState<string | null>(null);
+  const [changedOnly, setChangedOnly] = useState(false);
   /** Counts the changes to the cards, so that the list is read again after each one. */
   const [revision, setRevision] = useState(0);
 
@@ -181,7 +184,13 @@ export function CollectionScreen({
 
   useEffect(() => {
     let stale = false;
-    call('cards:list', { collectionId, query, state: stateFilter, sourceKey: sourceFilter })
+    call('cards:list', {
+      collectionId,
+      query,
+      state: stateFilter,
+      sourceKey: sourceFilter,
+      sourceChanged: changedOnly,
+    })
       .then((next) => {
         if (stale) return;
         setView(next);
@@ -207,7 +216,7 @@ export function CollectionScreen({
     return () => {
       stale = true;
     };
-  }, [collectionId, query, stateFilter, sourceFilter, revision, unsavedRef]);
+  }, [collectionId, query, stateFilter, sourceFilter, changedOnly, revision, unsavedRef]);
 
   const open = (entry: CollectionCard | null) => {
     unsavedRef.current.cards.delete(collectionId);
@@ -268,6 +277,19 @@ export function CollectionScreen({
       setIssues([messageOf(caught)]);
     } finally {
       setWorking(false);
+    }
+  };
+
+  /** The user checked the card against its page: the alert goes, the card stays as it is. */
+  const dismissSourceAlert = async () => {
+    if (!selected) return;
+    try {
+      await call('cards:dismissSourceAlert', { cardId: selected.card.id });
+      setSelected({ ...selected, sourceChanged: null });
+      setNotice('Marked as checked.');
+      setRevision((count) => count + 1);
+    } catch (caught) {
+      setError(messageOf(caught));
     }
   };
 
@@ -363,7 +385,8 @@ export function CollectionScreen({
     );
   }
 
-  const filtering = query.trim() !== '' || stateFilter !== null || sourceFilter !== null;
+  const filtering =
+    query.trim() !== '' || stateFilter !== null || sourceFilter !== null || changedOnly;
   const unsavedProfile = unsavedRef.current.profiles.get(collectionId) ?? null;
 
   return (
@@ -601,6 +624,26 @@ export function CollectionScreen({
           </div>
         ) : (
           <>
+            {(view.sourceChangedCount > 0 || changedOnly) && (
+              <div className="notice warning source-changed">
+                <WarningIcon />
+                <span className="grow">
+                  {view.sourceChangedCount === 0
+                    ? 'No card is marked any more.'
+                    : `${plural(view.sourceChangedCount, 'card quotes', 'cards quote')} text that was not on the page when it was captured again: check ${view.sourceChangedCount === 1 ? 'it' : 'them'}.`}
+                </span>
+                <button
+                  type="button"
+                  className="button"
+                  aria-pressed={changedOnly}
+                  onClick={() => {
+                    setChangedOnly((only) => !only);
+                  }}
+                >
+                  {changedOnly ? 'Show all cards' : 'Show them'}
+                </button>
+              </div>
+            )}
             <div className="card-filters" role="search">
               <label className="visually-hidden" htmlFor={`${ids}-search`}>
                 Search questions, options, tags
@@ -696,6 +739,7 @@ export function CollectionScreen({
             onAskDelete={setConfirmingCardDelete}
             onDelete={() => void deleteCard()}
             onOpenSource={openSource}
+            onDismissSourceAlert={() => void dismissSourceAlert()}
           />
         ) : (
           <ProfileEditor
