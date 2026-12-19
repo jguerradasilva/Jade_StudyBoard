@@ -317,3 +317,6 @@ Not verified: Windows and macOS, a packaged app, and hot reload in development.
 - The Inter font is named in the design tokens but not bundled: it is under the SIL Open Font
   License, which is not in the licence allowlist of ADR 001. Until that is decided, the app uses
   Inter when the system has it and the system font otherwise.
+- Files the user chooses are read and written by the main process (`collections:export`,
+  `collections:import`). The renderer never names a path: it asks, the main process shows the
+  system dialog, and the result carries no path back. An import reads at most 20 MB.

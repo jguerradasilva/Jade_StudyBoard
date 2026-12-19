@@ -1106,6 +1106,24 @@ textarea {
   margin-top: 0;
 }
 
+.check-line {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.check-line input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 3px 0 0;
+}
+
+.notice.inline-form {
+  flex-direction: column;
+  max-width: none;
+}
+
 /* Review: one card in the centre. */
 .review-column {
   display: flex;

@@ -30,3 +30,4 @@ First ADRs to write: 001 build strategy (D16, D17), 002 monorepo and core bounda
 | [005](005-scheduling-model-and-derived-state.md) | Scheduling model and derived card state | proposed |
 | [006](006-drafting-client-and-prompt-layout.md) | Drafting client and prompt layout | proposed |
 | [007](007-desktop-process-model-and-ipc.md) | Desktop process model, IPC contract and window security | proposed |
+| [008](008-collection-import-semantics.md) | Collection import semantics | proposed |

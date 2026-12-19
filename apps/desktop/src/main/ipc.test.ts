@@ -189,6 +189,14 @@ function setup(
   const fake = createFakeClaudeApi(answers);
   const keysUsed: string[] = [];
   const opened: string[] = [];
+  /** The dialogs: what the user would pick, and what was written. */
+  const userFiles = {
+    /** The text in the file the user picks to import. Null: the dialog is cancelled. */
+    toOpen: null as string | null,
+    tooLarge: false,
+    cancelSave: false,
+    written: [] as { name: string; text: string }[],
+  };
   const files = {
     saved: new Map<string, CaptureFileSet>(),
     failWith: null as Error | null,
@@ -207,6 +215,18 @@ function setup(
       return Promise.resolve();
     },
     captureBrowser: capture.browser,
+    userFiles: {
+      save: (name, text) => {
+        if (userFiles.cancelSave) return Promise.resolve(false);
+        userFiles.written.push({ name, text });
+        return Promise.resolve(true);
+      },
+      openText: () => {
+        if (userFiles.tooLarge) return Promise.resolve({ ok: false, reason: 'too-large' });
+        const text = userFiles.toOpen;
+        return Promise.resolve(text === null ? null : { ok: true, text });
+      },
+    },
     captureFiles: {
       save: (captureId, set) => {
         if (files.failWith) return Promise.reject(files.failWith);
@@ -232,6 +252,7 @@ function setup(
   return {
     handlers,
     files,
+    userFiles,
     vault: state,
     fake,
     keysUsed,
@@ -1624,6 +1645,93 @@ describe('collection and card calls', () => {
       await dispatch('cards:openSource', { cardId: fromPage.id, url: 'https://evil.example/' }),
     ).toMatchObject({ ok: false, code: 'invalid-input' });
     expect(opened).toEqual([LESSON]);
+  });
+
+  it('writes a collection where the user chooses, with the reviews only when asked (F17)', async () => {
+    const { call, dispatch, collection, userFiles, cards, context } = collected();
+    await call('review:start', { collectionId: null });
+    await call('review:reveal', null);
+    await call('review:rate', { rating: 'Good' });
+    // The session picks its own order, so count the logs of every card.
+    expect(cards.flatMap((card) => listReviewLogs(context, card.id))).toHaveLength(1);
+
+    expect(
+      await call('collections:export', { id: collection.id, includeScheduling: false }),
+    ).toEqual({
+      saved: true,
+      fileName: expect.stringMatching(/^caching-\d{4}-\d{2}-\d{2}\.json$/) as unknown,
+      cardCount: 3,
+      reviewCount: 0,
+    });
+    expect(
+      await call('collections:export', { id: collection.id, includeScheduling: true }),
+    ).toMatchObject({ saved: true, reviewCount: 1 });
+    const [plain, scheduled] = userFiles.written;
+    expect(plain?.name).toMatch(/^caching-\d{4}-\d{2}-\d{2}\.json$/);
+    expect(JSON.parse(plain?.text ?? '')).not.toHaveProperty('reviewLogs');
+    expect(JSON.parse(scheduled?.text ?? '')).toMatchObject({
+      includesScheduling: true,
+      reviewLogs: [{ rating: 'Good', deviceId: DEVICE_ID }],
+    });
+
+    userFiles.cancelSave = true;
+    expect(
+      await call('collections:export', { id: collection.id, includeScheduling: false }),
+    ).toEqual({ saved: false });
+    expect(userFiles.written).toHaveLength(2);
+    expect(
+      await dispatch('collections:export', { id: 'col_missing', includeScheduling: false }),
+    ).toMatchObject({ ok: false, code: 'not-found' });
+    expect(
+      await dispatch('collections:export', {
+        id: collection.id,
+        includeScheduling: false,
+        path: '/tmp/x',
+      }),
+    ).toMatchObject({ ok: false, code: 'invalid-input' });
+  });
+
+  it('imports a file the user picks as a new collection, or says what is wrong with it', async () => {
+    const { call, dispatch, collection, userFiles, context } = collected();
+    await call('collections:export', { id: collection.id, includeScheduling: true });
+    const text = userFiles.written[0]?.text ?? '';
+
+    expect(await call('collections:import', null)).toEqual({ status: 'cancelled' });
+
+    userFiles.toOpen = text;
+    const imported = await call<{ status: string; collectionId: string }>(
+      'collections:import',
+      null,
+    );
+    expect(imported).toMatchObject({
+      status: 'imported',
+      name: 'Caching (imported)',
+      cardCount: 3,
+    });
+    expect(getCollection(context, imported.collectionId)?.name).toBe('Caching (imported)');
+
+    const broken = JSON.parse(text) as { cards: { question: string }[] };
+    const second = broken.cards[1];
+    if (!second) throw new Error('expected a card');
+    second.question = '   ';
+    userFiles.toOpen = JSON.stringify(broken);
+    expect(await call('collections:import', null)).toEqual({
+      status: 'refused',
+      issues: [expect.stringMatching(/^Card 2 \(cards\[1\]\.question\)/) as unknown],
+    });
+
+    userFiles.tooLarge = true;
+    expect(await call('collections:import', null)).toEqual({
+      status: 'refused',
+      issues: ['File: is larger than 20 MB.'],
+    });
+    expect(await dispatch('collections:import', { path: '/etc/passwd' })).toMatchObject({
+      ok: false,
+      code: 'invalid-input',
+    });
+    expect(
+      (await call<{ collections: unknown[] }>('workspace:summary', null)).collections,
+    ).toHaveLength(2);
   });
 
   it('deletes a collection with its cards, and the drafts that were waiting for it', async () => {
