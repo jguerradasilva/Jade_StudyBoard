@@ -47,6 +47,8 @@ export interface CardListInput {
   state: FsrsState | null;
   /** A `sourceKey` of the list. Null: every source. */
   sourceKey: string | null;
+  /** Only the cards whose page changed since they were saved (MVP 3). */
+  sourceChanged: boolean;
 }
 
 export type ExportResult =
@@ -224,6 +226,8 @@ export interface IpcContract {
   /** Replaces what a saved card says (F16). The address of its source is not part of an edit. */
   'cards:update': { input: { cardId: string; content: DraftCard }; output: CardEditResult };
   'cards:delete': { input: { cardId: string }; output: null };
+  /** The user checked a card whose page changed: its alert goes (MVP 3). */
+  'cards:dismissSourceAlert': { input: { cardId: string }; output: null };
   /** Opens the page a card came from in the system browser. The address is the stored one. */
   'cards:openSource': { input: { cardId: string }; output: { opened: boolean } };
   /**
@@ -306,6 +310,7 @@ const CHANNELS: Record<IpcChannel, true> = {
   'cards:list': true,
   'cards:update': true,
   'cards:delete': true,
+  'cards:dismissSourceAlert': true,
   'cards:openSource': true,
   'review:start': true,
   'review:answer': true,

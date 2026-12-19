@@ -26,6 +26,7 @@ function entry(changes: Partial<CollectionCard>, section = 'Caching'): Collectio
     dueToday: false,
     nextReview: 'In 3 days',
     sourceKey: '',
+    sourceChanged: null,
     ...changes,
   };
 }

@@ -69,6 +69,7 @@ export function CaptureReviewScreen() {
       const result = await draftFromCapture(context, drafter, {
         collectionId: collection.id,
         capture: selection.capture,
+        fullPage: held.capture,
         images: [],
         screenshots:
           selection.includeScreenshot && held.screenshot

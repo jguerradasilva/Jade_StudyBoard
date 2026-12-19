@@ -1538,3 +1538,17 @@ textarea {
   background: var(--primary);
   border-radius: 4px;
 }
+
+.chip-warning {
+  margin-left: 8px;
+  color: var(--warning);
+  background: var(--warning-surface);
+}
+
+.notice.source-changed {
+  align-items: center;
+}
+
+.notice .grow {
+  flex: 1;
+}

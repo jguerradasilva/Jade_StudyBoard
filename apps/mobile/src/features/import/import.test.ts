@@ -61,9 +61,23 @@ describe('import words', () => {
         rejectedCount: 1,
         unverifiedCount: 2,
         fallbackUsed: true,
+        sourceChangedCount: 0,
       }),
     ).toBe(
       '3 drafts to review. 2 excerpts were not found on the page: check them. 1 card was left out: a check failed. Another model answered: the chosen one declined.',
+    );
+    expect(
+      draftedText({
+        ok: true,
+        captureId: 'cap_1',
+        draftCount: 1,
+        rejectedCount: 0,
+        unverifiedCount: 0,
+        fallbackUsed: false,
+        sourceChangedCount: 1,
+      }),
+    ).toBe(
+      '1 draft to review. This page changed: 1 saved card quotes text that is not on it any more. They are marked in the collection.',
     );
   });
 });

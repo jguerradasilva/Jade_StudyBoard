@@ -11,7 +11,7 @@ import {
 } from '@jade/core';
 import { useEffect, useId, useState } from 'react';
 
-import { CrossIcon } from './icons';
+import { CrossIcon, WarningIcon } from './icons';
 
 interface CardEditorProps {
   entry: CollectionCard;
@@ -28,6 +28,7 @@ interface CardEditorProps {
   onAskDelete: (asking: boolean) => void;
   onDelete: () => void;
   onOpenSource: () => void;
+  onDismissSourceAlert: () => void;
 }
 
 export function CardEditor({
@@ -45,6 +46,7 @@ export function CardEditor({
   onAskDelete,
   onDelete,
   onOpenSource,
+  onDismissSourceAlert,
 }: CardEditorProps) {
   const id = useId();
   // A card with several correct answers (F22) has check boxes; the usual card has one.
@@ -80,6 +82,21 @@ export function CardEditor({
             <CrossIcon />
           </button>
         </div>
+
+        {entry.sourceChanged && (
+          <div className="notice warning source-changed" role="note">
+            <WarningIcon />
+            <span className="grow">
+              When &ldquo;{entry.sourceChanged.pageTitle}&rdquo; was captured again on{' '}
+              {new Date(entry.sourceChanged.detectedAt).toLocaleDateString()}, the excerpt of this
+              card was not on it. The page may have changed: check the card, then save it or mark it
+              as checked.
+            </span>
+            <button type="button" className="button" onClick={onDismissSourceAlert}>
+              Mark as checked
+            </button>
+          </div>
+        )}
 
         <div className="panel-section">
           <label className="field-label" htmlFor={`${id}-question`}>

@@ -25,6 +25,7 @@ describe('migrations', () => {
       'review_logs',
       'schema_migrations',
       'settings',
+      'source_alerts',
       'sources',
     ]);
     expect(migrate(context.db, clock)).toEqual([]);

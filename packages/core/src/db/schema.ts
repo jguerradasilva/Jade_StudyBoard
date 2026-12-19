@@ -170,3 +170,18 @@ export const domainConsents = sqliteTable('domain_consents', {
   /** What robots.txt said at the time, shown as information only. */
   robots: text('robots', { mode: 'json' }).$type<unknown>(),
 });
+
+/**
+ * Cards whose excerpt was not found when their page was captured again (MVP 3): the page may
+ * have changed, so the card may be out of date. Kept on this device only, like drafts: any device
+ * that captures the page again finds the same thing. Editing or dismissing the card removes it.
+ */
+export const sourceAlerts = sqliteTable('source_alerts', {
+  cardId: text('card_id')
+    .primaryKey()
+    .references(() => cards.id),
+  /** When the page was captured again. */
+  detectedAt: text('detected_at').notNull(),
+  /** The title of the page at that capture. */
+  pageTitle: text('page_title').notNull(),
+});

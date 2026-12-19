@@ -4,6 +4,7 @@
 import {
   contentOf,
   deleteCard,
+  dismissSourceAlert,
   editCard,
   endOfLocalDay,
   formOf,
@@ -90,6 +91,24 @@ export function CardEditScreen() {
         <Text style={common.muted}>
           {entry.state === 'New' ? 'Not reviewed yet' : `Next review: ${entry.nextReview}`}
         </Text>
+        {entry.sourceChanged && (
+          <View style={[common.card, styles.changed]}>
+            <Text style={styles.changedText}>
+              When &ldquo;{entry.sourceChanged.pageTitle}&rdquo; was captured again on{' '}
+              {new Date(entry.sourceChanged.detectedAt).toLocaleDateString()}, the excerpt of this
+              card was not on it. The page may have changed: check the card, then save it or mark it
+              as checked.
+            </Text>
+            <Button
+              label="Mark as checked"
+              kind="secondary"
+              onPress={() => {
+                dismissSourceAlert(context, entry.card.id);
+                setEntry(findCard(context, id, cardId));
+              }}
+            />
+          </View>
+        )}
 
         <CardFields
           form={form}
@@ -163,6 +182,12 @@ export function CardEditScreen() {
 }
 
 const styles = StyleSheet.create({
+  changed: {
+    gap: SPACING.small,
+    backgroundColor: COLORS.warningSurface,
+    borderColor: COLORS.warningSurface,
+  },
+  changedText: { color: COLORS.warning, fontSize: 15 },
   textButton: { minHeight: MIN_TOUCH_TARGET, justifyContent: 'center' },
   link: { color: COLORS.primary, fontSize: 15, fontWeight: '600' },
   row: { flexDirection: 'row', gap: SPACING.small },

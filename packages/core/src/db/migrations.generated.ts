@@ -33,5 +33,11 @@ export const MIGRATIONS: readonly Migration[] = [
     "statements": [
       "ALTER TABLE `drafts` ADD `quality` text;"
     ]
+  },
+  {
+    "tag": "0003_source_alerts",
+    "statements": [
+      "CREATE TABLE `source_alerts` (\n\t`card_id` text PRIMARY KEY NOT NULL,\n\t`detected_at` text NOT NULL,\n\t`page_title` text NOT NULL,\n\tFOREIGN KEY (`card_id`) REFERENCES `cards`(`id`) ON UPDATE no action ON DELETE no action\n);"
+    ]
   }
 ];
