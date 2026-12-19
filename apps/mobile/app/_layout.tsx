@@ -52,6 +52,14 @@ export default function RootLayout() {
             options={{ headerShown: true, title: text.nav.calendar, headerShadowVisible: false }}
           />
           <Stack.Screen
+            name="notebook/index"
+            options={{ headerShown: true, title: text.nav.notebook, headerShadowVisible: false }}
+          />
+          <Stack.Screen
+            name="notebook/[id]"
+            options={{ headerShown: true, title: text.nav.page, headerShadowVisible: false }}
+          />
+          <Stack.Screen
             name="stats"
             options={{ headerShown: true, title: text.nav.stats, headerShadowVisible: false }}
           />

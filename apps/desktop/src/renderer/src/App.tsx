@@ -11,6 +11,7 @@ import { DraftsScreen, type UnsavedDraftEdit } from './DraftsScreen';
 import { BoardScreen } from './BoardScreen';
 import { CalendarScreen } from './CalendarScreen';
 import { ExamScreen } from './ExamScreen';
+import { NotebookScreen } from './NotebookScreen';
 import { PomodoroWidget } from './PomodoroWidget';
 import { ReviewScreen } from './ReviewScreen';
 import { SettingsScreen } from './SettingsScreen';
@@ -86,6 +87,8 @@ export function App() {
   const [dataVersion, setDataVersion] = useState(0);
   // The panel of the Pomodoro timer opens over the work area.
   const [pomodoroOpen, setPomodoroOpen] = useState(false);
+  // The notebook opens on the page it was left on.
+  const [notebookPage, setNotebookPage] = useState<string | null>(null);
   const syncState = useSync(
     useCallback(() => {
       void refresh();
@@ -151,6 +154,7 @@ export function App() {
     if (next === 'cards') setView(lastCardsView.current);
     else if (next === 'board') setView({ name: 'board' });
     else if (next === 'browser') setView({ name: 'browser' });
+    else if (next === 'notebook') setView({ name: 'notebook' });
     else if (next === 'calendar') setView({ name: 'calendar' });
     else setView({ name: 'settings' });
   };
@@ -303,6 +307,14 @@ export function App() {
       )}
       {view.name === 'stats' && <StatsScreen collections={summary.collections} />}
       {view.name === 'board' && <BoardScreen banner={banner} dataVersion={dataVersion} />}
+      {view.name === 'notebook' && (
+        <NotebookScreen
+          banner={banner}
+          dataVersion={dataVersion}
+          pageId={notebookPage}
+          onPageChange={setNotebookPage}
+        />
+      )}
       {view.name === 'calendar' && (
         <CalendarScreen
           banner={banner}

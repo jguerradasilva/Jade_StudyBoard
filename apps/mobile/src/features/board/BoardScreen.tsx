@@ -32,6 +32,7 @@ export function BoardScreen() {
       <ScrollView contentContainerStyle={common.content}>
         <Text style={common.muted}>{text.board.lead}</Text>
         <Tool href="/notes" title={text.board.notes} detail={text.board.notesDetail} />
+        <Tool href="/notebook" title={text.board.notebook} detail={text.board.notebookDetail} />
         <Tool href="/calendar" title={text.board.calendar} detail={text.board.calendarDetail} />
         <Tool href="/pomodoro" title={text.board.pomodoro} detail={text.board.pomodoroDetail} />
         <Tool href="/exam" title={text.board.exam} detail={text.board.examDetail} />

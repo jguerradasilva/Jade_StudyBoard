@@ -83,6 +83,27 @@ export function PencilIcon() {
   return <StrokeIcon path="M3 13l.600-2.600 7-7 2 2-7 7L3 13zM9.500 4.500l2 2" />;
 }
 
+// The tools of the notebook (ADR 029).
+export function TextIcon() {
+  return <StrokeIcon path="M3.500 4V3h9v1M8 3v10M6.500 13h3" />;
+}
+
+export function HighlighterIcon() {
+  return <StrokeIcon path="M9.500 2.500l4 4-5.500 5.500H5v-3zM3 14h10M7.500 4.500l4 4" />;
+}
+
+export function EraserIcon() {
+  return <StrokeIcon path="M6.500 13L3 9.500l6.500-6.500 4 4-6 6zM6.500 13H13M5.750 6.750l4 4" />;
+}
+
+export function UndoIcon() {
+  return <StrokeIcon path="M6 4L3 7l3 3M3 7h6.500a3 3 0 010 6H7" />;
+}
+
+export function RedoIcon() {
+  return <StrokeIcon path="M10 4l3 3-3 3M13 7H6.500a3 3 0 000 6H9" />;
+}
+
 // Icons of the rail: 20 px, drawn on a 20-unit grid with a 1.5 stroke.
 function RailIcon({ d }: { d: string }) {
   return (

@@ -5,6 +5,8 @@ import {
   listStudyLogs,
   type CalendarMonth,
   type PomodoroState,
+  type NotebookPage,
+  type PageSummary,
   type StickyNote,
   captureFromText,
   ClaudeError,
@@ -2458,6 +2460,58 @@ describe('calendar calls', () => {
       ['calendar:saveEvent', { id: null, form: { ...form, kind: 'party' } }],
       ['calendar:saveEvent', { form }],
       ['calendar:deleteEvent', {}],
+    ] as const) {
+      expect(await dispatch(channel, input)).toMatchObject({ ok: false, code: 'invalid-input' });
+    }
+  });
+});
+
+describe('notebook calls', () => {
+  it('creates a page, saves its text and ink, and removes it', async () => {
+    const test = setup();
+    const dispatch = createIpcDispatcher(test.handlers);
+    const call = async <Value>(channel: string, input: unknown): Promise<Value> => {
+      const answered = await dispatch(channel, input);
+      if (!answered.ok) throw new Error(`${answered.code}: ${answered.message}`);
+      return answered.value as Value;
+    };
+    type Saved = { page: NotebookPage; pages: PageSummary[] };
+    expect(await call('notebook:list', null)).toEqual([]);
+    const made = await call<Saved>('notebook:create', null);
+    expect(made.page).toMatchObject({ text: '', strokes: [] });
+    expect(made.pages.map((page) => page.id)).toEqual([made.page.id]);
+
+    const stroke = { tool: 'pen', color: 'blue', width: 6, points: [10, 10, 200, 40] };
+    const saved = await call<Saved>('notebook:save', {
+      id: made.page.id,
+      title: '  Routing  ',
+      text: 'Static routes first',
+      strokes: [stroke],
+    });
+    expect(saved.page).toMatchObject({ title: 'Routing', strokes: [stroke] });
+    expect(saved.pages).toMatchObject([
+      { title: 'Routing', preview: 'Static routes first', hasInk: true },
+    ]);
+    expect(await call<NotebookPage>('notebook:get', { id: made.page.id })).toMatchObject({
+      title: 'Routing',
+      text: 'Static routes first',
+    });
+
+    expect(await call('notebook:delete', { id: made.page.id })).toEqual([]);
+    expect(await call('notebook:get', { id: made.page.id })).toBeNull();
+    expect(await dispatch('notebook:save', { id: made.page.id, text: 'late' })).toMatchObject({
+      ok: false,
+      code: 'not-found',
+    });
+    for (const [channel, input] of [
+      ['notebook:create', {}],
+      ['notebook:get', {}],
+      ['notebook:save', { id: made.page.id, text: 'x'.repeat(50_001) }],
+      ['notebook:save', { id: made.page.id, strokes: [{ ...stroke, tool: 'brush' }] }],
+      ['notebook:save', { id: made.page.id, strokes: [{ ...stroke, points: [1, 2, 3] }] }],
+      ['notebook:save', { id: made.page.id, strokes: [{ ...stroke, points: [1.5, 2] }] }],
+      ['notebook:save', { id: made.page.id, color: 'red' }],
+      ['notebook:delete', { id: '' }],
     ] as const) {
       expect(await dispatch(channel, input)).toMatchObject({ ok: false, code: 'invalid-input' });
     }

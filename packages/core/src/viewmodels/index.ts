@@ -21,3 +21,5 @@ export * from './exam';
 export * from './pomodoro';
 export * from './notes';
 export * from './calendar';
+export * from './ink';
+export * from './notebook';

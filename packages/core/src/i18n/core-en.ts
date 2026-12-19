@@ -7,7 +7,8 @@ import type {
   QUESTION_LENGTHS,
   QUESTION_STYLES,
 } from '../schema/profile';
-import type { EVENT_KINDS, NOTE_COLORS } from '../schema/study';
+import type { EVENT_KINDS, INK_COLORS, INK_TOOLS, NOTE_COLORS } from '../schema/study';
+import type { INK_SIZES } from '../viewmodels/ink';
 import type { POMODORO_PHASES } from '../viewmodels/pomodoro';
 
 type Labels<Values extends readonly string[]> = Record<Values[number], string>;
@@ -203,6 +204,18 @@ export const coreEn = {
     },
     noteGone: 'This note does not exist any more.',
     eventGone: 'This calendar entry does not exist any more.',
+    untitledPage: 'Untitled page',
+    pageGone: 'This page does not exist any more.',
+    inkTools: { pen: 'Pen', highlighter: 'Highlighter' } as Labels<typeof INK_TOOLS>,
+    inkColors: {
+      ink: 'Black',
+      red: 'Red',
+      blue: 'Blue',
+      green: 'Green',
+      yellow: 'Yellow',
+      pink: 'Pink',
+    } as Labels<typeof INK_COLORS>,
+    inkSizes: { fine: 'Fine', medium: 'Medium', thick: 'Thick' } as Labels<typeof INK_SIZES>,
   },
 };
 

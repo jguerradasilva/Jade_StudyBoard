@@ -2755,3 +2755,332 @@ div.review-option {
   margin-top: -6px;
   font-size: 12px;
 }
+
+/* The notebook (ADR 029): a dark list of pages, and one page on a sheet of paper. */
+.notebook-pages-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 10px;
+}
+
+.notebook-pages-head .section-label {
+  padding: 0;
+  margin: 0;
+}
+
+.notebook-pages .icon-button:hover:not(:disabled) {
+  background: var(--chrome-raised);
+}
+
+.page-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 10px;
+  text-align: left;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-small);
+}
+
+.page-item:hover {
+  background: var(--chrome-raised);
+}
+
+.page-item[aria-current='page'] {
+  color: var(--on-chrome-selected);
+  background: var(--chrome-selected);
+}
+
+.page-item-title,
+.page-item-preview {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.page-item-title {
+  font-weight: 600;
+}
+
+.page-item-preview {
+  font-size: 12px;
+  color: var(--on-chrome-muted);
+}
+
+.page-item[aria-current='page'] .page-item-preview {
+  color: inherit;
+  opacity: 0.8;
+}
+
+.notebook-area {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.notebook-area > .banner,
+.notebook-banner {
+  margin: 12px 28px 0;
+}
+
+.notebook-area > .empty-state {
+  margin: auto;
+}
+
+.notebook {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.notebook-head {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 16px 28px 12px 20px;
+}
+
+.page-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 6px 8px;
+  font-size: 20px;
+  font-weight: 600;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-small);
+}
+
+.page-title:hover,
+.page-title:focus {
+  background: var(--surface);
+  border-color: var(--border);
+}
+
+.notebook-status {
+  flex: none;
+  font-size: 12px;
+}
+
+.ink-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  align-items: center;
+  min-height: 54px;
+  padding: 8px 28px;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.ink-modes,
+.ink-swatches,
+.ink-sizes,
+.ink-bar-end {
+  display: flex;
+  align-items: center;
+}
+
+.ink-modes,
+.ink-sizes {
+  gap: 2px;
+}
+
+.ink-swatches {
+  gap: 8px;
+}
+
+.ink-bar-end {
+  gap: 4px;
+  margin-left: auto;
+}
+
+.ink-mode,
+.ink-size {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 10px;
+  font-size: 13px;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-small);
+}
+
+.ink-mode .icon {
+  margin-top: 0;
+}
+
+.ink-mode:hover,
+.ink-size:hover {
+  background: var(--background);
+}
+
+.ink-mode[aria-checked='true'],
+.ink-size[aria-checked='true'] {
+  font-weight: 600;
+  color: var(--selected-text);
+  background: var(--selected);
+}
+
+.ink-dot {
+  display: block;
+  background: currentColor;
+  border-radius: 50%;
+}
+
+.ink-dot.fine {
+  width: 4px;
+  height: 4px;
+}
+
+.ink-dot.medium {
+  width: 8px;
+  height: 8px;
+}
+
+.ink-dot.thick {
+  width: 13px;
+  height: 13px;
+}
+
+/* The ring of the chosen colour is ink: jade would be one of the colours. */
+.ink-swatch {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  cursor: pointer;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+.ink-swatch[aria-checked='true'] {
+  box-shadow: 0 0 0 2px var(--text);
+}
+
+.ink-swatch.ink {
+  background: var(--text);
+}
+
+.ink-swatch.red {
+  background: var(--ink-red);
+}
+
+.ink-swatch.blue {
+  background: var(--ink-blue);
+}
+
+.ink-swatch.green {
+  background: var(--ink-green);
+}
+
+.ink-swatch.yellow {
+  background: var(--ink-yellow);
+}
+
+.ink-swatch.pink {
+  background: var(--ink-pink);
+}
+
+.sheet-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 24px 28px 56px;
+  overflow-y: auto;
+}
+
+/* Everything on the sheet is sized from its width, so text and ink keep their places. */
+.sheet {
+  position: relative;
+  width: 100%;
+  max-width: 920px;
+  margin: 0 auto;
+  container-type: inline-size;
+  background: var(--paper);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  box-shadow: 0 8px 28px color-mix(in srgb, var(--text) 8%, transparent);
+}
+
+.sheet:focus-within {
+  border-color: var(--muted);
+}
+
+.sheet-text {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 4.8cqw;
+  overflow: hidden;
+  font-size: 2.4cqw;
+  line-height: 3.6cqw;
+  color: var(--text);
+  resize: none;
+  background: transparent;
+  border: 0;
+  outline: none;
+}
+
+.sheet-ink {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.sheet-ink.drawing,
+.sheet-ink.erasing {
+  pointer-events: auto;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.sheet-ink.erasing {
+  cursor: cell;
+}
+
+.ink-stroke {
+  fill: none;
+  stroke: var(--text);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The highlighter darkens what is under it and leaves the words readable. */
+.ink-stroke.highlighter {
+  mix-blend-mode: multiply;
+}
+
+.ink-stroke.red {
+  stroke: var(--ink-red);
+}
+
+.ink-stroke.blue {
+  stroke: var(--ink-blue);
+}
+
+.ink-stroke.green {
+  stroke: var(--ink-green);
+}
+
+.ink-stroke.yellow {
+  stroke: var(--ink-yellow);
+}
+
+.ink-stroke.pink {
+  stroke: var(--ink-pink);
+}
