@@ -2387,7 +2387,86 @@ div.review-option {
   color: var(--on-chrome-wrong);
 }
 
-/* The board: sticky notes. */
+/* The board: the day on top, sticky notes below. */
+.board-today {
+  display: grid;
+  gap: 16px;
+  margin-bottom: 32px;
+}
+
+.board-today h2,
+.board-header h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.board-today .stat-tile .button {
+  justify-self: start;
+  margin-top: 4px;
+}
+
+.board-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.board-columns h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+
+.agenda,
+.continue-list {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.agenda-entry {
+  display: grid;
+  grid-template-columns: minmax(96px, auto) 1fr;
+  column-gap: 12px;
+  align-items: baseline;
+}
+
+.agenda-when {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.agenda-title {
+  font-weight: 600;
+}
+
+.agenda-entry .muted:not(.agenda-when) {
+  grid-column: 2;
+  font-size: 13px;
+}
+
+.agenda-next {
+  margin: 12px 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.continue-list li {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.continue-list .button {
+  flex: none;
+}
+
 .board-header {
   display: flex;
   gap: 16px;

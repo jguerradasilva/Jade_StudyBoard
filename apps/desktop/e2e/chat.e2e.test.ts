@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { card, createCollection, openCreate, panel, startWithReplay } from './drafting';
-import { createUserDataDir, launchApp, type LaunchedApp } from './launch';
+import { createUserDataDir, launchApp, type LaunchedApp, openCards } from './launch';
 
 let userData: ReturnType<typeof createUserDataDir>;
 let replay: ReturnType<typeof createUserDataDir>;
@@ -32,7 +32,7 @@ describe('the Claude chat mode', () => {
     launched = await launchApp(userData.path);
     const { app, page } = launched;
     await page.getByRole('button', { name: 'Use the Claude chat instead' }).click();
-    await page.getByRole('navigation', { name: 'Sections' }).waitFor();
+    await openCards(page);
 
     await createCollection(page, 'Notes');
     await openCreate(page);

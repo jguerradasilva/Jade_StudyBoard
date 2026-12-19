@@ -54,6 +54,14 @@ describe('providers', () => {
     ).toEqual(['gemini-2.5-pro', 'gemini-2.5-flash', 'gemini-2.0-flash']);
   });
 
+  it('leaves out the OpenAI models that Chat Completions does not serve', () => {
+    expect(
+      draftingModels('openai', ['gpt-5.2-pro', 'o3-pro', 'o3-pro-2025-06-10', 'gpt-5.2', 'o3']),
+    ).toEqual(['gpt-5.2', 'o3']);
+    // A Gemini "pro" is its general model.
+    expect(draftingModels('gemini', ['gemini-2.5-pro'])).toEqual(['gemini-2.5-pro']);
+  });
+
   it('suggests the newest general model, or nothing when the list has none', () => {
     expect(suggestModel('openai', ['gpt-4.1', 'gpt-5.2-mini', 'gpt-5.2', 'o3'])).toBe('gpt-5.2');
     expect(suggestModel('openai', ['gpt-5.2-mini', 'o3'])).toBe('gpt-5.2-mini');

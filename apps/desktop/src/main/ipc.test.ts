@@ -3,6 +3,7 @@ import {
   createChatRelayQueue,
   createPomodoroTimer,
   listStudyLogs,
+  type BoardToday,
   type CalendarMonth,
   type PomodoroState,
   type NotebookPage,
@@ -2607,6 +2608,51 @@ describe('calendar calls', () => {
     ] as const) {
       expect(await dispatch(channel, input)).toMatchObject({ ok: false, code: 'invalid-input' });
     }
+  });
+});
+
+describe('board calls', () => {
+  it('gathers the day: the agenda, the page changed last and what waits', async () => {
+    const test = setup();
+    const dispatch = createIpcDispatcher(test.handlers);
+    const call = async <Value>(channel: string, input: unknown): Promise<Value> => {
+      const answered = await dispatch(channel, input);
+      if (!answered.ok) throw new Error(`${answered.code}: ${answered.message}`);
+      return answered.value as Value;
+    };
+    const empty = await call<BoardToday>('board:today', null);
+    expect(empty).toMatchObject({
+      day: { due: 0, reviews: 0, focusMinutes: 0, events: [] },
+      upcoming: [],
+      streakDays: 0,
+      draftCount: 0,
+      lastExam: null,
+      lastPage: null,
+    });
+
+    const form = {
+      title: 'Study block',
+      date: empty.day.date,
+      time: '',
+      duration: '',
+      kind: 'study',
+      notes: '',
+      collectionId: null,
+    };
+    await call('calendar:saveEvent', { id: null, form });
+    await call('calendar:saveEvent', {
+      id: null,
+      form: { ...form, title: 'Certification', date: '2199-01-01', kind: 'exam' },
+    });
+    const made = await call<{ page: NotebookPage }>('notebook:create', null);
+    await call('notebook:save', { id: made.page.id, title: 'Subnets' });
+
+    const today = await call<BoardToday>('board:today', null);
+    expect(today.day.events.map((event) => event.title)).toEqual(['Study block']);
+    expect(today.upcoming.map((event) => event.title)).toEqual(['Certification']);
+    expect(today.lastPage).toMatchObject({ id: made.page.id, title: 'Subnets' });
+
+    expect(await dispatch('board:today', {})).toMatchObject({ ok: false, code: 'invalid-input' });
   });
 });
 

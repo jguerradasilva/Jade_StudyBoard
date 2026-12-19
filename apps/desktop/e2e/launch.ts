@@ -47,5 +47,17 @@ export async function launchApp(
 /** Gets past the first-run screen without a key, as a user who wants to look around first. */
 export async function postponeKeySetup(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Set up later' }).click();
+  await openCards(page);
+}
+
+/**
+ * The app opens on the Board (ADR 025). Most tests are about the cards: this takes them there,
+ * to the review screen, where the app used to open.
+ */
+export async function openCards(page: Page): Promise<void> {
+  await page
+    .getByRole('navigation', { name: 'Areas' })
+    .getByRole('button', { name: 'Cards' })
+    .click();
   await page.getByRole('navigation', { name: 'Sections' }).waitFor();
 }

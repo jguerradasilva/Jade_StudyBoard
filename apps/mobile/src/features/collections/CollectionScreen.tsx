@@ -197,7 +197,7 @@ export function CollectionScreen() {
           disabled={view.dueTodayCount === 0}
           onPress={() => {
             router.navigate({
-              pathname: '/',
+              pathname: '/review',
               params: { collection: collection.id, at: String(Date.now()) },
             });
           }}

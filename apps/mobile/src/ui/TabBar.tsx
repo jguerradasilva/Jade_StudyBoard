@@ -1,4 +1,4 @@
-// The bottom bar of the Focus layout: Review, a round "+" for a new import, Collections.
+// The bottom bar of the Focus layout: Board, Review, a round "+" for a new import, Collections.
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 

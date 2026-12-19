@@ -3,7 +3,13 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { createUserDataDir, launchApp, postponeKeySetup, type LaunchedApp } from './launch';
+import {
+  createUserDataDir,
+  launchApp,
+  openCards,
+  postponeKeySetup,
+  type LaunchedApp,
+} from './launch';
 
 let userData: ReturnType<typeof createUserDataDir>;
 let launched: LaunchedApp | null = null;
@@ -22,6 +28,7 @@ afterEach(async () => {
 async function start(options: { firstRun?: boolean } = {}): Promise<LaunchedApp> {
   launched = await launchApp(userData.path);
   if (options.firstRun !== false) await postponeKeySetup(launched.page);
+  else await openCards(launched.page);
   return launched;
 }
 

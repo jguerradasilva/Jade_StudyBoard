@@ -2,6 +2,7 @@
 // calls and nothing else: it has no access to the database, to the file system, to the API key or
 // to the Claude API. Each call is checked again in the main process (see src/main/ipc.ts).
 import type {
+  BoardToday,
   CalendarEvent,
   CalendarMonth,
   CaptureSummary,
@@ -418,6 +419,8 @@ export interface IpcContract {
   /** New lengths, kept on this computer. */
   'pomodoro:saveSettings': { input: PomodoroSettings; output: PomodoroState };
   /** The sticky notes of the board, first to last. Every change answers with the new board. */
+  /** The work of the day, for the first screen (ADR 025). */
+  'board:today': { input: null; output: BoardToday };
   'notes:list': { input: null; output: StickyNote[] };
   /** A new note, placed first. `id` is the note that was made. */
   'notes:create': { input: { color: NoteColor }; output: { id: string; notes: StickyNote[] } };
@@ -538,6 +541,7 @@ const CHANNELS: Record<IpcChannel, true> = {
   'pomodoro:state': true,
   'pomodoro:act': true,
   'pomodoro:saveSettings': true,
+  'board:today': true,
   'notes:list': true,
   'notes:create': true,
   'notes:update': true,

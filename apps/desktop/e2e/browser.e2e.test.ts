@@ -4,7 +4,13 @@ import { startFixtureServers, type FixtureServers } from '@jade/core/testing/fix
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { card, createCollection, openCreate, panel } from './drafting';
-import { createUserDataDir, launchApp, postponeKeySetup, type LaunchedApp } from './launch';
+import {
+  createUserDataDir,
+  launchApp,
+  postponeKeySetup,
+  type LaunchedApp,
+  openCards,
+} from './launch';
 
 let userData: ReturnType<typeof createUserDataDir>;
 let servers: FixtureServers;
@@ -111,7 +117,7 @@ describe('the study browser', () => {
     launched = await launchApp(userData.path);
     const { app, page } = launched;
     await page.getByRole('button', { name: 'Use the Claude chat instead' }).click();
-    await page.getByRole('navigation', { name: 'Sections' }).waitFor();
+    await openCards(page);
 
     // A chat is already open in the assistant pane (a local page stands in for it).
     await openBrowser(page);

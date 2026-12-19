@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import type { Page } from 'playwright-core';
 import { expect } from 'vitest';
 
-import { launchApp, postponeKeySetup } from './launch';
+import { launchApp, postponeKeySetup, openCards } from './launch';
 
 export const FAKE_KEY = 'sk-ant-api03-e2e-not-a-real-key-000000000000';
 
@@ -71,7 +71,7 @@ export async function startWithReplay(
   if (options.withKey) {
     await page.getByLabel('API key').fill(FAKE_KEY);
     await page.getByRole('button', { name: 'Verify & continue' }).click();
-    await page.getByRole('navigation', { name: 'Sections' }).waitFor();
+    await openCards(page);
     // The stand-in checked the key: the real API was not asked.
     expect(log().keyChecks).toBe(1);
   } else {
@@ -85,11 +85,11 @@ export async function startWithReplay(
  * keychain the key lived in memory only, so the first-run screen is back and is postponed.
  */
 export async function enterApp(page: Page): Promise<void> {
-  const sections = page.getByRole('navigation', { name: 'Sections' });
+  const areas = page.getByRole('navigation', { name: 'Areas' });
   const later = page.getByRole('button', { name: 'Set up later' });
-  await sections.or(later).first().waitFor();
+  await areas.or(later).first().waitFor();
   if (await later.isVisible()) await later.click();
-  await sections.waitFor();
+  await openCards(page);
 }
 
 export async function createCollection(page: Page, name: string): Promise<void> {

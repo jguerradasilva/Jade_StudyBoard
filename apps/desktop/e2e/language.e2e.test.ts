@@ -25,7 +25,8 @@ describe('the interface language', () => {
     expect(await page.evaluate(() => document.documentElement.lang)).toBe('pt-BR');
     await page.getByRole('button', { name: 'Configurar depois' }).click();
 
-    await page.getByRole('navigation', { name: 'Seções' }).waitFor();
+    // The Board, the first screen, in Portuguese.
+    await page.getByText('O seu dia de estudo em um só lugar.').waitFor();
     await page
       .getByRole('navigation', { name: 'Áreas' })
       .getByRole('button', { name: 'Ajustes' })
@@ -44,6 +45,6 @@ describe('the interface language', () => {
     await launched.app.close();
     launched = await launchApp(userData.path, ['--lang=pt-BR']);
     page = launched.page;
-    await page.getByRole('navigation', { name: 'Sections' }).waitFor();
+    await page.getByText('Your study day in one place.').waitFor();
   });
 });
