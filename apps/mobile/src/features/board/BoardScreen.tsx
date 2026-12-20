@@ -187,6 +187,7 @@ export function BoardScreen() {
         <Tool href="/notebook" title={m.notebook} detail={m.notebookDetail} />
         <Tool href="/calendar" title={m.calendar} detail={m.calendarDetail} />
         <Tool href="/pomodoro" title={m.pomodoro} detail={m.pomodoroDetail} />
+        <Tool href="/music" title={m.music} detail={m.musicDetail} />
         <Tool href="/exam" title={m.exam} detail={m.examDetail} />
         <Tool href="/stats" title={m.stats} detail={m.statsDetail} />
       </ScrollView>

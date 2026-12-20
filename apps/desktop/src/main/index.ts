@@ -35,11 +35,13 @@ import type { IpcMainInvokeEvent, Session } from 'electron';
 
 import {
   createAssistantBrowser,
+  createMusicBrowser,
   createCaptureBrowser,
   guardCaptureContents,
   isCaptureContents,
 } from './capture/browser';
 import { createCaptureFiles } from './capture/files';
+import type { MusicBrowser } from './capture/service';
 import { thumbnailOf } from './capture/thumbnail';
 import { openDatabase, systemClock, systemRandom, type OpenDatabase } from './database';
 import { readOrCreateDeviceId } from './device';
@@ -102,6 +104,7 @@ let database: OpenDatabase | null = null;
 let reminders: ReminderTimer | null = null;
 let pomodoro: PomodoroRunner | null = null;
 let syncer: FolderSyncer | null = null;
+let musicBrowser: MusicBrowser | null = null;
 // Held so the click handler lives as long as the notification.
 const shownReminders = new Set<Notification>();
 
@@ -246,6 +249,8 @@ function createWindow(): BrowserWindow {
   });
   window.on('closed', () => {
     if (mainWindow === window) mainWindow = null;
+    // The music does not outlive the window it was started from (ADR 031).
+    musicBrowser?.close();
   });
   void window.loadURL(devServerUrl ?? APP_URL);
   return window;
@@ -345,6 +350,13 @@ function start(): void {
   chat.subscribe(({ pending }) => {
     sendToWindow('chat:prompt', pending && { ...pending, provider: providerNow() });
   });
+  const music = createMusicBrowser({
+    window: () => mainWindow,
+    onState: (state) => {
+      sendToWindow('music:stateChanged', state);
+    },
+  });
+  musicBrowser = music;
   const handlers = createIpcHandlers({
     context,
     deviceId,
@@ -408,6 +420,8 @@ function start(): void {
         sendToWindow('assistant:stateChanged', state);
       },
     }),
+    musicBrowser: music,
+    hasAppFor: (address) => app.getApplicationNameForProtocol(address) !== '',
   });
   const dispatch = createIpcDispatcher(handlers, (channel, error) => {
     console.error(`IPC call ${channel} failed: ${errorText(error)}`);

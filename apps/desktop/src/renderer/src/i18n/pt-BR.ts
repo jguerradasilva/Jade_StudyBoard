@@ -493,7 +493,11 @@ export const ptBR: DesktopMessages = {
     browser: 'Navegador',
     notebook: 'Caderno',
     calendar: 'Calendário',
+    music: 'Música',
     settings: 'Ajustes',
+    musicPlaying: '(tocando)',
+    musicOn: 'Parar',
+    stopMusic: 'Parar a música',
   },
   exam: {
     title: 'Simulado',
@@ -740,6 +744,38 @@ export const ptBR: DesktopMessages = {
       `${count(n, 'arquivo de mídia não está', 'arquivos de mídia não estão')} neste computador e ${n === 1 ? 'ficou' : 'ficaram'} de fora: os cards do pacote continuam citando ${n === 1 ? 'esse arquivo' : 'esses arquivos'}.`,
     importMissing: (n) =>
       `${count(n, 'arquivo de mídia não veio', 'arquivos de mídia não vieram')} com o arquivo importado. Os cards avisam no lugar onde o player estaria.`,
+  },
+  music: {
+    title: 'Música',
+    lead: 'O YouTube Music toca aqui e continua tocando enquanto você estuda. O Spotify abre no Spotify.',
+    savedTitle: 'Playlists salvas',
+    address: 'Endereço',
+    addressPlaceholder: 'https://music.youtube.com/playlist?list=…',
+    addressHint:
+      'Cole o endereço de uma playlist, álbum, faixa ou artista do YouTube Music ou do Spotify, ou de um vídeo do YouTube (Compartilhar e depois Copiar link).',
+    name: 'Nome (opcional)',
+    save: 'Salvar',
+    saved: (title: string) => `“${title}” foi salva.`,
+    removed: (title: string) => `“${title}” foi removida.`,
+    empty: 'Nada salvo ainda.',
+    play: 'Tocar',
+    playNamed: (title: string) => `Tocar “${title}”`,
+    openInSpotify: 'Abrir no Spotify',
+    openInSpotifyNamed: (title: string) => `Abrir “${title}” no Spotify`,
+    openInBrowser: 'Abrir no navegador',
+    openInBrowserNamed: (title: string) => `Abrir “${title}” no navegador`,
+    remove: 'Remover',
+    removeNamed: (title: string) => `Remover “${title}”`,
+    openedOutside: (title: string, service: string) =>
+      `“${title}” foi enviada para o ${service}, fora deste app.`,
+    spotifyNote:
+      'O Spotify não toca dentro deste app: os itens dele abrem no app do Spotify ou, sem ele, no seu navegador.',
+    player: 'YouTube Music',
+    openPlayer: 'Abrir o YouTube Music',
+    stop: 'Parar a música',
+    playerEmpty: 'Toque algo da lista ou abra o YouTube Music.',
+    playerHint:
+      'Entre na sua conta como em qualquer navegador; o app nunca vê a sua senha e nunca lê esta página. A música continua tocando nas outras áreas até você parar.',
   },
   // @end
 };

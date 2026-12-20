@@ -23,11 +23,13 @@ import type {
   NoteColor,
   NotebookPage,
   PageSummary,
+  PlaylistResult,
   PomodoroSettings,
   PomodoroState,
   Provider,
   Rating,
   ReviewState,
+  SavedPlaylist,
   StickyNote,
   Stroke,
   StudyStats,
@@ -45,6 +47,7 @@ import type {
   DraftCreateResult,
   DraftOptions,
   DraftRequest,
+  MusicPaneState,
   NavigateResult,
   PasteResult,
   ScreenshotMode,
@@ -206,6 +209,13 @@ export const PROVIDER_SITES: Record<Provider, AssistantSite> = {
   gemini: 'gemini',
 };
 
+/**
+ * How a saved playlist was opened (ADR 031): `here` in the music pane, `outside` in the Spotify
+ * app or the system browser.
+ */
+export type MusicPlayResult =
+  { ok: true; where: 'here' | 'outside' } | { ok: false; message: string };
+
 /** A prompt that waits to be carried to a chat (ADR 022), and whose chat it is (ADR 028). */
 export interface ChatPrompt {
   id: number;
@@ -321,6 +331,29 @@ export interface IpcContract {
     output: null;
   };
   'assistant:state': { input: null; output: CaptureBrowserState };
+  /** Study music (ADR 031): the saved playlists of YouTube Music and Spotify. */
+  'music:list': { input: null; output: SavedPlaylist[] };
+  /** Saves the address the user pasted, under `title` or, when blank, under what it is. */
+  'music:save': { input: { address: string; title: string }; output: PlaylistResult };
+  'music:remove': { input: { id: string }; output: { removed: boolean } };
+  /**
+   * Plays a saved entry: one of YouTube Music in the music pane, one of Spotify in the Spotify
+   * app or, without it, in the system browser. `id` null: YouTube Music from its start page.
+   */
+  'music:play': { input: { id: string | null }; output: MusicPlayResult };
+  /** Opens a saved entry outside the app, whatever its service. */
+  'music:openOutside': { input: { id: string }; output: MusicPlayResult };
+  /** The music pane: placed like the panes of the study browser, and never read. */
+  'music:show': { input: { bounds: ViewBounds }; output: null };
+  /** Takes the pane off the window. Its page stays open, so the music plays on. */
+  'music:hide': { input: null; output: null };
+  'music:history': {
+    input: { action: 'back' | 'forward' | 'reload' | 'stop' };
+    output: null;
+  };
+  'music:state': { input: null; output: MusicPaneState };
+  /** Closes the page of the pane: the music stops, the sign-in stays. */
+  'music:stop': { input: null; output: null };
   /**
    * Captures the page on show. Refused with `consent-needed` until the user has confirmed the
    * site (F23). The capture waits in the main process until it is kept or discarded.
@@ -542,6 +575,16 @@ const CHANNELS: Record<IpcChannel, true> = {
   'assistant:open': true,
   'assistant:history': true,
   'assistant:state': true,
+  'music:list': true,
+  'music:save': true,
+  'music:remove': true,
+  'music:play': true,
+  'music:openOutside': true,
+  'music:show': true,
+  'music:hide': true,
+  'music:history': true,
+  'music:state': true,
+  'music:stop': true,
   'capture:run': true,
   'capture:confirmConsent': true,
   'capture:discard': true,
@@ -628,6 +671,7 @@ export type IpcResult<Value> =
 export interface IpcEvents {
   'capture:stateChanged': CaptureBrowserState;
   'assistant:stateChanged': CaptureBrowserState;
+  'music:stateChanged': MusicPaneState;
   /** The user clicked the daily reminder (F21). */
   'reminder:clicked': null;
   /** A sync ran: the data may have changed. */
@@ -643,6 +687,7 @@ export type IpcEvent = keyof IpcEvents;
 const EVENTS: Record<IpcEvent, true> = {
   'capture:stateChanged': true,
   'assistant:stateChanged': true,
+  'music:stateChanged': true,
   'reminder:clicked': true,
   'sync:changed': true,
   'chat:prompt': true,

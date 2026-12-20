@@ -5,6 +5,7 @@ import type { CapturedPage, ImageMediaType } from '@jade/core';
 import type {
   CaptureBrowserState,
   CapturedImageInfo,
+  MusicPaneState,
   ScreenshotInfo,
   ScreenshotMode,
   ViewBounds,
@@ -44,6 +45,13 @@ export interface WebPaneBrowser {
   state: () => CaptureBrowserState;
   /** The address of the page on show. Null when there is no web page. */
   currentUrl: () => string | null;
+}
+
+/** The music pane (ADR 031): a pane that keeps its page while hidden, until it is closed. */
+export interface MusicBrowser extends WebPaneBrowser {
+  state: () => MusicPaneState;
+  /** Closes the page: the music stops. The session, and so the sign-in, stays. */
+  close: () => void;
 }
 
 export interface CaptureBrowser extends WebPaneBrowser {

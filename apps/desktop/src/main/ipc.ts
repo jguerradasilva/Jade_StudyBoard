@@ -6,6 +6,15 @@ import { randomUUID } from 'node:crypto';
 import {
   CAPTURE_LIMITS,
   captureFromText,
+  coreMessages,
+  getPlaylist,
+  listPlaylists,
+  MAX_MUSIC_ADDRESS_LENGTH,
+  MAX_PLAYLIST_TITLE_LENGTH,
+  removePlaylist,
+  savePlaylist,
+  YOUTUBE_MUSIC_HOME,
+  type SavedPlaylist,
   checkRobots,
   confirmDomainConsent,
   createDraftTriage,
@@ -152,7 +161,13 @@ import type { DraftsState } from '../shared/drafts';
 import type { CaptureFiles } from './capture/files';
 import type { LinkPlayerWindow } from './media-player';
 import type { UserFiles } from './user-files';
-import type { CaptureBrowser, PageCapture, StoredImage, WebPaneBrowser } from './capture/service';
+import type {
+  CaptureBrowser,
+  MusicBrowser,
+  PageCapture,
+  StoredImage,
+  WebPaneBrowser,
+} from './capture/service';
 import { isWebUrl, toWebUrl } from '@jade/core';
 import type { KeyVault } from './key-vault';
 import { mainMessages } from './messages';
@@ -180,6 +195,10 @@ export interface IpcServices {
   captureBrowser: CaptureBrowser;
   /** The second pane of the study browser (ADR 024). */
   assistantBrowser: WebPaneBrowser;
+  /** The pane of YouTube Music (ADR 031). */
+  musicBrowser: MusicBrowser;
+  /** True when an app of this computer opens addresses of this kind (`spotify:…`). */
+  hasAppFor: (address: string) => boolean;
   /** Where the images of a stored capture are kept. */
   captureFiles: CaptureFiles;
   /** A small picture of an image as a `data:` address. Null when it cannot be shown. */
@@ -333,11 +352,21 @@ const MAX_CLIPBOARD_LENGTH = 4_000_000;
 export function createIpcHandlers(services: IpcServices): IpcHandlers {
   const { context, appInfo, keyVaults, createClaudeApi, openExternal, captureBrowser } = services;
   const { listModels } = services;
-  const { assistantBrowser } = services;
+  const { assistantBrowser, musicBrowser, hasAppFor } = services;
   const { captureFiles, thumbnailOf, reportError, deviceId, random, userFiles } = services;
   const { syncer, pickFolder, chat, writeClipboard, systemLocale, pomodoro } = services;
   const { mediaStore, linkPlayer } = services;
   setLocale(interfaceLanguage(context, systemLocale));
+
+  /**
+   * Hands a saved playlist to the system (ADR 031): one of Spotify to the Spotify app when the
+   * computer has it, anything else to the browser. Both addresses were built by core from the
+   * ids of the saved entry, never from text of the renderer.
+   */
+  const openMusicOutside = (playlist: SavedPlaylist): Promise<void> =>
+    openExternal(
+      playlist.appUri !== null && hasAppFor(playlist.appUri) ? playlist.appUri : playlist.url,
+    );
 
   // The last capture, with its image bytes, until the user keeps or discards it. One at a time:
   // a new capture replaces the one before.
@@ -711,6 +740,86 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
     'assistant:state': {
       input: noInput,
       run: () => assistantBrowser.state(),
+    },
+    'music:list': {
+      input: noInput,
+      run: () => listPlaylists(context),
+    },
+    'music:save': {
+      input: z.strictObject({
+        address: z.string().max(MAX_MUSIC_ADDRESS_LENGTH),
+        title: z.string().max(MAX_PLAYLIST_TITLE_LENGTH),
+      }),
+      run: ({ address, title }) => savePlaylist(context, { address, title }),
+    },
+    'music:remove': {
+      input: z.strictObject({ id: z.string().max(MAX_ID_LENGTH) }),
+      run: ({ id }) => ({ removed: removePlaylist(context, id) }),
+    },
+    'music:play': {
+      input: z.strictObject({ id: z.string().max(MAX_ID_LENGTH).nullable() }),
+      run: async ({ id }) => {
+        if (id === null) {
+          musicBrowser.load(YOUTUBE_MUSIC_HOME);
+          return { ok: true, where: 'here' };
+        }
+        const playlist = getPlaylist(context, id);
+        if (playlist === null) return { ok: false, message: coreMessages().music.gone };
+        if (playlist.service === 'youtubeMusic') {
+          musicBrowser.load(playlist.url);
+          return { ok: true, where: 'here' };
+        }
+        await openMusicOutside(playlist);
+        return { ok: true, where: 'outside' };
+      },
+    },
+    'music:openOutside': {
+      input: z.strictObject({ id: z.string().max(MAX_ID_LENGTH) }),
+      run: async ({ id }) => {
+        const playlist = getPlaylist(context, id);
+        if (playlist === null) return { ok: false, message: coreMessages().music.gone };
+        await openMusicOutside(playlist);
+        return { ok: true, where: 'outside' };
+      },
+    },
+    'music:show': {
+      input: z.strictObject({
+        bounds: z.strictObject({
+          x: coordinate,
+          y: coordinate,
+          width: coordinate,
+          height: coordinate,
+        }),
+      }),
+      run: ({ bounds }) => {
+        musicBrowser.show(bounds);
+        return null;
+      },
+    },
+    'music:hide': {
+      input: noInput,
+      run: () => {
+        musicBrowser.hide();
+        return null;
+      },
+    },
+    'music:history': {
+      input: z.strictObject({ action: z.enum(['back', 'forward', 'reload', 'stop']) }),
+      run: ({ action }) => {
+        musicBrowser.history(action);
+        return null;
+      },
+    },
+    'music:state': {
+      input: noInput,
+      run: () => musicBrowser.state(),
+    },
+    'music:stop': {
+      input: noInput,
+      run: () => {
+        musicBrowser.close();
+        return null;
+      },
     },
     'capture:run': {
       input: z.strictObject({ screenshot: z.enum(['none', 'visible', 'full']) }),

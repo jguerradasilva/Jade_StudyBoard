@@ -27,6 +27,7 @@ export const en = {
     pomodoro: 'Pomodoro timer',
     notes: 'Sticky notes',
     calendar: 'Calendar',
+    music: 'Music',
     notebook: 'Notebook',
     page: 'Page',
     tabs: {
@@ -467,6 +468,8 @@ export const en = {
     statsDetail: 'Reviews, streak and readiness by exam domain.',
     pomodoro: 'Pomodoro timer',
     pomodoroDetail: 'Focus periods with breaks between them.',
+    music: 'Music',
+    musicDetail: 'Your playlists of YouTube Music and Spotify.',
     notes: 'Sticky notes',
     notesDetail: 'Short notes to keep in sight.',
     calendar: 'Calendar',
@@ -683,6 +686,23 @@ export const en = {
       `${count(n, 'media file is', 'media files are')} not on this phone and went without: the cards in the package still name ${n === 1 ? 'it' : 'them'}.`,
     importMissing: (n: number) =>
       `${count(n, 'media file', 'media files')} did not come with the imported file. The cards say so where the player would be.`,
+  },
+  music: {
+    lead: 'Keep the playlists you study to. They open in YouTube Music or Spotify, and they sync with your cards.',
+    address: 'Address',
+    addressHint:
+      'Paste the address of a playlist, album, track or artist from YouTube Music or Spotify, or of a YouTube video (Share, then Copy link).',
+    name: 'Name (optional)',
+    save: 'Save',
+    saved: (title: string) => `“${title}” is saved.`,
+    removed: (title: string) => `“${title}” was removed.`,
+    savedTitle: 'Saved playlists',
+    empty: 'Nothing saved yet.',
+    openIn: (service: string) => `Open in ${service}`,
+    openNamed: (title: string, service: string) => `Open “${title}” in ${service}`,
+    remove: 'Remove',
+    removeNamed: (title: string) => `Remove “${title}”`,
+    cannotOpen: 'No app on this phone could open the address.',
   },
   // @end
 };

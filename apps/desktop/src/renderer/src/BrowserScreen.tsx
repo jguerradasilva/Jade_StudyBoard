@@ -55,7 +55,7 @@ function usePaneState(pane: Pane): CaptureBrowserState {
 }
 
 /** Keeps the web view of a pane over the stage element while `visible`. */
-function usePaneStage(pane: Pane, visible: boolean) {
+export function usePaneStage(pane: Pane | 'music', visible: boolean) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const element = ref.current;

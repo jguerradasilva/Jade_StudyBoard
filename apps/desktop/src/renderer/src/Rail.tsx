@@ -6,6 +6,7 @@ import {
   BrowserIcon,
   CalendarIcon,
   CardsIcon,
+  MusicIcon,
   NotebookIcon,
   SettingsIcon,
 } from './icons';
@@ -19,11 +20,14 @@ const AREAS: readonly { area: Area; icon: () => ReactNode }[] = [
   { area: 'browser', icon: BrowserIcon },
   { area: 'notebook', icon: NotebookIcon },
   { area: 'calendar', icon: CalendarIcon },
+  { area: 'music', icon: MusicIcon },
 ];
 
 interface RailProps {
   area: Area;
   onOpen: (area: Area) => void;
+  /** Music is making sound (ADR 031): the Music button says so on every screen. */
+  musicPlaying: boolean;
   /** Shown under the areas, above Settings: the Pomodoro timer. */
   children?: ReactNode;
 }
@@ -33,16 +37,19 @@ function RailButton({
   current,
   icon: Icon,
   onOpen,
+  playing = false,
 }: {
   area: Area;
   current: boolean;
   icon: () => ReactNode;
   onOpen: (area: Area) => void;
+  /** For Music: a mark on the button, and the words for a screen reader. */
+  playing?: boolean;
 }) {
   return (
     <button
       type="button"
-      className="rail-item"
+      className={playing ? 'rail-item playing' : 'rail-item'}
       aria-current={current ? 'page' : undefined}
       onClick={() => {
         onOpen(area);
@@ -50,11 +57,12 @@ function RailButton({
     >
       <Icon />
       <span>{t().rail[area]}</span>
+      {playing && <span className="visually-hidden">{t().rail.musicPlaying}</span>}
     </button>
   );
 }
 
-export function Rail({ area, onOpen, children }: RailProps) {
+export function Rail({ area, onOpen, musicPlaying, children }: RailProps) {
   return (
     <nav className="rail" aria-label={t().rail.areas}>
       <div className="rail-logo">
@@ -63,7 +71,12 @@ export function Rail({ area, onOpen, children }: RailProps) {
       <ul className="rail-list">
         {AREAS.map((item) => (
           <li key={item.area}>
-            <RailButton {...item} current={area === item.area} onOpen={onOpen} />
+            <RailButton
+              {...item}
+              current={area === item.area}
+              onOpen={onOpen}
+              playing={item.area === 'music' && musicPlaying}
+            />
           </li>
         ))}
       </ul>

@@ -3,7 +3,8 @@
 Local-first study suite for professional certification exams, built around multiple-choice cards. Capture a
 block of content from a web page, get cards drafted by a model in the style of the exam, approve them, and
 review with spaced repetition (FSRS). Around the cards: a Board with the work of the day, a study browser, exam
-simulations, a notebook with pen and highlighter, a calendar, sticky notes and a Pomodoro timer. Same features
+simulations, a notebook with pen and highlighter, a calendar, sticky notes, a Pomodoro timer and study music
+(YouTube Music and Spotify playlists). Same features
 on desktop (Electron) and Android (Expo), synced through a file in the user's own cloud folder. Users bring
 their own API key (Anthropic, OpenAI or Google), or use the chat of their assistant by copy and paste.
 

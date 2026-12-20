@@ -21,6 +21,14 @@ export interface CaptureBrowserState {
   capturing: boolean;
 }
 
+/** The music pane (ADR 031): what a pane says, and whether a page is open and making sound. */
+export interface MusicPaneState extends CaptureBrowserState {
+  /** A page is loaded in the pane, on show or not. */
+  open: boolean;
+  /** The page is making sound now. */
+  audible: boolean;
+}
+
 /** `none`: text and images only. `visible`: what is on screen. `full`: the whole page as tiles. */
 export type ScreenshotMode = 'none' | 'visible' | 'full';
 
