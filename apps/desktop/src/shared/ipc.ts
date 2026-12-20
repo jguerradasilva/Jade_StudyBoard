@@ -6,6 +6,7 @@ import type {
   CalendarEvent,
   CalendarMonth,
   CaptureSummary,
+  Card,
   CardEditResult,
   ClaudeErrorKind,
   CollectionCardsView,
@@ -18,6 +19,7 @@ import type {
   EventFormErrors,
   FsrsState,
   GenerationProfile,
+  MediaSide,
   NoteColor,
   NotebookPage,
   PageSummary,
@@ -89,7 +91,24 @@ export interface CardListInput {
 }
 
 export type ExportResult =
-  { saved: false } | { saved: true; fileName: string; cardCount: number; reviewCount: number };
+  | { saved: false }
+  | {
+      saved: true;
+      fileName: string;
+      cardCount: number;
+      reviewCount: number;
+      /** The media files the cards name (ADR 030). With any, the file is a zip package. */
+      mediaCount: number;
+      /** How many of them are not on this computer, so the package went without them. */
+      missingMedia: number;
+    };
+
+/** What became of a change to the media of a card (ADR 030). */
+export type CardMediaResult =
+  | { status: 'cancelled' }
+  /** `message` says why, in words for the user. */
+  | { status: 'refused'; message: string }
+  | { status: 'saved'; card: Card };
 
 /** `issues` are sentences, one per problem, naming the card where there is one. */
 export type ImportResult =
@@ -101,6 +120,9 @@ export type ImportResult =
       name: string;
       cardCount: number;
       reviewCount: number;
+      /** The media files the imported cards name, and how many of them did not come. */
+      mediaCount: number;
+      missingMedia: number;
     };
 
 /** `issues` says, in words, which rule of a profile the edit broke. */
@@ -359,20 +381,41 @@ export interface IpcContract {
     output: ProfileSaveResult;
   };
   /**
-   * Writes the collection as a JSON file where the user chooses (F17). With `includeScheduling`,
-   * the review history goes too. The API key is never part of it.
+   * Writes the collection as a file where the user chooses (F17): JSON, or a zip package with
+   * the JSON and the media files when cards have some (ADR 030). With `includeScheduling`, the
+   * review history goes too. The API key is never part of it.
    */
   'collections:export': {
     input: { id: string; includeScheduling: boolean };
     output: ExportResult;
   };
-  /** Reads a JSON file the user chooses and imports it as a new collection (F17, ADR 008). */
+  /** Reads an export file the user chooses, JSON or package, as a new collection (F17, ADR 008). */
   'collections:import': { input: null; output: ImportResult };
   /** The cards of a collection with their schedule, after the search and the filters (F15, F16). */
   'cards:list': { input: CardListInput; output: CollectionCardsView };
   /** Replaces what a saved card says (F16). The address of its source is not part of an edit. */
   'cards:update': { input: { cardId: string; content: DraftCard }; output: CardEditResult };
   'cards:delete': { input: { cardId: string }; output: null };
+  /**
+   * Asks for a video or audio file and puts it on the question or the explanation of a saved
+   * card (ADR 030). The renderer never sees the path or the bytes.
+   */
+  'cards:attachMedia': { input: { cardId: string; side: MediaSide }; output: CardMediaResult };
+  /** Puts a link on a card: a YouTube video or a media file on the web. */
+  'cards:setMediaLink': {
+    input: { cardId: string; side: MediaSide; url: string };
+    output: CardMediaResult;
+  };
+  'cards:removeMedia': { input: { cardId: string; side: MediaSide }; output: CardMediaResult };
+  /**
+   * Plays a media link in the player window, which is apart from the app (ADR 030). Only an
+   * address a card could hold is played.
+   */
+  'media:play': { input: { url: string }; output: { opened: boolean } };
+  /** Opens a media link in the system browser. */
+  'media:openInBrowser': { input: { url: string }; output: { opened: boolean } };
+  /** Closes the player window, if it is open. */
+  'media:stop': { input: null; output: null };
   /** The user checked a card whose page changed: its alert goes (MVP 3). */
   'cards:dismissSourceAlert': { input: { cardId: string }; output: null };
   /** Opens the page a card came from in the system browser. The address is the stored one. */
@@ -524,6 +567,12 @@ const CHANNELS: Record<IpcChannel, true> = {
   'cards:list': true,
   'cards:update': true,
   'cards:delete': true,
+  'cards:attachMedia': true,
+  'cards:setMediaLink': true,
+  'cards:removeMedia': true,
+  'media:play': true,
+  'media:openInBrowser': true,
+  'media:stop': true,
   'cards:dismissSourceAlert': true,
   'cards:openSource': true,
   'review:start': true,

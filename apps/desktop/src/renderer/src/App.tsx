@@ -88,6 +88,16 @@ export function App() {
   const apiKey = useApiKeyStatus();
   /** Goes up after each sync: the board and the calendar read their records again. */
   const [dataVersion, setDataVersion] = useState(0);
+  /** The collection that was just imported without some of its media files (ADR 030). */
+  const [importGap, setImportGap] = useState<{ collectionId: string; missingMedia: number } | null>(
+    null,
+  );
+  const showImported = (collectionId: string, missingMedia: number) => {
+    setImportGap(missingMedia > 0 ? { collectionId, missingMedia } : null);
+    void refresh().then(() => {
+      setView({ name: 'collection', collectionId });
+    });
+  };
   /** Goes up when a focus period ends: the Board and the calendar count its minutes. */
   const [focusVersion, setFocusVersion] = useState(0);
   useEffect(() => {
@@ -298,11 +308,8 @@ export function App() {
           onAddCards={() => {
             setView({ name: 'create', collectionId: view.collectionId });
           }}
-          onImported={(collectionId) => {
-            void refresh().then(() => {
-              setView({ name: 'collection', collectionId });
-            });
-          }}
+          onImported={showImported}
+          missingMedia={importGap?.collectionId === view.collectionId ? importGap.missingMedia : 0}
           onDeleted={() => {
             void refresh().then(() => {
               setView({ name: 'review' });
@@ -375,11 +382,7 @@ export function App() {
             onKeyChanged={() => void apiKey.refresh()}
             collections={summary.collections}
             sync={syncState}
-            onImported={(collectionId) => {
-              void refresh().then(() => {
-                setView({ name: 'collection', collectionId });
-              });
-            }}
+            onImported={showImported}
           />
         </SettingsArea>
       )}

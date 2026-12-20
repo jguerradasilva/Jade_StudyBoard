@@ -16,6 +16,7 @@ import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 
 
 import type { ExamAction, ExamSetupView } from '../../shared/ipc';
 import { call, messageOf } from './api';
+import { MediaBlock } from './CardMedia';
 import { ConfirmDialog } from './ConfirmDialog';
 import { focusOnMount } from './focus';
 import { CheckIcon, CrossIcon, FlagIcon, TimerIcon } from './icons';
@@ -473,6 +474,7 @@ function ExamRun({
               </p>
             )}
             <h2 className="review-question">{question.question}</h2>
+            {question.media && <MediaBlock media={question.media} />}
             {several && <p className="muted">{m.choose(question.answerCount)}</p>}
             <ol className="review-options">
               {question.options.map((option, index) => {
@@ -618,6 +620,7 @@ function ResultQuestion({ question, number }: { question: ExamQuestionResult; nu
             {label}
           </span>
         </summary>
+        {question.media && <MediaBlock media={question.media} />}
         <ol className="review-options">
           {question.options.map((option, index) => (
             <li key={option.id}>
@@ -640,9 +643,10 @@ function ResultQuestion({ question, number }: { question: ExamQuestionResult; nu
             </li>
           ))}
         </ol>
-        {question.explanation && (
+        {(question.explanation || question.explanationMedia) && (
           <div className="review-explanation">
-            <p>{question.explanation}</p>
+            {question.explanation && <p>{question.explanation}</p>}
+            {question.explanationMedia && <MediaBlock media={question.explanationMedia} />}
             {question.source.section && <p className="muted">{question.source.section}</p>}
           </div>
         )}

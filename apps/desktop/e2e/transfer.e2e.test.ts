@@ -83,7 +83,7 @@ describe('Export and import', () => {
     // A cancelled dialog writes nothing.
     const target = join(files.path, 'notes.json');
     await answerDialogs(app, null);
-    await page.getByRole('button', { name: 'Export JSON' }).click();
+    await page.getByRole('button', { name: 'Export', exact: true }).click();
     await page.getByRole('button', { name: 'Export…' }).click();
     await page.getByRole('form', { name: 'Export this collection' }).waitFor();
     expect(existsSync(target)).toBe(false);
@@ -106,7 +106,7 @@ describe('Export and import', () => {
     expect(readFileSync(target, 'utf8')).not.toContain('sk-ant-');
 
     // Read back: a new collection, opened, with the review that came along.
-    await page.getByRole('button', { name: 'Import JSON' }).click();
+    await page.getByRole('button', { name: 'Import', exact: true }).click();
     await page.getByRole('heading', { level: 1, name: 'Notes (imported)' }).waitFor();
     await page.getByText('2 cards · 1 due today · 1 source').waitFor();
     expect(await page.locator('.card-table tbody tr td:nth-child(4)').allTextContents()).toContain(
@@ -127,7 +127,7 @@ describe('Export and import', () => {
     const brokenPath = join(files.path, 'broken.json');
     writeFileSync(brokenPath, JSON.stringify(broken));
     await answerDialogs(app, brokenPath);
-    await page.getByRole('button', { name: 'Import JSON' }).click();
+    await page.getByRole('button', { name: 'Import', exact: true }).click();
     const alert = page.getByRole('alert').filter({ hasText: 'This file was not imported' });
     await alert.getByText(/^Card 2 \(cards\[1\]\.question\)/).waitFor();
     expect(

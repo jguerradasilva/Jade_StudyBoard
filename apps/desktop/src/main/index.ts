@@ -17,6 +17,7 @@ import {
   type FolderSyncer,
   resolveLocale,
   setLocale,
+  sweepMediaFiles,
 } from '@jade/core';
 import {
   app,
@@ -45,6 +46,8 @@ import { readOrCreateDeviceId } from './device';
 import { systemKeyCipher } from './electron-cipher';
 import { createIpcDispatcher, createIpcHandlers, registerIpc } from './ipc';
 import { createKeyVault } from './key-vault';
+import { createLinkPlayer, guardPlayerContents, isPlayerContents } from './media-player';
+import { createFileMediaStore, type FileMediaStore } from './media-store';
 import { createPomodoroRunner, type PomodoroRunner } from './pomodoro';
 import { createReminderTimer, type ReminderTimer } from './reminder';
 import { createReplayClaudeApi } from './replay-claude';
@@ -58,6 +61,8 @@ import {
   contentTypeOf,
   isAllowedWindowRequest,
   isAppUrl,
+  mediaNameOf,
+  parseByteRange,
   resolveRendererFile,
 } from './security';
 import type { IpcEvent, IpcEvents } from '../shared/ipc';
@@ -102,7 +107,11 @@ const shownReminders = new Set<Notification>();
 
 // Must happen before the app is ready.
 protocol.registerSchemesAsPrivileged([
-  { scheme: APP_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } },
+  {
+    scheme: APP_SCHEME,
+    // `stream`: a video or audio element can seek in a file the app serves (ADR 030).
+    privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true },
+  },
 ]);
 // Every renderer is sandboxed, whatever a window asks for. With `--no-sandbox` (test machines
 // that cannot run Chromium's process sandbox) forcing it stops the app from starting; the window
@@ -113,11 +122,60 @@ if (!app.commandLine.hasSwitch('no-sandbox')) app.enableSandbox();
 app.commandLine.appendSwitch('disable-component-update');
 app.commandLine.appendSwitch('disable-background-networking');
 
-/** Serves the built renderer on `jade://app/`, with the content security policy on every file. */
-function serveRenderer(): void {
+/**
+ * Serves one media file of the cards to a player of the app window, whole or the range the
+ * player asks for when the user seeks.
+ */
+async function serveMedia(
+  media: FileMediaStore,
+  name: string,
+  request: Request,
+): Promise<Response> {
+  const stored = await media.open(name);
+  if (!stored) return new Response(null, { status: 404 });
+  const headers = {
+    'Content-Type': stored.contentType,
+    'Accept-Ranges': 'bytes',
+    'X-Content-Type-Options': 'nosniff',
+    'Cache-Control': 'no-store',
+  };
+  const range = parseByteRange(request.headers.get('Range'), stored.size);
+  if (range === 'unsatisfiable') {
+    return new Response(null, {
+      status: 416,
+      headers: { ...headers, 'Content-Range': `bytes */${String(stored.size)}` },
+    });
+  }
+  if (stored.size === 0) return new Response(null, { status: 200, headers });
+  const { start, end } = range ?? { start: 0, end: stored.size - 1 };
+  return new Response(stored.stream(start, end), {
+    status: range === null ? 200 : 206,
+    headers: {
+      ...headers,
+      'Content-Length': String(end - start + 1),
+      ...(range !== null && {
+        'Content-Range': `bytes ${String(start)}-${String(end)}/${String(stored.size)}`,
+      }),
+    },
+  });
+}
+
+/**
+ * Serves the built renderer on `jade://app/`, with the content security policy on every file,
+ * and the media files of the cards under `jade://app/media/`.
+ */
+function serveRenderer(media: FileMediaStore): void {
   protocol.handle(APP_SCHEME, async (request) => {
     if (request.method !== 'GET') return new Response(null, { status: 405 });
     const url = new URL(request.url);
+    const mediaName = url.host === APP_HOST ? mediaNameOf(url.pathname) : null;
+    if (mediaName !== null) {
+      try {
+        return await serveMedia(media, mediaName, request);
+      } catch {
+        return new Response(null, { status: 404 });
+      }
+    }
     const file = url.host === APP_HOST ? resolveRendererFile(RENDERER_DIR, url.pathname) : null;
     if (!file) return new Response(null, { status: 404 });
     try {
@@ -242,9 +300,17 @@ function start(): void {
     return;
   }
 
-  serveRenderer();
+  // Next to the database, outside it: the bytes of a video never enter the database, an export
+  // of JSON or the sync file.
+  const mediaStore = createFileMediaStore(join(app.getPath('userData'), 'media'));
+  serveRenderer(mediaStore);
   lockDownAppSession();
   const { context } = database;
+  // Files no card names any more (a deleted card, a replaced clip) go when the app starts, while
+  // no editor is open.
+  void sweepMediaFiles(context, mediaStore).catch((error: unknown) => {
+    console.error(`Problem while sweeping media files: ${errorText(error)}`);
+  });
   // In a file of its own, outside the database: a copied database is not a copied identity.
   const deviceId = readOrCreateDeviceId(join(app.getPath('userData'), 'device.json'), () =>
     context.ids.next('device'),
@@ -318,6 +384,8 @@ function start(): void {
       : (apiKey, provider) => createProviderApi(provider, { apiKey }).listModels(),
     openExternal: (url) => shell.openExternal(url),
     userFiles: createUserFiles(() => mainWindow),
+    mediaStore,
+    linkPlayer: createLinkPlayer({ parent: () => mainWindow, title: PRODUCT_NAME }),
     // Next to the database, outside it: image bytes never enter an export or the sync file.
     captureFiles: createCaptureFiles(join(app.getPath('userData'), 'captures')),
     thumbnailOf,
@@ -408,6 +476,10 @@ function start(): void {
 app.on('web-contents-created', (_event, contents) => {
   if (isCaptureContents(contents)) {
     guardCaptureContents(contents);
+    return;
+  }
+  if (isPlayerContents(contents)) {
+    guardPlayerContents(contents);
     return;
   }
   contents.setWindowOpenHandler(() => ({ action: 'deny' }));

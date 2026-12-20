@@ -15,6 +15,7 @@ import { index, integer, real, sqliteTable, text } from 'drizzle-orm/sqlite-core
 
 import type { CapturedPage } from '../capture/capture';
 import type { DraftCard, DraftQuality, Option } from '../schema/card';
+import type { Media } from '../schema/media';
 import type { GenerationProfile } from '../schema/profile';
 import type { Rating } from '../schema/review';
 import type { StudyItemKind, StudyLogKind } from '../schema/study';
@@ -68,6 +69,9 @@ export const cards = sqliteTable(
     sourceUrl: text('source_url'),
     sourceSection: text('source_section').notNull(),
     sourceExcerpt: text('source_excerpt').notNull(),
+    // Video or audio shown with the question and with the explanation (ADR 030). Null: none.
+    questionMedia: text('question_media', { mode: 'json' }).$type<Media>(),
+    explanationMedia: text('explanation_media', { mode: 'json' }).$type<Media>(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
     deletedAt: deletedAt(),

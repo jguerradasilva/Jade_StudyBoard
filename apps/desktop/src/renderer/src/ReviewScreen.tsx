@@ -7,6 +7,7 @@ import type { Rating, ReviewState, TutorAnswer, WorkspaceSummary } from '@jade/c
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
 
 import { call, messageOf } from './api';
+import { MediaBlock } from './CardMedia';
 import { focusOnMount } from './focus';
 import { CheckIcon, CrossIcon } from './icons';
 import { t } from './i18n';
@@ -43,7 +44,8 @@ function isReviewOption(target: EventTarget | null): boolean {
 function usesSpace(target: EventTarget | null): boolean {
   return (
     target instanceof HTMLElement &&
-    target.closest('button, select, input, textarea, a[href]') !== null
+    // On a player of the card's media (ADR 030), Space plays and pauses.
+    target.closest('button, select, input, textarea, a[href], audio, video') !== null
   );
 }
 
@@ -280,6 +282,7 @@ export function ReviewScreen({
             ))}
           </ul>
           <h2 className="review-question">{card.question}</h2>
+          {card.media && <MediaBlock media={card.media} />}
           {several && <p className="muted">{m.choose(card.answerCount)}</p>}
           <ol className="review-options">
             {card.options.map((option, index) => (
@@ -329,6 +332,7 @@ export function ReviewScreen({
           {answered && (
             <div className="review-explanation">
               {state.explanation && <p>{state.explanation}</p>}
+              {state.explanationMedia && <MediaBlock media={state.explanationMedia} />}
               {state.source?.url ? (
                 <button type="button" className="text-link" onClick={openSource}>
                   {m.source(state.source.section || hostOf(state.source.url))}

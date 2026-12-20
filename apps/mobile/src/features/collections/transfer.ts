@@ -16,7 +16,9 @@ export async function shareCollection(
   includeScheduling: boolean,
 ): Promise<{ cardCount: number; reviewCount: number }> {
   const exported = exportCollection(context, { collectionId, includeScheduling });
-  await shareTextFile(exported.fileName, exported.text);
+  // The phone does not write packages yet (ADR 030, the Android step): its export is the JSON
+  // alone, in which the cards still name their media files.
+  await shareTextFile(exported.fileName.replace(/\.zip$/, '.json'), exported.text);
   return { cardCount: exported.cardCount, reviewCount: exported.reviewCount };
 }
 

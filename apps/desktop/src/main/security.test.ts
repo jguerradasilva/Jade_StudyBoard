@@ -8,8 +8,11 @@ import {
   contentTypeOf,
   isAllowedWindowRequest,
   isAppUrl,
+  mediaNameOf,
+  parseByteRange,
   resolveRendererFile,
 } from './security';
+import { mediaUrlOf } from '../shared/media';
 
 const DEV = 'http://localhost:5173';
 
@@ -98,5 +101,44 @@ describe('contentTypeOf', () => {
     expect(contentTypeOf('/x/assets/a.JS')).toBe('text/javascript; charset=utf-8');
     expect(contentTypeOf('/x/assets/a.css')).toBe('text/css; charset=utf-8');
     expect(contentTypeOf('/x/assets/a.bin')).toBe('application/octet-stream');
+  });
+});
+
+describe('media of the cards', () => {
+  const name = `${'ab'.repeat(32)}.mp4`;
+
+  it('is allowed by the policy from the app itself only', () => {
+    expect(CONTENT_SECURITY_POLICY).toContain("media-src 'self'");
+    expect(CONTENT_SECURITY_POLICY).not.toMatch(/media-src[^;]*https?:/);
+    expect(isAllowedWindowRequest(mediaUrlOf(name))).toBe(true);
+    expect(isAppUrl(mediaUrlOf(name))).toBe(true);
+    expect(mediaNameOf(new URL(mediaUrlOf(name)).pathname)).toBe(name);
+  });
+
+  it('reads the name of a media file from a path, one segment and no more', () => {
+    expect(mediaNameOf(`/media/${name}`)).toBe(name);
+    expect(mediaNameOf('/index.html')).toBeNull();
+    expect(mediaNameOf('/media/')).toBeNull();
+    expect(mediaNameOf('/media/../jade.db')).toBeNull();
+    expect(mediaNameOf(`/media/sub/${name}`)).toBeNull();
+    expect(mediaNameOf('/media/%2e%2e%2fjade.db')).toBeNull();
+    expect(mediaNameOf(`/media/${name}\0.html`)).toBeNull();
+  });
+
+  it('reads the range a player asks for', () => {
+    expect(parseByteRange(null, 1000)).toBeNull();
+    expect(parseByteRange('bytes=0-', 1000)).toEqual({ start: 0, end: 999 });
+    expect(parseByteRange('bytes=200-299', 1000)).toEqual({ start: 200, end: 299 });
+    expect(parseByteRange('bytes=900-5000', 1000)).toEqual({ start: 900, end: 999 });
+    expect(parseByteRange('bytes=-100', 1000)).toEqual({ start: 900, end: 999 });
+    expect(parseByteRange('bytes=-5000', 1000)).toEqual({ start: 0, end: 999 });
+    expect(parseByteRange('bytes=1000-', 1000)).toBe('unsatisfiable');
+    expect(parseByteRange('bytes=300-200', 1000)).toBe('unsatisfiable');
+    expect(parseByteRange('bytes=-0', 1000)).toBe('unsatisfiable');
+    // Several ranges, other units and nonsense: the whole file is sent.
+    expect(parseByteRange('bytes=0-10,20-30', 1000)).toBeNull();
+    expect(parseByteRange('items=0-10', 1000)).toBeNull();
+    expect(parseByteRange('bytes=-', 1000)).toBeNull();
+    expect(parseByteRange('bytes=a-b', 1000)).toBeNull();
   });
 });

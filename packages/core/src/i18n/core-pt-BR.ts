@@ -149,6 +149,21 @@ export const corePtBR: CoreMessages = {
     otherFormat: (version, read) =>
       `este arquivo usa o formato de exportação ${String(version)}, e esta versão do app lê o formato ${String(read)}`,
   },
+  media: {
+    linkNotAccepted:
+      'Use um endereço do YouTube, ou um endereço https que termine em .mp4, .webm, .mp3, .m4a, .ogg ou .wav.',
+    fileTooLarge: (mb) =>
+      `O arquivo tem mais de ${String(mb)} MB. Para um vídeo mais longo, use um link.`,
+    fileEmpty: 'O arquivo está vazio.',
+    fileNotMedia:
+      'Este não é um arquivo de vídeo ou áudio que o app consegue usar. Use mp4, webm, mp3, m4a, ogg ou wav.',
+    fileMismatch: (format) =>
+      `O arquivo não contém o que o nome diz (.${format}). Confira o arquivo, ou salve de novo nesse formato.`,
+    fileGone: 'O arquivo não está mais no app. Escolha de novo.',
+    packageNotZip: 'Arquivo: não é um pacote do app (um arquivo zip com o collection.json dentro).',
+    packageNoCollection: 'Arquivo: o pacote não tem o collection.json.',
+    packageTooLarge: 'O pacote teria mais de 4 GB. Exporte menos cards, ou use links.',
+  },
   robots: {
     allowed: (rule) => `O robots.txt do site permite a leitura automática desta página (${rule}).`,
     disallowed: (rule) =>

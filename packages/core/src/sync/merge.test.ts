@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { DEFAULT_SCHEDULING_PARAMS } from '../scheduling/params';
 import type { SyncCard } from '../schema/card';
+import { noMedia } from '../schema/media';
 import { makeCard, makeCollection, ulid } from '../testing/fixtures';
 import { EMPTY_SNAPSHOT, syncSnapshotSchema, type SyncDevice, type SyncSnapshot } from './file';
 import { countChanges, mergeSnapshots, NO_CHANGES, snapshotsEqual, stableStringify } from './merge';
@@ -12,7 +13,7 @@ const T3 = '2026-12-19T08:30:00.000Z';
 const STAMPS = [T1, T2, T3, '2026-12-20T00:00:00.000Z'];
 
 function card(number: number, overrides: Partial<SyncCard> = {}): SyncCard {
-  return { ...makeCard(number), sourceId: null, deletedAt: null, ...overrides };
+  return { ...makeCard(number), media: noMedia(), sourceId: null, deletedAt: null, ...overrides };
 }
 
 function collection(updatedAt = T1, name = 'Claude Associate') {

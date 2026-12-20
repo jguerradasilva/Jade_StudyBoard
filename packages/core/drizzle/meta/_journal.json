@@ -43,6 +43,13 @@
       "when": 1797714158461,
       "tag": "0005_study_logs_append_only",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1797722187982,
+      "tag": "0006_card_media",
+      "breakpoints": true
     }
   ]
 }

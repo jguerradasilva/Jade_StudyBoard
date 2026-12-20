@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { LIMITS, nonBlankString, timestampSchema } from './common';
 import { cardIdSchema, collectionIdSchema, sourceIdSchema } from './ids';
+import { cardMediaSchema, noMedia } from './media';
 import { coreMessages } from '../i18n/index';
 
 export const optionSchema = z.object({
@@ -68,9 +69,17 @@ function checkAnswerKey(value: AnswerKey, context: z.RefinementCtx): void {
   });
 }
 
-/** What a card says, shared by drafts, stored cards and exported cards. */
+/**
+ * What a card says, as a screen or a draft hands it over. `media` (ADR 030) is left out by a
+ * caller that does not deal with it: a new card then has none, and a saved card keeps its own.
+ */
 export const cardContentSchema = z
-  .object({ ...contentShape, source: sourceSchema, tags: tagsSchema })
+  .object({
+    ...contentShape,
+    source: sourceSchema,
+    tags: tagsSchema,
+    media: cardMediaSchema.optional(),
+  })
   .superRefine(checkAnswerKey);
 
 /**
@@ -107,18 +116,24 @@ export const cardSchema = z
     ...contentShape,
     source: sourceSchema,
     tags: tagsSchema,
+    media: cardMediaSchema.default(noMedia),
     ...timestampsShape,
     deletedAt: timestampSchema.nullable(),
   })
   .superRefine(checkAnswerKey);
 
-/** A card inside an export file: the stored card without `deletedAt` (deleted cards are left out). */
+/**
+ * A card inside an export file: the stored card without `deletedAt` (deleted cards are left
+ * out). `media` is written only for a card that has some, so a collection without media still
+ * gives a file of format 1.
+ */
 export const exportCardSchema = z
   .object({
     ...identityShape,
     ...contentShape,
     source: sourceSchema,
     tags: tagsSchema,
+    media: cardMediaSchema.optional(),
     ...timestampsShape,
   })
   .superRefine(checkAnswerKey);
@@ -133,6 +148,8 @@ export const syncCardSchema = z
     ...contentShape,
     source: sourceSchema,
     tags: tagsSchema,
+    // A file written before ADR 030 has no media.
+    media: cardMediaSchema.default(noMedia),
     sourceId: sourceIdSchema.nullable(),
     ...timestampsShape,
     deletedAt: timestampSchema.nullable(),

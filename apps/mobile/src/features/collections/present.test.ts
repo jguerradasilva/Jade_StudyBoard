@@ -17,6 +17,7 @@ function entry(changes: Partial<CollectionCard>, section = 'Caching'): Collectio
       explanation: 'Tools come first.',
       source: { url: null, section, excerpt: 'Tools.' },
       tags: [],
+      media: { question: null, explanation: null },
       createdAt: '2026-12-18T10:00:00.000Z',
       updatedAt: '2026-12-18T10:00:00.000Z',
       deletedAt: null,

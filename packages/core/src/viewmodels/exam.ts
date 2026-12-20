@@ -10,6 +10,7 @@ import { listCollections } from '../db/repositories/collections';
 import { appendStudyLog, listStudyLogs } from '../db/repositories/study';
 import type { RandomSource } from '../ports';
 import type { Card, Source } from '../schema/card';
+import type { Media } from '../schema/media';
 import { STUDY_LIMITS, type ExamAnswer } from '../schema/study';
 import { createDomainFinder } from './readiness';
 import type { ReviewOption } from './review-session';
@@ -74,6 +75,8 @@ export function formatClock(totalSeconds: number): string {
 export interface ExamQuestion {
   cardId: string;
   question: string;
+  /** What plays with the question (ADR 030), or null. */
+  media: Media | null;
   /** In the order shown: shuffled once, when the simulation starts. */
   options: { id: string; text: string }[];
   /** How many options are correct. With more than one, the user picks that many. */
@@ -86,6 +89,7 @@ export interface ExamQuestion {
 export interface ExamQuestionResult {
   cardId: string;
   question: string;
+  media: Media | null;
   /** In the order they were shown, marked as in a review after the answer. */
   options: ReviewOption[];
   selectedOptionIds: string[];
@@ -94,6 +98,7 @@ export interface ExamQuestionResult {
   answered: boolean;
   flagged: boolean;
   explanation: string;
+  explanationMedia: Media | null;
   source: Source;
   domain: string | null;
 }
@@ -263,6 +268,7 @@ export function createExamSession(options: ExamSessionOptions): ExamSession {
       questions: drawn.map(({ card, options: shown }) => ({
         cardId: card.id,
         question: card.question,
+        media: card.media.question,
         options: shown,
         answerCount: card.correctOptionIds.length,
         selectedOptionIds: [],
@@ -293,6 +299,7 @@ export function createExamSession(options: ExamSessionOptions): ExamSession {
       return {
         cardId: card.id,
         question: card.question,
+        media: card.media.question,
         options: shown.map((option) => ({
           ...option,
           mark: correct.has(option.id) ? 'correct' : chosen.includes(option.id) ? 'wrong' : 'none',
@@ -302,6 +309,7 @@ export function createExamSession(options: ExamSessionOptions): ExamSession {
         answered: chosen.length > 0,
         flagged: asked?.flagged ?? false,
         explanation: card.explanation,
+        explanationMedia: card.media.explanation,
         source: card.source,
         domain,
       };
