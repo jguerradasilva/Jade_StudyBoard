@@ -104,6 +104,7 @@ import {
   renameCollection,
   selectCaptureParts,
   setDraftModel,
+  setAnswerSounds,
   setReminder,
   setSyncFolder,
   getStudyStats,
@@ -538,6 +539,13 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
       }),
       run: (reminder) => {
         setReminder(context, reminder);
+        return preferencesOf(context);
+      },
+    },
+    'preferences:setAnswerSounds': {
+      input: z.strictObject({ enabled: z.boolean() }),
+      run: ({ enabled }) => {
+        setAnswerSounds(context, enabled);
         return preferencesOf(context);
       },
     },
@@ -1559,7 +1567,7 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
 
 function preferencesOf(context: DbContext): PreferencesView {
   const preferences = getDevicePreferences(context);
-  const { draftModel, draftVia, reminder, language, provider } = preferences;
+  const { draftModel, draftVia, reminder, language, provider, answerSounds } = preferences;
   const vias = draftViaLabels(provider);
   return {
     provider,
@@ -1574,6 +1582,7 @@ function preferencesOf(context: DbContext): PreferencesView {
     vias: DRAFT_VIA.map((id) => ({ id, label: vias[id] })),
     models: DRAFT_MODELS.map((id) => ({ id, label: DRAFT_MODEL_LABELS[id] })),
     reminder,
+    answerSounds,
     language,
     locale: getLocale(),
     languages: LOCALES.map((id) => ({ id, label: LOCALE_NAMES[id] })),

@@ -672,6 +672,7 @@ describe('preference calls', () => {
     expect(await dispatch('preferences:get', null)).toEqual({
       ok: true,
       value: {
+        answerSounds: true,
         provider: 'anthropic',
         providers: [
           { id: 'anthropic', company: 'Anthropic', assistant: 'Claude' },
@@ -821,6 +822,17 @@ describe('preference calls', () => {
     expect(
       await dispatch('preferences:setReminder', { enabled: true, time: '07:45' }),
     ).toMatchObject({ ok: true, value: { reminder: { enabled: true, time: '07:45' } } });
+    expect(await dispatch('preferences:get', null)).toMatchObject({
+      value: { answerSounds: true },
+    });
+    expect(await dispatch('preferences:setAnswerSounds', { enabled: false })).toMatchObject({
+      ok: true,
+      value: { answerSounds: false, reminder: { enabled: true, time: '07:45' } },
+    });
+    expect(await dispatch('preferences:setAnswerSounds', { enabled: 'no' })).toMatchObject({
+      ok: false,
+      code: 'invalid-input',
+    });
     for (const input of [
       { enabled: true, time: '7:45' },
       { enabled: true, time: '25:00' },

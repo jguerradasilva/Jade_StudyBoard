@@ -171,6 +171,73 @@ describe('Review screen', () => {
     expect(JSON.parse(readFileSync(join(userData.path, 'device.json'), 'utf8'))).toEqual(device);
   });
 
+  it('marks a right and a wrong answer with a short sound, unless it is turned off (ADR 033)', async () => {
+    const page = await withTwoCards();
+    // What the page hands to the sound output: the length of each sound, in seconds.
+    await page.evaluate(() => {
+      const played: number[] = [];
+      (window as unknown as { soundsPlayed: number[] }).soundsPlayed = played;
+      const node = AudioBufferSourceNode.prototype as {
+        start: (this: AudioBufferSourceNode, when?: number) => void;
+      };
+      const start = node.start;
+      node.start = function (when) {
+        played.push(this.buffer?.duration ?? 0);
+        start.call(this, when);
+      };
+    });
+    const played = () =>
+      page.evaluate(() => (window as unknown as { soundsPlayed: number[] }).soundsPlayed);
+
+    await sections(page).getByRole('button', { name: 'Review' }).click();
+    await page.getByText('2 due today · 0 reviewed').waitFor();
+    // A wrong answer: the longer, lower sound. The rating that follows is silent.
+    const shown = await optionTexts(page);
+    await options(page).nth(shown.indexOf('One hour, fixed')).click();
+    await reviewCard(page).getByText('Your answer').waitFor();
+    await expect.poll(played).toHaveLength(1);
+    const [wrongSound = 0] = await played();
+    await page.keyboard.press('4');
+    await page.getByText('1 due today · 1 reviewed').waitFor();
+    // A right answer: the other sound.
+    await options(page)
+      .nth((await optionTexts(page)).indexOf(CORRECT))
+      .click();
+    await ratings(page).waitFor();
+    await expect.poll(played).toHaveLength(2);
+    const [, rightSound = 0] = await played();
+    expect(wrongSound).toBeGreaterThan(0.2);
+    expect(rightSound).toBeGreaterThan(0.2);
+    expect(rightSound).toBeLessThan(wrongSound);
+    await page.keyboard.press('1');
+    await page.getByText('1 due today · 2 reviewed').waitFor();
+
+    // The answer shown without a choice: nothing to be right or wrong about.
+    await page.getByRole('button', { name: 'Show the answer' }).click();
+    await ratings(page).waitFor();
+    await page.keyboard.press('1');
+    await page.getByText('1 due today · 3 reviewed').waitFor();
+    expect(await played()).toHaveLength(2);
+
+    // Turned off in Settings, an answer is silent. (Turning it back on plays one, to be heard.)
+    await page
+      .getByRole('navigation', { name: 'Areas' })
+      .getByRole('button', { name: 'Settings' })
+      .click();
+    const sounds = page.getByRole('checkbox', {
+      name: 'Play a short sound for a right and for a wrong answer in a review',
+    });
+    expect(await sounds.isChecked()).toBe(true);
+    await sounds.uncheck();
+    await sections(page).getByRole('button', { name: 'Review' }).click();
+    await options(page)
+      .nth((await optionTexts(page)).indexOf(CORRECT))
+      .click();
+    await ratings(page).waitFor();
+    await page.waitForTimeout(300);
+    expect(await played()).toHaveLength(2);
+  });
+
   it('keeps a card rated "Again" in the queue of the day and reviews one collection alone', async () => {
     const page = await withTwoCards();
     await createCollection(page, 'Empty');

@@ -55,3 +55,4 @@ First ADRs to write: 001 build strategy (D16, D17), 002 monorepo and core bounda
 | [030](030-card-media.md) | Video and audio on cards, and the collection package | accepted |
 | [031](031-study-music.md) | Study music: YouTube Music and Spotify | accepted |
 | [032](032-google-sign-in.md) | Google sign-in in the desktop web panes | accepted |
+| [033](033-answer-sounds.md) | Answer sounds in a review | accepted |

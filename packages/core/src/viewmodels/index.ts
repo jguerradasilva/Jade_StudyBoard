@@ -20,6 +20,7 @@ export * from './chat-relay';
 export * from './exam';
 export * from './pomodoro';
 export * from './music';
+export * from './answer-sound';
 export * from './notes';
 export * from './calendar';
 export * from './ink';

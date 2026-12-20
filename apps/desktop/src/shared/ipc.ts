@@ -254,6 +254,8 @@ export interface PreferencesView {
   /** The tested models, the default first. */
   models: { id: string; label: string }[];
   reminder: ReminderPreference;
+  /** A short sound marks a right and a wrong answer in a review (ADR 033). */
+  answerSounds: boolean;
   /** The interface language chosen on this computer, or null to follow the system (ADR 023). */
   language: 'en' | 'pt-BR' | null;
   /** The interface language in use. */
@@ -280,6 +282,7 @@ export interface IpcContract {
   /** Only a model from the tested list. */
   'preferences:setModel': { input: { model: string }; output: PreferencesView };
   'preferences:setReminder': { input: ReminderPreference; output: PreferencesView };
+  'preferences:setAnswerSounds': { input: { enabled: boolean }; output: PreferencesView };
   'preferences:setDraftVia': { input: { via: 'api' | 'chat' }; output: PreferencesView };
   'preferences:setProvider': { input: { provider: Provider }; output: PreferencesView };
   /** Asks the provider which models the stored key can use. Costs no tokens. */
@@ -555,6 +558,7 @@ const CHANNELS: Record<IpcChannel, true> = {
   'preferences:get': true,
   'preferences:setModel': true,
   'preferences:setReminder': true,
+  'preferences:setAnswerSounds': true,
   'preferences:setDraftVia': true,
   'preferences:setProvider': true,
   'preferences:listModels': true,

@@ -3,9 +3,16 @@
 // and offers Again / Hard / Good / Easy with what each would do (F13, F14). The session, the
 // shuffle and the schedule are core's, in the main process; before an answer this screen does
 // not hold which option is right.
-import type { Rating, ReviewState, TutorAnswer, WorkspaceSummary } from '@jade/core';
+import {
+  answerSoundFor,
+  type Rating,
+  type ReviewState,
+  type TutorAnswer,
+  type WorkspaceSummary,
+} from '@jade/core';
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
 
+import { playAnswerSound } from './answerSound';
 import { call, messageOf } from './api';
 import { MediaBlock } from './CardMedia';
 import { focusOnMount } from './focus';
@@ -81,12 +88,27 @@ export function ReviewScreen({
   const [error, setError] = useState<string | null>(null);
   // One call at a time: a second key press while the first is on its way is dropped.
   const calling = useRef(false);
+  // A short sound marks a right and a wrong answer (ADR 033), unless Settings turned it off.
+  const sounds = useRef(false);
+  useEffect(() => {
+    let stale = false;
+    call('preferences:get', null)
+      .then((preferences) => {
+        if (!stale) sounds.current = preferences.answerSounds;
+      })
+      .catch(() => undefined);
+    return () => {
+      stale = true;
+    };
+  }, []);
 
   const run = async (request: () => Promise<ReviewState>): Promise<ReviewState | null> => {
     if (calling.current) return null;
     calling.current = true;
     try {
       const next = await request();
+      const sound = sounds.current ? answerSoundFor(state, next) : null;
+      if (sound) playAnswerSound(sound);
       setState(next);
       setError(null);
       return next;
