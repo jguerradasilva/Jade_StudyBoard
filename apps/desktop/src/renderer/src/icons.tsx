@@ -125,6 +125,16 @@ function RailIcon({ d }: { d: string }) {
   );
 }
 
+/** A window with its side bar and an arrow pointing at it: the side bars are put away. */
+export function HideBarsIcon() {
+  return <RailIcon d="M3 4h14v12H3zM7.500 4v12M13.500 8l-2 2 2 2" />;
+}
+
+/** A small arrow pointing into the window: the side bars come back. */
+export function ShowBarsIcon() {
+  return <StrokeIcon path="M6 3.500L10.500 8 6 12.500" />;
+}
+
 export function BoardIcon() {
   return <RailIcon d="M3.5 3.5h5.5v7H3.5zM11 3.5h5.5v4H11zM11 9.5h5.5v7H11zM3.5 12.5h5.5v4H3.5z" />;
 }

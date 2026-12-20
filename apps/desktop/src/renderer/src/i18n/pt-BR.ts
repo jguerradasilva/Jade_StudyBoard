@@ -504,6 +504,9 @@ export const ptBR: DesktopMessages = {
     musicPlaying: '(tocando)',
     musicOn: 'Parar',
     stopMusic: 'Parar a música',
+    hide: 'Ocultar',
+    hideBars: (shortcut: string) => `Ocultar as barras laterais (${shortcut})`,
+    showBars: (shortcut: string) => `Mostrar as barras laterais (${shortcut})`,
   },
   exam: {
     title: 'Simulado',

@@ -6,12 +6,14 @@ import {
   BrowserIcon,
   CalendarIcon,
   CardsIcon,
+  HideBarsIcon,
   MusicIcon,
   NotebookIcon,
   SettingsIcon,
 } from './icons';
 import { t } from './i18n';
 import { Logo } from './Logo';
+import { SIDE_BARS_SHORTCUT } from './useSideBars';
 import type { Area } from './view';
 
 const AREAS: readonly { area: Area; icon: () => ReactNode }[] = [
@@ -28,6 +30,8 @@ interface RailProps {
   onOpen: (area: Area) => void;
   /** Music is making sound (ADR 031): the Music button says so on every screen. */
   musicPlaying: boolean;
+  /** Puts the rail and the side panel away. */
+  onHide: () => void;
   /** Shown under the areas, above Settings: the Pomodoro timer. */
   children?: ReactNode;
 }
@@ -62,7 +66,7 @@ function RailButton({
   );
 }
 
-export function Rail({ area, onOpen, musicPlaying, children }: RailProps) {
+export function Rail({ area, onOpen, musicPlaying, onHide, children }: RailProps) {
   return (
     <nav className="rail" aria-label={t().rail.areas}>
       <div className="rail-logo">
@@ -88,6 +92,16 @@ export function Rail({ area, onOpen, musicPlaying, children }: RailProps) {
           current={area === 'settings'}
           onOpen={onOpen}
         />
+        <button
+          type="button"
+          className="rail-item rail-hide"
+          aria-label={t().rail.hideBars(SIDE_BARS_SHORTCUT)}
+          title={t().rail.hideBars(SIDE_BARS_SHORTCUT)}
+          onClick={onHide}
+        >
+          <HideBarsIcon />
+          <span>{t().rail.hide}</span>
+        </button>
       </div>
     </nav>
   );

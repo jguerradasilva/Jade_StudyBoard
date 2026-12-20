@@ -57,6 +57,7 @@ describe('desktop shell', () => {
       'Music',
       '25:00',
       'Settings',
+      'Hide',
     ]);
     await page.getByRole('heading', { level: 1, name: 'Review' }).waitFor();
     await page.getByText('There are no cards yet.').waitFor();
@@ -68,6 +69,44 @@ describe('desktop shell', () => {
       .locator('.rail-logo')
       .evaluate((element) => getComputedStyle(element).color);
     expect(brand).toBe('rgb(0, 168, 107)');
+  });
+
+  it('puts the rail and the side panel away together, and remembers it (MVP 5)', async () => {
+    const { page, app } = await start();
+    const rail = page.getByRole('navigation', { name: 'Areas' });
+    const panel = page.getByRole('navigation', { name: 'Sections' });
+    const workWidth = async () => (await page.getByRole('main').boundingBox())?.width ?? 0;
+    const before = await workWidth();
+
+    // The button of the rail puts both away; a thin handle on the edge brings them back.
+    await rail.getByRole('button', { name: 'Hide the side bars (Ctrl+B)' }).click();
+    await rail.waitFor({ state: 'detached' });
+    await panel.waitFor({ state: 'detached' });
+    const handle = page.getByRole('button', { name: 'Show the side bars (Ctrl+B)' });
+    expect((await handle.boundingBox())?.width).toBeLessThan(20);
+    expect(await workWidth()).toBeGreaterThan(before + 250);
+    await handle.click();
+    await rail.waitFor();
+    await panel.waitFor();
+    await handle.waitFor({ state: 'detached' });
+
+    // The shortcut does the same, from a field too, and the choice holds in the next run.
+    await page.keyboard.press('Control+b');
+    await rail.waitFor({ state: 'detached' });
+    await page.keyboard.press('Control+b');
+    await page.getByRole('button', { name: '+ New collection' }).click();
+    await page.getByLabel('Collection name').fill('Bio');
+    await page.keyboard.press('Control+b');
+    await rail.waitFor({ state: 'detached' });
+    await handle.waitFor();
+    await app.close();
+
+    launched = await launchApp(userData.path);
+    const again = launched.page;
+    await again.getByRole('button', { name: 'Show the side bars (Ctrl+B)' }).waitFor();
+    expect(await again.getByRole('navigation', { name: 'Areas' }).count()).toBe(0);
+    await again.getByRole('button', { name: 'Show the side bars (Ctrl+B)' }).click();
+    await again.getByRole('navigation', { name: 'Areas' }).waitFor();
   });
 
   it('shows the detail panel on the screens that have one', async () => {

@@ -19,11 +19,12 @@ import { SettingsScreen } from './SettingsScreen';
 import { StatsScreen } from './StatsScreen';
 import { Sidebar } from './Sidebar';
 import { stopMusic, useMusicState } from './useMusic';
+import { SIDE_BARS_SHORTCUT, useSideBars } from './useSideBars';
 import { useSync } from './useSync';
 import { useWorkspace } from './useWorkspace';
 import { areaOf, type Area, type View } from './view';
 import { Rail } from './Rail';
-import { StopMusicIcon } from './icons';
+import { ShowBarsIcon, StopMusicIcon } from './icons';
 import { t, useLocale } from './i18n';
 
 function SettingsArea({ banner, children }: { banner: ReactNode; children: ReactNode }) {
@@ -84,6 +85,9 @@ export function App() {
   const [examFocus, setExamFocus] = useState(false);
   const examRunning = useRef(false);
   examRunning.current = examFocus;
+  // The rail and the side panel can be put away together (MVP 5).
+  const sideBars = useSideBars(!examFocus);
+  const barsOnShow = !examFocus && !sideBars.hidden;
   const chatPromptId = chatPrompt?.id ?? null;
   useEffect(() => {
     setChatDocked(false);
@@ -222,8 +226,19 @@ export function App() {
           }
         />
       )}
-      {!examFocus && (
-        <Rail area={area} onOpen={openArea} musicPlaying={music.audible}>
+      {!examFocus && sideBars.hidden && (
+        <button
+          type="button"
+          className="bars-handle"
+          aria-label={t().rail.showBars(SIDE_BARS_SHORTCUT)}
+          title={t().rail.showBars(SIDE_BARS_SHORTCUT)}
+          onClick={sideBars.toggle}
+        >
+          <ShowBarsIcon />
+        </button>
+      )}
+      {barsOnShow && (
+        <Rail area={area} onOpen={openArea} musicPlaying={music.audible} onHide={sideBars.toggle}>
           {music.open && (
             <button
               type="button"
@@ -240,7 +255,7 @@ export function App() {
         </Rail>
       )}
       {/* Settings keeps the panel: the sync line and the way back to the cards stay in view. */}
-      {!examFocus && (area === 'cards' || area === 'settings') && (
+      {barsOnShow && (area === 'cards' || area === 'settings') && (
         <Sidebar
           view={view}
           summary={summary}

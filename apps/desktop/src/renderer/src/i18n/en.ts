@@ -493,6 +493,9 @@ export const en = {
     musicPlaying: '(playing)',
     musicOn: 'Stop',
     stopMusic: 'Stop the music',
+    hide: 'Hide',
+    hideBars: (shortcut: string) => `Hide the side bars (${shortcut})`,
+    showBars: (shortcut: string) => `Show the side bars (${shortcut})`,
   },
   exam: {
     title: 'Exam simulation',
