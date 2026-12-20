@@ -8,6 +8,8 @@ import { z } from 'zod';
 import type { DbContext } from '../db/database';
 import { getSetting, setSetting } from '../db/repositories/settings';
 import { devices } from '../db/schema';
+import { syncMediaFiles, type MediaSyncCounts, type SyncMediaAccess } from '../media/sync';
+import type { MediaStore } from '../ports';
 import { deviceIdSchema } from '../schema/ids';
 import type { DevicePlatform, SyncFileProblem } from '../sync/file';
 import type { SyncCounts } from '../sync/merge';
@@ -93,6 +95,29 @@ export function getSyncStatus(context: DbContext, thisDeviceId: string): SyncSta
     lastSync: folder === null ? null : getSetting(context, KEY_LAST_SYNC, lastSyncSchema),
     devices: list,
   };
+}
+
+/**
+ * Adds what happened to the media files (ADR 030) to the record of the sync that just ran.
+ * Null: the media step itself failed; the data was synced all the same.
+ */
+export function recordMediaSync(context: DbContext, counts: MediaSyncCounts | null): void {
+  const last = getSetting(context, KEY_LAST_SYNC, lastSyncSchema);
+  if (last === null) return;
+  const say = coreMessages().sync;
+  const sentences =
+    counts === null
+      ? [say.mediaFailed]
+      : [
+          counts.received > 0 ? say.mediaReceived(counts.received) : null,
+          counts.sent > 0 ? say.mediaSent(counts.sent) : null,
+          counts.waiting > 0 ? say.mediaWaiting(counts.waiting) : null,
+        ].filter((sentence): sentence is string => sentence !== null);
+  if (sentences.length === 0) return;
+  setSetting(context, KEY_LAST_SYNC, {
+    ...last,
+    message: [last.message, ...sentences].join(' '),
+  });
 }
 
 /** Records a sync that could not run, for example because the folder could not be read. */
@@ -204,6 +229,11 @@ export function createFolderSyncer(options: {
   context: DbContext;
   device: ThisDevice;
   access: SyncFolderAccess;
+  /**
+   * The media files of the cards (ADR 030): the `media` subfolder of the sync folder and the
+   * files of this device. Without it only what the cards say about their media is synced.
+   */
+  media?: { access: SyncMediaAccess; store: MediaStore };
   /** Says why the folder could not be read or written, in a sentence for the user. */
   describeError: (error: unknown) => string;
   /** Called after each sync, so the interface can show the new data. */
@@ -225,6 +255,13 @@ export function createFolderSyncer(options: {
       const result = syncFolder(context, { device, files });
       if (result.ok && result.write) {
         await access.write(folder, result.write.fileName, result.write.text);
+      }
+      // After the file of this device is written: a device that sees a media file in the
+      // folder can already read which card names it.
+      if (result.ok && options.media) {
+        const media = options.media;
+        const counts = await syncMediaFiles(context, { folder, ...media }).catch(() => null);
+        recordMediaSync(context, counts);
       }
     } catch (error) {
       recordSyncFailure(context, describeError(error));

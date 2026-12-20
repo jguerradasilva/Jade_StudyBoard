@@ -8,7 +8,7 @@ import type { CardContent } from '../schema/card';
 import type { MediaLink } from '../schema/media';
 import { createTestDatabase, createTestRandom } from '../testing/db';
 import { deviceId, makeMediaBytes } from '../testing/fixtures';
-import { describeBytes, mediaPlayerOf, saveCardMedia } from './card-media';
+import { attachCardMedia, describeBytes, mediaPlayerOf, saveCardMedia } from './card-media';
 import { createExamSession } from './exam';
 import { createReviewSession } from './review-session';
 
@@ -98,6 +98,43 @@ describe('saveCardMedia', () => {
       question: 'Which word do you hear?',
       media: { question: file, explanation: null },
     });
+  });
+});
+
+describe('attachCardMedia', () => {
+  it('keeps a picked file and sets it on the card', async () => {
+    const { context, store, card } = await setup();
+    const bytes = makeMediaBytes('wav', 7, 4096);
+    const result = await attachCardMedia(context, store, {
+      cardId: card.id,
+      side: 'explanation',
+      picked: { ok: true, name: 'said.wav', bytes },
+    });
+    expect(result.ok).toBe(true);
+    const media = getCard(context, card.id)?.media.explanation;
+    expect(media).toMatchObject({ kind: 'file', format: 'wav', name: 'said.wav', bytes: 4096 });
+    if (media?.kind !== 'file') throw new Error('the file was not set');
+    expect(await store.has(media)).toBe(true);
+  });
+
+  it('says why a file is not kept, and leaves the card as it was', async () => {
+    const { context, store, card } = await setup();
+    const before = store.size();
+    const tooLarge = await attachCardMedia(context, store, {
+      cardId: card.id,
+      side: 'question',
+      picked: { ok: false, reason: 'too-large' },
+    });
+    expect(tooLarge.ok).toBe(false);
+    expect(tooLarge.ok ? '' : tooLarge.message).toContain('50 MB');
+    const notMedia = await attachCardMedia(context, store, {
+      cardId: card.id,
+      side: 'question',
+      picked: { ok: true, name: 'notes.mp3', bytes: new TextEncoder().encode('just some text') },
+    });
+    expect(notMedia.ok).toBe(false);
+    expect(store.size()).toBe(before);
+    expect(getCard(context, card.id)?.media.question).toBeNull();
   });
 });
 

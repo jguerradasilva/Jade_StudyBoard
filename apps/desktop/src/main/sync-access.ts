@@ -2,10 +2,17 @@
 // step. Reads only the sync files of the folder and writes only this device's file, through a
 // temporary file renamed over it, so the provider never uploads half a file.
 import { randomBytes } from 'node:crypto';
-import { readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { isSyncFileName, MAX_SYNC_FILE_BYTES, type SyncFolderAccess } from '@jade/core';
+import {
+  isSyncFileName,
+  MAX_SYNC_FILE_BYTES,
+  parseMediaFileName,
+  SYNC_MEDIA_FOLDER,
+  type SyncFolderAccess,
+  type SyncMediaAccess,
+} from '@jade/core';
 import { mainMessages } from './messages';
 
 export function createSyncAccess(): SyncFolderAccess {
@@ -35,9 +42,59 @@ export function createSyncAccess(): SyncFolderAccess {
   };
 }
 
+const codeOf = (error: unknown): unknown => (error as { code?: unknown } | null)?.code;
+
+/**
+ * The `media` subfolder of the sync folder (ADR 030): the media files of the cards, under the
+ * names they have in the app. Only names of that form are listed, read or written.
+ */
+export function createSyncMediaAccess(): SyncMediaAccess {
+  const pathOf = (folder: string, name: string): string => {
+    if (parseMediaFileName(name) === null) throw new Error('not a media file name');
+    return join(folder, SYNC_MEDIA_FOLDER, name);
+  };
+  return {
+    list: async (folder) => {
+      const directory = join(folder, SYNC_MEDIA_FOLDER);
+      let entries;
+      try {
+        entries = await readdir(directory, { withFileTypes: true });
+      } catch (error) {
+        // No device has put a media file in this folder yet.
+        if (codeOf(error) === 'ENOENT') return [];
+        throw error;
+      }
+      const files = [];
+      for (const entry of entries) {
+        if (!entry.isFile() || parseMediaFileName(entry.name) === null) continue;
+        files.push({ name: entry.name, bytes: (await stat(join(directory, entry.name))).size });
+      }
+      return files;
+    },
+    read: async (folder, name) => new Uint8Array(await readFile(pathOf(folder, name))),
+    write: async (folder, name, bytes) => {
+      const target = pathOf(folder, name);
+      const directory = join(folder, SYNC_MEDIA_FOLDER);
+      // Not recursive: a sync folder that is gone is not made again by this.
+      await mkdir(directory).catch((error: unknown) => {
+        if (codeOf(error) !== 'EEXIST') throw error;
+      });
+      // Under another name first, so the provider never uploads half a file as the file.
+      const temporary = join(directory, `.jade-${randomBytes(6).toString('hex')}.tmp`);
+      try {
+        await writeFile(temporary, bytes);
+        await rename(temporary, target);
+      } catch (error) {
+        await rm(temporary, { force: true });
+        throw error;
+      }
+    },
+  };
+}
+
 /** Why the folder could not be used, in words. The path and the system message stay here. */
 export function describeSyncError(error: unknown): string {
-  const code = (error as { code?: unknown } | null)?.code;
+  const code = codeOf(error);
   if (code === 'ENOENT' || code === 'ENOTDIR') {
     return mainMessages().syncFolderMissing;
   }

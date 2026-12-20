@@ -21,7 +21,7 @@ list of tools on Android).
 | Area | What it holds |
 | --- | --- |
 | **Board** | The first screen. Today in one place: cards to study, reviews done, minutes of focus, the streak, the agenda of today and what comes next, and shortcuts back to the drafts that wait, the notebook page changed last and the last simulation. Sticky notes sit under it on the desktop and one tap away on Android. It stores nothing of its own. |
-| **Cards** | Everything of MVPs 1 to 3: capture from a page, drafting in the style of the exam, triage of drafts, collections, review with FSRS, stats, readiness by exam domain. Plus the **exam simulation** (ADR 027): choose the collections, the number of questions and the time; a focus mode with no feedback until the end; a report by domain. A simulation never changes the review schedule. |
+| **Cards** | Everything of MVPs 1 to 3: capture from a page, drafting in the style of the exam, triage of drafts, collections, review with FSRS, stats, readiness by exam domain. Plus the **exam simulation** (ADR 027): choose the collections, the number of questions and the time; a focus mode with no feedback until the end; a report by domain. A simulation never changes the review schedule. A card may carry a **video or audio** with its question and with its explanation (ADR 030): a file the app keeps, or a link to YouTube or to a media file on the web. An export with media files is a zip package, and the sync folder carries the files. |
 | **Browser** | On the desktop, the lesson and an assistant chat side by side (ADR 024), with capture from the lesson pane. On Android, the import browser. |
 | **Notebook** | Pages of typed text with pen, highlighter and eraser on the same sheet, undo and redo (ADR 029). |
 | **Calendar** | Study sessions, exam dates and other entries on a month, next to what each day holds: cards due, reviews done, focus minutes, simulations (ADR 026). |
@@ -59,6 +59,8 @@ The suite is a set of basic tools, not a replacement for a full editor or planne
 - Calendar: no recurrence, invitations or link to an outside calendar.
 - Sticky notes: plain text, six colours.
 - Exam simulation: multiple choice only, as the cards; no question bank outside the user's own.
+- Card media: one item with the question and one with the explanation, files up to 50 MB;
+  no images, no recording inside the app, no trimming.
 - Browser: no extensions, downloads manager or password manager; sign-in to a site happens on
   the site, in a session the app cannot read.
 
@@ -72,6 +74,9 @@ Stated here so nobody takes them for tested (the pull requests say the same):
   type-checked and bundled, not run on a device.
 - The macOS keychain path after the rename, and signing in to the assistant sites inside the
   study browser.
+- Card media: YouTube playback in the player (the build machines cannot reach YouTube), a
+  real video file played and sought on the desktop, and every media screen on an Android
+  device (file picker, players, package export and import, media in the sync folder).
 
 ## What could come next
 

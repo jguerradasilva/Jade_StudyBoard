@@ -111,6 +111,15 @@ export const corePtBR: CoreMessages = {
       n === 1
         ? `1 arquivo foi ignorado: ${names}.`
         : `${String(n)} arquivos foram ignorados: ${names}.`,
+    mediaReceived: (n) =>
+      n === 1 ? '1 arquivo de mídia recebido.' : `${String(n)} arquivos de mídia recebidos.`,
+    mediaSent: (n) =>
+      n === 1 ? '1 arquivo de mídia enviado.' : `${String(n)} arquivos de mídia enviados.`,
+    mediaWaiting: (n) =>
+      n === 1
+        ? '1 arquivo de mídia dos cards ainda não está na pasta.'
+        : `${String(n)} arquivos de mídia dos cards ainda não estão na pasta.`,
+    mediaFailed: 'Não foi possível copiar os arquivos de mídia desta vez.',
     kinds: {
       collections: ['coleção', 'coleções'],
       sources: ['fonte', 'fontes'],

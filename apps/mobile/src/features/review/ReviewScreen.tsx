@@ -45,6 +45,7 @@ import {
   sourceText,
 } from './present';
 import { useT } from '../../i18n';
+import { MediaBlock } from '../media/CardMedia';
 
 const RATING_COLORS: Record<Rating, string> = {
   Again: COLORS.wrong,
@@ -257,6 +258,7 @@ function CardView({ state, onSelect }: { state: ReviewState; onSelect: (id: stri
       <Text style={styles.question} accessibilityRole="header">
         {card.question}
       </Text>
+      {card.media !== null && <MediaBlock media={card.media} />}
       {!answered && chooseText(card.answerCount, state.selectedOptionIds.length) !== null && (
         <Text style={styles.choose} accessibilityLiveRegion="polite">
           {chooseText(card.answerCount, state.selectedOptionIds.length)}
@@ -283,6 +285,7 @@ function CardView({ state, onSelect }: { state: ReviewState; onSelect: (id: stri
             {outcomeText(state)}
           </Text>
           {state.explanation !== null && <Text style={common.body}>{state.explanation}</Text>}
+          {state.explanationMedia !== null && <MediaBlock media={state.explanationMedia} />}
           {source !== null &&
             (url === null ? (
               <Text style={common.muted}>{source}</Text>

@@ -9,7 +9,7 @@ import { ZodError } from 'zod';
 import { useDatabase } from '../../src/db/DatabaseProvider';
 import { readSummary } from '../../src/db/today';
 import { useCoreQuery } from '../../src/db/useCoreQuery';
-import { importPickedFile } from '../../src/features/collections/transfer';
+import { importedRoute, importPickedFile } from '../../src/features/collections/transfer';
 import { Button, Issues, useAction } from '../../src/ui/controls';
 import { ScreenHeader } from '../../src/ui/ScreenHeader';
 import { COLORS, common, MIN_TOUCH_TARGET, RADII, SPACING } from '../../src/ui/theme';
@@ -31,7 +31,7 @@ export default function Collections() {
       if (result.status === 'refused') setImportIssues(result.issues);
       if (result.status === 'imported') {
         refresh();
-        router.push(`/collection/${result.collectionId}`);
+        router.push(importedRoute(result));
       }
     });
 

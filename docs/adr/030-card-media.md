@@ -65,7 +65,13 @@ in place of the player.
   `youtube-nocookie.com`; the request names the app in its `Referer`, as that player asks of
   apps that embed it. Next to Play there is always "Open in the browser", so a video the
   embedded player refuses (its owner can forbid embedding) is one click away.
-  On Android the link plays in a web view (YouTube) or in the system player (a file address).
+- On Android both kinds play in a small web view that shows one page the app wrote: a video
+  or audio element with the system's controls, or the frame of the YouTube player. No native
+  player module is added. The view of a file may read the media directory and runs no script;
+  the view of a link reads nothing of the phone, and runs scripts only for YouTube. The page
+  goes nowhere else (a tap on a link inside the YouTube player is refused), third-party cookies
+  are off, so the player does not get the sign-ins of the capture browser, and "Open in
+  another app" hands the address to the system.
 
 **Export and import (F17).** A collection whose cards have no media file is exported as the
 JSON file of format 1, as before. One that has files is exported as a **zip package**:
@@ -89,16 +95,30 @@ not pass 4 GB.
 **Sync.** The descriptors travel in the sync file with the cards. `syncSchemaVersion` goes to 2:
 an app from before this ADR would read a card, drop the field it does not know and could write
 the card back without it, so it must stop instead (it already refuses a higher version). A
-version-1 file is still read. The media files themselves travel through the sync folder in a
-`media` subfolder, each device adding what the folder lacks and fetching what its cards name;
-that part is built after the players and has its own pull request.
+version-1 file is still read.
+
+The media files themselves travel through the sync folder in a `media` subfolder, under the
+names they have in the app. After the data is merged and the device's own sync file is written,
+the device puts in the subfolder each file its cards name that the folder lacks, and takes from
+it each file its cards name that it lacks. A file is taken only when its length, its first bytes
+and its SHA-256 are what the card says: a file the cloud provider has only half uploaded does
+not match, is left, and is taken on a later sync. The outcome of the sync says how many files
+came, went and are still missing. A failure to copy media never fails the sync of the data.
+
+Nothing is removed from the subfolder. A device cannot know that no other device still needs a
+file, and removing too early would cost a download that then never comes. The user may empty
+the subfolder at any time: each device puts back what its cards use.
 
 **Build order.** Core and desktop; Android; media files in the sync folder.
 
 ## Consequences
 
-- The app's data is no longer one database file. A backup of the data directory still has
-  everything; the Android backup rules (ADR 011) must cover the `media` directory.
+- The app's data is no longer one database file. On the desktop a backup of the data directory
+  still has everything. On Android the `media` directory goes with a transfer from one phone
+  to another but stays out of the cloud backup (ADR 011): that backup holds 25 MB for the whole
+  app and is not made at all when the app passes it, so media in it would cost the database
+  its copy. After a restore from the cloud the cards show the "not on this device" line until
+  the sync folder or an export package brings the files back.
 - Old builds stop syncing with a device that has the new one, with the message that asks to
   update. With one user and two devices that is an update of both, once.
 - Playing a link contacts the site of the link (for YouTube, Google). It happens on the user's

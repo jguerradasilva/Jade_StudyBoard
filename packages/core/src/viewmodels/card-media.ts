@@ -4,10 +4,12 @@ import type { DbContext } from '../db/database';
 import { RecordNotFoundError } from '../db/errors';
 import { setCardMedia } from '../db/repositories/cards';
 import { coreMessages } from '../i18n/index';
+import { attachMediaFile } from '../media/files';
 import type { MediaStore } from '../ports';
 import type { Card } from '../schema/card';
 import {
   linkPlayerOf,
+  MEDIA_LIMITS,
   mediaFileName,
   mediaSchema,
   mediaTypeOf,
@@ -42,6 +44,33 @@ export async function saveCardMedia(
       return { ok: false, message: coreMessages().cardGone };
     throw error;
   }
+}
+
+/** A file the user picked, as the app's file picker hands it over. */
+export type PickedMediaFile =
+  | { ok: true; name: string; bytes: Uint8Array }
+  /** Larger than the picker was told to read. */
+  | { ok: false; reason: 'too-large' };
+
+/** Keeps a picked file and sets it as the media of one side of a saved card. */
+export async function attachCardMedia(
+  context: DbContext,
+  store: MediaStore,
+  input: { cardId: string; side: MediaSide; picked: PickedMediaFile },
+): Promise<CardMediaResult> {
+  if (!input.picked.ok) {
+    return {
+      ok: false,
+      message: coreMessages().media.fileTooLarge(MEDIA_LIMITS.maxFileBytes / 1024 / 1024),
+    };
+  }
+  const attached = await attachMediaFile(store, input.picked);
+  if (!attached.ok) return attached;
+  return saveCardMedia(context, store, {
+    cardId: input.cardId,
+    side: input.side,
+    media: attached.media,
+  });
 }
 
 /** What a screen needs to play one media item. */

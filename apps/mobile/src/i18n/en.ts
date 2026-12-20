@@ -221,8 +221,8 @@ export const en = {
     name: 'Collection name',
     namePlaceholder: 'For example, Biology',
     create: 'Create collection',
-    importJson: 'Import JSON',
-    importLabel: 'Import a collection from a JSON file',
+    importJson: 'Import',
+    importLabel: 'Import a collection from an export file or a package',
     empty: 'No collections yet.',
     difficulty: (label: string) => `${label} difficulty`,
     options: (n: number) => count(n, 'option', 'options'),
@@ -256,7 +256,7 @@ export const en = {
     search: 'Search cards',
     searchPlaceholder: 'Words in the question, options or tags',
     matches: (n: number) => count(n, 'card matches', 'cards match'),
-    exportJson: 'Export JSON',
+    exportJson: 'Export',
     withReviews: 'Include the review history, so the schedule comes along',
     withReviewsLabel: 'Include the review history',
     export: 'Export…',
@@ -649,6 +649,40 @@ export const en = {
     deleteTitle: 'Delete this page?',
     deleteBody: 'Its text and its ink are removed from every device that syncs.',
     ink: (n: number) => (n === 0 ? 'No ink' : `Ink: ${count(n, 'stroke', 'strokes')}`),
+  },
+  media: {
+    types: { video: 'video', audio: 'audio' },
+    linkKinds: {
+      youtube: 'YouTube video',
+      video: 'Video on the web',
+      audio: 'Audio on the web',
+    },
+    play: 'Play',
+    openOutside: 'Open in another app',
+    player: (what: string) => `Player: ${what}`,
+    missing: (file: string) =>
+      `“${file}” is not on this phone yet. It comes with the next sync, or with an export package that has it.`,
+    sides: {
+      question: 'Video or audio with the question',
+      explanation: 'Video or audio with the explanation',
+    },
+    addFile: 'Add a file',
+    addLink: 'Add a link',
+    fileHint: 'mp4, webm, mp3, m4a, ogg or wav, up to 50 MB.',
+    linkLabel: 'Address of the video or audio',
+    linkHint:
+      'A YouTube address, or an https address that ends in .mp4, .webm, .mp3, .m4a, .ogg or .wav.',
+    saveLink: 'Add',
+    remove: 'Remove',
+    chip: 'media',
+    exportedWith: (files: number, missing: number) =>
+      files === 0
+        ? ''
+        : ` ${count(files - missing, 'media file is', 'media files are')} in the package.`,
+    exportMissing: (n: number) =>
+      `${count(n, 'media file is', 'media files are')} not on this phone and went without: the cards in the package still name ${n === 1 ? 'it' : 'them'}.`,
+    importMissing: (n: number) =>
+      `${count(n, 'media file', 'media files')} did not come with the imported file. The cards say so where the player would be.`,
   },
   // @end
 };

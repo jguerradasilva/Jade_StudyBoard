@@ -33,3 +33,6 @@ reading the rules a local `expo prebuild` writes, not on a device.
   device or emulator (`adb shell bmgr backupnow` and a reinstall) is still to be done by the
   owner before the release.
 - A new place for user data (for example, sync files in another folder) must be added here.
+- Added with ADR 030: the media files of the cards (`files/media/`) are in the device transfer
+  rules only. The cloud backup holds 25 MB for the whole app and is skipped when the app passes
+  it, so media stays out of it to keep the database's copy.

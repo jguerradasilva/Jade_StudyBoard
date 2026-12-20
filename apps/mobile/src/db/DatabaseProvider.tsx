@@ -13,6 +13,7 @@ import {
   interfaceLanguage,
   resolveLocale,
   setLocale,
+  sweepMediaFiles,
   type DbContext,
   type Drafter,
   type FolderSyncer,
@@ -23,7 +24,8 @@ import { Message } from '../ui/Message';
 import { createClaudeApi } from '../platform/claude';
 import { readOrCreateDeviceId } from '../platform/device';
 import { keyVaultOf } from '../platform/key-vault';
-import { describeSyncError, syncAccess } from '../platform/sync-folder';
+import { mediaStore } from '../platform/media-store';
+import { describeSyncError, syncAccess, syncMediaAccess } from '../platform/sync-folder';
 import { notifyDataChanged } from './changes';
 import { openAppDatabase } from './open';
 import { systemLanguageTag, t, useT } from '../i18n';
@@ -66,10 +68,13 @@ function open(): Opened {
       context,
       device: { id: deviceId, name: 'Android phone', platform: 'android' },
       access: syncAccess,
+      media: { access: syncMediaAccess, store: mediaStore },
       describeError: describeSyncError,
       onSynced: notifyDataChanged,
     });
     const pomodoro = createPomodoroTimer({ context, deviceId });
+    // Media files no card names any more go, now that nothing is being attached (ADR 030).
+    void sweepMediaFiles(context, mediaStore).catch(() => undefined);
     return { ok: true, data: { context, deviceId, drafter, syncer, chat, pomodoro } };
   } catch (error) {
     return {
