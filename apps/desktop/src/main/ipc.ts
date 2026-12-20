@@ -74,8 +74,7 @@ import {
   getSetting,
   getWorkspaceSummary,
   importCollectionFile,
-  attachMediaFile,
-  coreMessages,
+  attachCardMedia,
   linkPlayerOf,
   MEDIA_LIMITS,
   saveCardMedia,
@@ -1108,17 +1107,7 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
         if (!getCard(context, cardId)) throw new RecordNotFoundError('cards', cardId);
         const picked = await userFiles.openMedia(MEDIA_LIMITS.maxFileBytes);
         if (picked === null) return { status: 'cancelled' };
-        if (!picked.ok) {
-          return {
-            status: 'refused',
-            message: coreMessages().media.fileTooLarge(MEDIA_LIMITS.maxFileBytes / 1024 / 1024),
-          };
-        }
-        const attached = await attachMediaFile(mediaStore, picked);
-        if (!attached.ok) return { status: 'refused', message: attached.message };
-        return mediaSaved(
-          await saveCardMedia(context, mediaStore, { cardId, side, media: attached.media }),
-        );
+        return mediaSaved(await attachCardMedia(context, mediaStore, { cardId, side, picked }));
       },
     },
     'cards:setMediaLink': {

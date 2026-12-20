@@ -55,4 +55,29 @@ describe('collection words', () => {
     expect(exportedText(1, null)).toBe('Exported 1 card.');
     expect(exportedText(3, 7)).toBe('Exported 3 cards and 7 reviews.');
   });
+
+  it('says what a package carried of the media, and what it could not', () => {
+    expect(exportedText(2, null, { files: 2, missing: 0 })).toBe(
+      'Exported 2 cards. 2 media files are in the package.',
+    );
+    expect(exportedText(2, null, { files: 2, missing: 1 })).toBe(
+      'Exported 2 cards. 1 media file is in the package. 1 media file is not on this phone and went without: the cards in the package still name it.',
+    );
+  });
+
+  it('marks a card that has video or audio', () => {
+    const plain = entry({ state: 'New' });
+    expect(cardLine(plain)).toBe('New · Caching');
+    const withLink = {
+      ...plain,
+      card: {
+        ...plain.card,
+        media: {
+          question: { kind: 'link' as const, url: 'https://youtu.be/dQw4w9WgXcQ' },
+          explanation: null,
+        },
+      },
+    };
+    expect(cardLine(withLink)).toBe('New · Caching · media');
+  });
 });

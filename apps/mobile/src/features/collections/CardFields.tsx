@@ -19,6 +19,8 @@ export function CardFields({
   form,
   several: initialSeveral,
   sourceLink,
+  questionMedia,
+  explanationMedia,
   change,
 }: {
   form: CardForm;
@@ -26,6 +28,9 @@ export function CardFields({
   several: boolean;
   /** Under the source fields: the way to the page, or why there is none. */
   sourceLink?: ReactNode;
+  /** Under the question and under the explanation: the media of a saved card (ADR 030). */
+  questionMedia?: ReactNode;
+  explanationMedia?: ReactNode;
   change: (form: CardForm) => void;
 }) {
   const text = useT().cardEditor;
@@ -42,6 +47,7 @@ export function CardFields({
           change({ ...form, question });
         }}
       />
+      {questionMedia}
 
       <View style={styles.section}>
         <Text style={styles.label}>{text.options(several, LIMITS.maxOptions)}</Text>
@@ -134,6 +140,7 @@ export function CardFields({
           change({ ...form, explanation });
         }}
       />
+      {explanationMedia}
 
       <View style={styles.section}>
         <Field

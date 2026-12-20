@@ -24,6 +24,7 @@ import { useAppData } from '../../db/DatabaseProvider';
 import { notifyDataChanged } from '../../db/changes';
 import { useCoreQuery } from '../../db/useCoreQuery';
 import { useT } from '../../i18n';
+import { MediaBlock } from '../media/CardMedia';
 import { systemRandom } from '../../platform/random';
 import { Button, Field } from '../../ui/controls';
 import { COLORS, common, MIN_TOUCH_TARGET, RADII, SPACING } from '../../ui/theme';
@@ -374,6 +375,7 @@ function Running({ session, state }: { session: ExamSession; state: ExamState })
             <Text style={styles.question} accessibilityRole="header">
               {question.question}
             </Text>
+            {question.media !== null && <MediaBlock media={question.media} />}
             {question.answerCount > 1 && (
               <Text style={common.muted}>{text.exam.choose(question.answerCount)}</Text>
             )}
@@ -496,6 +498,7 @@ function ResultQuestion({ question, number }: { question: ExamQuestionResult; nu
       </Pressable>
       {open && (
         <View style={styles.options}>
+          {question.media !== null && <MediaBlock media={question.media} />}
           {question.options.map((option, index) => (
             <View
               key={option.id}
@@ -520,6 +523,7 @@ function ResultQuestion({ question, number }: { question: ExamQuestionResult; nu
             </View>
           ))}
           {question.explanation !== '' && <Text style={common.body}>{question.explanation}</Text>}
+          {question.explanationMedia !== null && <MediaBlock media={question.explanationMedia} />}
         </View>
       )}
     </View>

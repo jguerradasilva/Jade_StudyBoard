@@ -1,5 +1,6 @@
 export * from './files';
 export * from './package';
+export * from './sync';
 export {
   ZipFormatError,
   ZipTooLargeError,

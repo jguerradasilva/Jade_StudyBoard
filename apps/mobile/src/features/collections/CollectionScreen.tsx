@@ -23,7 +23,7 @@ import { Message } from '../../ui/Message';
 import { Button, Field, Issues, Status, useAction } from '../../ui/controls';
 import { COLORS, common, MIN_TOUCH_TARGET, RADII, SPACING } from '../../ui/theme';
 import { cardLine, exportedText, profileSummary } from './present';
-import { importPickedFile, shareCollection } from './transfer';
+import { importedRoute, importPickedFile, shareCollection } from './transfer';
 import { useT } from '../../i18n';
 
 type Panel = 'none' | 'menu' | 'rename' | 'delete' | 'export';
@@ -42,7 +42,11 @@ function readCollection(context: DbContext, id: string, query: string, changedOn
 export function CollectionScreen() {
   const context = useDatabase();
   const text = useT();
-  const { id, saved } = useLocalSearchParams<{ id: string; saved?: string }>();
+  const { id, saved, missingMedia } = useLocalSearchParams<{
+    id: string;
+    saved?: string;
+    missingMedia?: string;
+  }>();
   const [query, setQuery] = useState('');
   const [changedOnly, setChangedOnly] = useState(false);
   const read = useCallback(
@@ -53,10 +57,13 @@ export function CollectionScreen() {
   const [panel, setPanel] = useState<Panel>('none');
   const [name, setName] = useState('');
   const [withReviews, setWithReviews] = useState(true);
-  // Coming from the drafts: how many cards were just saved here.
-  const [notice, setNotice] = useState<string | null>(() =>
-    saved === undefined ? null : text.collections.saved(Number(saved)),
-  );
+  // Coming from the drafts: how many cards were just saved here. Coming from an import: how
+  // many media files its cards name that did not come with the file (ADR 030).
+  const [notice, setNotice] = useState<string | null>(() => {
+    if (saved !== undefined) return text.collections.saved(Number(saved));
+    const missing = Number(missingMedia ?? 0);
+    return missing > 0 ? text.media.importMissing(missing) : null;
+  });
   const [importIssues, setImportIssues] = useState<string[]>([]);
   const action = useAction();
 
@@ -98,7 +105,12 @@ export function CollectionScreen() {
     action.run(async () => {
       const result = await shareCollection(context, collection.id, withReviews);
       setPanel('none');
-      setNotice(exportedText(result.cardCount, withReviews ? result.reviewCount : null));
+      setNotice(
+        exportedText(result.cardCount, withReviews ? result.reviewCount : null, {
+          files: result.mediaCount,
+          missing: result.missingMedia,
+        }),
+      );
     });
 
   const importFile = () =>
@@ -106,7 +118,7 @@ export function CollectionScreen() {
       setImportIssues([]);
       const result = await importPickedFile(context);
       if (result.status === 'refused') setImportIssues(result.issues);
-      if (result.status === 'imported') router.push(`/collection/${result.collectionId}`);
+      if (result.status === 'imported') router.push(importedRoute(result));
     });
 
   const header = (

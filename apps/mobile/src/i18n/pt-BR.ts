@@ -223,8 +223,8 @@ export const ptBR: MobileMessages = {
     name: 'Nome da coleção',
     namePlaceholder: 'Por exemplo, Biologia',
     create: 'Criar coleção',
-    importJson: 'Importar JSON',
-    importLabel: 'Importar uma coleção de um arquivo JSON',
+    importJson: 'Importar',
+    importLabel: 'Importar uma coleção de um arquivo de exportação ou de um pacote',
     empty: 'Ainda não há coleções.',
     difficulty: (label) => `dificuldade: ${label.toLowerCase()}`,
     options: (n) => count(n, 'opção', 'opções'),
@@ -258,7 +258,7 @@ export const ptBR: MobileMessages = {
     search: 'Buscar cards',
     searchPlaceholder: 'Palavras da pergunta, das opções ou das tags',
     matches: (n) => count(n, 'card encontrado', 'cards encontrados'),
-    exportJson: 'Exportar JSON',
+    exportJson: 'Exportar',
     withReviews: 'Incluir o histórico de revisões, para levar a programação junto',
     withReviewsLabel: 'Incluir o histórico de revisões',
     export: 'Exportar…',
@@ -661,6 +661,40 @@ export const ptBR: MobileMessages = {
     deleteTitle: 'Excluir esta página?',
     deleteBody: 'O texto e a tinta são removidos de todos os aparelhos que sincronizam.',
     ink: (n: number) => (n === 0 ? 'Sem tinta' : `Tinta: ${count(n, 'traço', 'traços')}`),
+  },
+  media: {
+    types: { video: 'vídeo', audio: 'áudio' },
+    linkKinds: {
+      youtube: 'Vídeo do YouTube',
+      video: 'Vídeo na web',
+      audio: 'Áudio na web',
+    },
+    play: 'Reproduzir',
+    openOutside: 'Abrir em outro app',
+    player: (what) => `Player: ${what}`,
+    missing: (file) =>
+      `“${file}” ainda não está neste celular. Ele chega na próxima sincronização, ou num pacote de exportação que o tenha.`,
+    sides: {
+      question: 'Vídeo ou áudio com a pergunta',
+      explanation: 'Vídeo ou áudio com a explicação',
+    },
+    addFile: 'Adicionar arquivo',
+    addLink: 'Adicionar link',
+    fileHint: 'mp4, webm, mp3, m4a, ogg ou wav, até 50 MB.',
+    linkLabel: 'Endereço do vídeo ou do áudio',
+    linkHint:
+      'Um endereço do YouTube, ou um endereço https que termine em .mp4, .webm, .mp3, .m4a, .ogg ou .wav.',
+    saveLink: 'Adicionar',
+    remove: 'Remover',
+    chip: 'mídia',
+    exportedWith: (files, missing) =>
+      files === 0
+        ? ''
+        : ` ${count(files - missing, 'arquivo de mídia está', 'arquivos de mídia estão')} no pacote.`,
+    exportMissing: (n) =>
+      `${count(n, 'arquivo de mídia não está', 'arquivos de mídia não estão')} neste celular e ${n === 1 ? 'ficou' : 'ficaram'} de fora: os cards do pacote continuam citando ${n === 1 ? 'esse arquivo' : 'esses arquivos'}.`,
+    importMissing: (n) =>
+      `${count(n, 'arquivo de mídia não veio', 'arquivos de mídia não vieram')} com o arquivo importado. Os cards avisam no lugar onde o player estaria.`,
   },
   // @end
 };

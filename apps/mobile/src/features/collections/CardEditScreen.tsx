@@ -23,6 +23,7 @@ import { Message } from '../../ui/Message';
 import { Button, Issues, Status } from '../../ui/controls';
 import { COLORS, common, MIN_TOUCH_TARGET, SPACING } from '../../ui/theme';
 import { useConfirmLeave } from '../../ui/useConfirmLeave';
+import { MediaFields } from '../media/CardMedia';
 import { CardFields } from './CardFields';
 import { useT } from '../../i18n';
 
@@ -82,6 +83,11 @@ export function CardEditScreen() {
     setSaved(true);
   };
 
+  // The media is stored apart from the form (ADR 030): what is typed and not saved stays.
+  const mediaSaved = () => {
+    setEntry(findCard(context, id, cardId));
+  };
+
   const remove = () => {
     deleteCard(context, entry.card.id);
     setLeaving(true);
@@ -119,6 +125,10 @@ export function CardEditScreen() {
           form={form}
           several={several}
           change={change}
+          questionMedia={<MediaFields card={entry.card} side="question" onSaved={mediaSaved} />}
+          explanationMedia={
+            <MediaFields card={entry.card} side="explanation" onSaved={mediaSaved} />
+          }
           sourceLink={
             url === null ? (
               <Text style={common.muted}>{text.cardEditor.pasted}</Text>

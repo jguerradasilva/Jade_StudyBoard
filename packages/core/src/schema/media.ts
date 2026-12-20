@@ -52,6 +52,12 @@ export const mediaFileSchema = z.object({
   name: z.string().max(MEDIA_LIMITS.maxNameLength),
 });
 
+/**
+ * The address a player names as its `Referer` when it embeds YouTube: that player asks every app
+ * that embeds it for one (ADR 030). It names the app and nothing of the user.
+ */
+export const MEDIA_PLAYER_REFERRER = 'https://io.github.jguerradasilva.jadeflashcards';
+
 /** How a link is played. */
 export type LinkPlayer =
   /** The embed page of YouTube, on its domain without cookies. */

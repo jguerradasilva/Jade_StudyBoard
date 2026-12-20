@@ -51,7 +51,7 @@ import { createFileMediaStore, type FileMediaStore } from './media-store';
 import { createPomodoroRunner, type PomodoroRunner } from './pomodoro';
 import { createReminderTimer, type ReminderTimer } from './reminder';
 import { createReplayClaudeApi } from './replay-claude';
-import { createSyncAccess, describeSyncError } from './sync-access';
+import { createSyncAccess, createSyncMediaAccess, describeSyncError } from './sync-access';
 import { createUserFiles } from './user-files';
 import {
   APP_HOST,
@@ -327,6 +327,7 @@ function start(): void {
       platform: 'desktop',
     },
     access: createSyncAccess(),
+    media: { access: createSyncMediaAccess(), store: mediaStore },
     describeError: (error) => {
       console.error(`Sync failed: ${errorText(error)}`);
       return describeSyncError(error);

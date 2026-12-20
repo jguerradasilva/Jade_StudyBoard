@@ -25,9 +25,17 @@ export interface WebViewLoadRequest {
 
 export interface WebViewProps {
   ref?: Ref<WebViewHandle>;
-  source: { uri: string };
+  /** A page of the web, or a page the app wrote, shown as if it came from `baseUrl`. */
+  source: { uri: string } | { html: string; baseUrl: string };
   style?: StyleProp<ViewStyle>;
+  javaScriptEnabled?: boolean;
   domStorageEnabled?: boolean;
+  /** Android: a video may take the whole screen. */
+  allowsFullscreenVideo?: boolean;
+  mediaPlaybackRequiresUserAction?: boolean;
+  scrollEnabled?: boolean;
+  overScrollMode?: 'always' | 'content' | 'never';
+  accessibilityLabel?: string;
   thirdPartyCookiesEnabled?: boolean;
   sharedCookiesEnabled?: boolean;
   incognito?: boolean;

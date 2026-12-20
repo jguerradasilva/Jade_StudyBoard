@@ -109,6 +109,13 @@ export const coreEn = {
     inSync: 'Everything was already in sync.',
     skipped: (n: number, names: string) =>
       `${String(n)} ${n === 1 ? 'file was' : 'files were'} skipped: ${names}.`,
+    mediaReceived: (n: number) => `Received ${String(n)} media ${n === 1 ? 'file' : 'files'}.`,
+    mediaSent: (n: number) => `Sent ${String(n)} media ${n === 1 ? 'file' : 'files'}.`,
+    mediaWaiting: (n: number) =>
+      n === 1
+        ? '1 media file of the cards is not in the folder yet.'
+        : `${String(n)} media files of the cards are not in the folder yet.`,
+    mediaFailed: 'The media files could not be copied this time.',
     kinds: {
       collections: ['collection', 'collections'],
       sources: ['source', 'sources'],

@@ -2,6 +2,7 @@
 // file on the web. The app window has no network at all, so a link never plays inside it. The
 // player has a session of its own, kept in memory, without preload and without any way back to
 // the app; it opens only when the user asks for it.
+import { MEDIA_PLAYER_REFERRER } from '@jade/core';
 import { BrowserWindow, session } from 'electron';
 import type { Session, WebContents } from 'electron';
 
@@ -13,7 +14,7 @@ const PLAYER_PARTITION = 'media-player';
  * one the player answers with a configuration error. A desktop app has no site, so it sends its
  * application id as an address, as the player's rules ask of apps.
  */
-export const PLAYER_REFERRER = 'https://io.github.jguerradasilva.jadeflashcards';
+export const PLAYER_REFERRER = MEDIA_PLAYER_REFERRER;
 
 export interface LinkPlayerTarget {
   kind: 'youtube' | 'remote';
