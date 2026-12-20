@@ -752,11 +752,17 @@ export function CollectionScreen({
             onOpenSource={openSource}
             onDismissSourceAlert={() => void dismissSourceAlert()}
             onMediaSaved={(card) => {
-              // Only the media changed: what is being typed in the form stays as it is.
-              setSelected({
-                ...selected,
-                card: { ...selected.card, media: card.media, updatedAt: card.updatedAt },
-              });
+              // Only the media changed: what is being typed in the form stays as it is. The
+              // answer of a slow attach may come after another card was selected; it is stored
+              // already, and the card on screen is left alone.
+              setSelected((current) =>
+                current?.card.id === card.id
+                  ? {
+                      ...current,
+                      card: { ...current.card, media: card.media, updatedAt: card.updatedAt },
+                    }
+                  : current,
+              );
               setRevision((count) => count + 1);
             }}
           />

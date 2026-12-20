@@ -15,6 +15,9 @@ afterEach(() => {
 describe('daily reminder timer (F21)', () => {
   it('checks at start and every minute, and shows a due reminder once a day', () => {
     vi.useFakeTimers();
+    // A fixed morning: started at 23:55 of the real clock, the minutes below would pass
+    // midnight, and the next day rightly shows the reminder again.
+    vi.setSystemTime(new Date(2026, 0, 15, 9, 0, 0));
     database = openDatabase(':memory:');
     const { context } = database;
     const shown: DueReminder[] = [];

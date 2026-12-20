@@ -147,26 +147,32 @@ export function MediaFields({
   const [address, setAddress] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  // The card these fields show now. An answer for another card (the user moved on while a
+  // large file was being read) says nothing here.
+  const shown = useRef(card.id);
   useEffect(() => {
+    shown.current = card.id;
     setLinking(false);
     setAddress('');
     setProblem(null);
   }, [card.id]);
 
   const run = (change: Promise<CardMediaResult>) => {
+    const startedFor = card.id;
     setBusy(true);
     setProblem(null);
     change
       .then((result) => {
+        if (result.status === 'saved') onSaved(result.card);
+        if (shown.current !== startedFor) return;
         if (result.status === 'refused') setProblem(result.message);
         if (result.status === 'saved') {
           setLinking(false);
           setAddress('');
-          onSaved(result.card);
         }
       })
       .catch((caught: unknown) => {
-        setProblem(messageOf(caught));
+        if (shown.current === startedFor) setProblem(messageOf(caught));
       })
       .finally(() => {
         setBusy(false);

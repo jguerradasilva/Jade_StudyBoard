@@ -222,6 +222,13 @@ function viewOf(bytes: Uint8Array): DataView {
 /** The most entries a directory may list: a package has one file a side of a card at most. */
 const MAX_ENTRIES = 20_000;
 
+/**
+ * The most bytes a directory may take. The file says how long its directory is, and the reader
+ * holds it whole: a package of the app needs about 120 bytes an entry, so this is room to spare,
+ * and a file that claims more is refused before anything is read.
+ */
+const MAX_DIRECTORY_BYTES = 8 * 1024 * 1024;
+
 /** The entries of a zip, from its directory at the end of the file. */
 export async function readZipDirectory(source: ZipSource): Promise<ZipEntry[]> {
   if (source.size < END_BYTES) throw new ZipFormatError('too short');
@@ -239,6 +246,7 @@ export async function readZipDirectory(source: ZipSource): Promise<ZipEntry[]> {
     throw new ZipFormatError('zip64');
   }
   if (count > MAX_ENTRIES) throw new ZipFormatError('too many entries');
+  if (directorySize > MAX_DIRECTORY_BYTES) throw new ZipFormatError('directory too large');
   if (directoryOffset + directorySize > source.size) throw new ZipFormatError('directory range');
 
   const directory = await source.read(directoryOffset, directorySize);

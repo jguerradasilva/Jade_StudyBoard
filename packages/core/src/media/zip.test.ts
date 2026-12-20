@@ -109,6 +109,32 @@ describe('zip reader', () => {
     await expect(readZipDirectory(sourceOf(cut))).rejects.toThrow(ZipFormatError);
   });
 
+  it('refuses a directory the file says is huge, without reading it', async () => {
+    // The end record of a file of 3 GB that claims one entry and a directory of 2 GB.
+    const size = 3 * 1024 * 1024 * 1024;
+    const end = new Uint8Array(22);
+    const view = new DataView(end.buffer);
+    view.setUint32(0, 0x06054b50, true);
+    view.setUint16(8, 1, true);
+    view.setUint16(10, 1, true);
+    view.setUint32(12, 2 * 1024 * 1024 * 1024, true);
+    view.setUint32(16, 0, true);
+    const reads: number[] = [];
+    const source = {
+      size,
+      read: (offset: number, length: number) => {
+        reads.push(length);
+        const bytes = new Uint8Array(length);
+        if (offset + length === size) bytes.set(end, length - end.length);
+        return Promise.resolve(bytes);
+      },
+    };
+    await expect(readZipDirectory(source)).rejects.toThrow(ZipFormatError);
+    // Only the tail was read: nothing of the size the file claimed was asked for.
+    expect(reads).toHaveLength(1);
+    expect(Math.max(...reads)).toBeLessThan(100_000);
+  });
+
   it('refuses an entry larger than the caller allows, before reading it', async () => {
     const source = sourceOf(
       await written([{ name: 'a.txt', bytes: encode(LONG), compress: true }]),
