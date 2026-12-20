@@ -156,7 +156,7 @@ import {
   type IpcOutput,
   type IpcResult,
 } from '../shared/ipc';
-import type { CaptureOutcome, CollectionDetails } from '../shared/capture';
+import { WEB_PANES, type CaptureOutcome, type CollectionDetails } from '../shared/capture';
 import type { DraftsState } from '../shared/drafts';
 import type { CaptureFiles } from './capture/files';
 import type { LinkPlayerWindow } from './media-player';
@@ -740,6 +740,17 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
     'assistant:state': {
       input: noInput,
       run: () => assistantBrowser.state(),
+    },
+    'web:openOutside': {
+      input: z.strictObject({ pane: z.enum(WEB_PANES) }),
+      run: async ({ pane }) => {
+        const panes = { capture: captureBrowser, assistant: assistantBrowser, music: musicBrowser };
+        // The address is the pane's own, never text of the renderer; only the web leaves the app.
+        const url = panes[pane].outsideUrl();
+        if (url === null || !isWebUrl(url)) return { opened: false };
+        await openExternal(url);
+        return { opened: true };
+      },
     },
     'music:list': {
       input: noInput,

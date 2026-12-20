@@ -52,6 +52,7 @@ import type {
   PasteResult,
   ScreenshotMode,
   ViewBounds,
+  WebPaneName,
 } from './capture';
 import type {
   DecideInput,
@@ -331,6 +332,11 @@ export interface IpcContract {
     output: null;
   };
   'assistant:state': { input: null; output: CaptureBrowserState };
+  /**
+   * Hands the page of a pane to the system browser (ADR 032). The address is the pane's own, as
+   * the main process holds it; from a page of Google's sign-in it is the page before it.
+   */
+  'web:openOutside': { input: { pane: WebPaneName }; output: { opened: boolean } };
   /** Study music (ADR 031): the saved playlists of YouTube Music and Spotify. */
   'music:list': { input: null; output: SavedPlaylist[] };
   /** Saves the address the user pasted, under `title` or, when blank, under what it is. */
@@ -575,6 +581,7 @@ const CHANNELS: Record<IpcChannel, true> = {
   'assistant:open': true,
   'assistant:history': true,
   'assistant:state': true,
+  'web:openOutside': true,
   'music:list': true,
   'music:save': true,
   'music:remove': true,

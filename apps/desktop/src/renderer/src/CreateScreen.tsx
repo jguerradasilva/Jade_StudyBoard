@@ -58,6 +58,7 @@ const NO_PAGE: CaptureBrowserState = {
   canGoForward: false,
   loadError: null,
   capturing: false,
+  signInRefused: false,
 };
 
 function clamp(value: number, min: number, max: number): number {

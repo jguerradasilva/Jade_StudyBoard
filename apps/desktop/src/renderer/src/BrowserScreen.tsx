@@ -6,10 +6,18 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type SubmitEvent }
 
 import { PROVIDER_NAMES } from '@jade/core';
 
-import type { CaptureBrowserState } from '../../shared/capture';
+import type { CaptureBrowserState, WebPaneName } from '../../shared/capture';
 import type { AssistantSite, IpcEvents } from '../../shared/ipc';
 import { call, messageOf } from './api';
-import { BackIcon, CheckIcon, ForwardIcon, ReloadIcon, StopIcon, WarningIcon } from './icons';
+import {
+  BackIcon,
+  CheckIcon,
+  ForwardIcon,
+  OutsideIcon,
+  ReloadIcon,
+  StopIcon,
+  WarningIcon,
+} from './icons';
 import { t } from './i18n';
 
 type Pane = 'capture' | 'assistant';
@@ -24,6 +32,7 @@ const NO_PAGE: CaptureBrowserState = {
   canGoForward: false,
   loadError: null,
   capturing: false,
+  signInRefused: false,
 };
 
 const SITES: readonly AssistantSite[] = ['claude', 'chatgpt', 'gemini'];
@@ -55,7 +64,7 @@ function usePaneState(pane: Pane): CaptureBrowserState {
 }
 
 /** Keeps the web view of a pane over the stage element while `visible`. */
-export function usePaneStage(pane: Pane | 'music', visible: boolean) {
+export function usePaneStage(pane: WebPaneName, visible: boolean) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const element = ref.current;
@@ -76,6 +85,34 @@ export function usePaneStage(pane: Pane | 'music', visible: boolean) {
     };
   }, [pane, visible]);
   return ref;
+}
+
+/** Hands the page of a pane to the system browser. The main process knows the address. */
+function openOutside(pane: WebPaneName) {
+  void call('web:openOutside', { pane }).catch(() => undefined);
+}
+
+/**
+ * Shown above a pane while its page is Google's refusal to sign in inside an embedded browser
+ * (ADR 032): what happened, and the ways around it.
+ */
+export function SignInRefusedNotice({ pane }: { pane: WebPaneName }) {
+  const m = t().browser;
+  return (
+    <div className="notice warning signin-refused" role="status">
+      <WarningIcon />
+      <span className="grow">{pane === 'music' ? m.signInRefusedMusic : m.signInRefused}</span>
+      <button
+        type="button"
+        className="button small"
+        onClick={() => {
+          openOutside(pane);
+        }}
+      >
+        {m.openOutsideShort}
+      </button>
+    </div>
+  );
 }
 
 function PaneBar({
@@ -153,6 +190,18 @@ function PaneBar({
           }}
         >
           {state.loading ? <StopIcon /> : <ReloadIcon />}
+        </button>
+        <button
+          type="button"
+          className="icon-button"
+          aria-label={t().browser.openOutside}
+          title={t().browser.openOutside}
+          disabled={state.url === ''}
+          onClick={() => {
+            openOutside(pane);
+          }}
+        >
+          <OutsideIcon />
         </button>
         <form className="address-form" onSubmit={(event) => void go(event)}>
           <label className="visually-hidden" htmlFor={fieldId}>
@@ -367,6 +416,7 @@ export function BrowserScreen({
               </button>
             </div>
             <PaneBar pane="capture" state={lesson} label={m.lesson} />
+            {lesson.signInRefused && <SignInRefusedNotice pane="capture" />}
             <div ref={lessonStage} className="browser-stage">
               {lesson.loadError !== null ? (
                 <p className="stage-message" role="alert">
@@ -403,6 +453,7 @@ export function BrowserScreen({
               </div>
             </div>
             <PaneBar pane="assistant" state={assistant} label={m.assistant} />
+            {assistant.signInRefused && <SignInRefusedNotice pane="assistant" />}
             <div ref={assistantStage} className="browser-stage">
               {assistant.loadError !== null ? (
                 <p className="stage-message" role="alert">

@@ -50,6 +50,7 @@ difference, not a feature difference: both apps open the lesson and reach the ch
   app may not be secure"); this is the risk the brief already lists for the capture browser.
   Signing in with e-mail and a code is the way around it. Not verified against claude.ai,
   chatgpt.com or gemini.google.com from the build machine, which cannot reach them.
+  ADR 032 records what the app does about it since MVP 5.
 - A second web view costs memory (a Chromium renderer per pane) only while the section was
   opened; it is created on first use.
 - A page in the assistant pane is as untrusted as a lesson page and is treated the same way.

@@ -474,6 +474,12 @@ export const en = {
       'Pick Claude, ChatGPT or Gemini above and sign in as you would in any browser. The app never reads this page: you copy and paste.',
     relayPlaceholder: "Paste the chat's whole reply here",
     relayDetails: 'Show steps',
+    openOutside: 'Open this page in the system browser',
+    openOutsideShort: 'Open in the system browser',
+    signInRefused:
+      'Google did not accept the sign-in inside this browser. Sign in on the site with your e-mail instead (a code or a password), or open the site in your system browser.',
+    signInRefusedMusic:
+      'Google did not accept the sign-in inside this browser. Music plays without signing in; for your own library, open YouTube Music in your system browser.',
   },
   rail: {
     areas: 'Areas',

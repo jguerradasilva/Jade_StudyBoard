@@ -485,6 +485,12 @@ export const ptBR: DesktopMessages = {
       'Escolha Claude, ChatGPT ou Gemini acima e entre como em qualquer navegador. O app nunca lê esta página: você copia e cola.',
     relayPlaceholder: 'Cole aqui a resposta inteira do chat',
     relayDetails: 'Mostrar os passos',
+    openOutside: 'Abrir esta página no navegador do sistema',
+    openOutsideShort: 'Abrir no navegador do sistema',
+    signInRefused:
+      'O Google não aceitou o login dentro deste navegador. Entre no site com seu e-mail (código ou senha), ou abra o site no navegador do sistema.',
+    signInRefusedMusic:
+      'O Google não aceitou o login dentro deste navegador. A música toca sem login; para a sua biblioteca, abra o YouTube Music no navegador do sistema.',
   },
   rail: {
     areas: 'Áreas',

@@ -61,6 +61,11 @@ export function StopIcon() {
   return <StrokeIcon path="M4.5 4.5l7 7M11.5 4.5l-7 7" />;
 }
 
+/** An arrow leaving a box: the page opens outside the app. */
+export function OutsideIcon() {
+  return <StrokeIcon path="M9 3h4v4M13 3L7.500 8.500M11 9.500V13H3V5h3.500" />;
+}
+
 export function FlagIcon() {
   return <StrokeIcon path="M4 14V2.500M4 3h7.500l-1.500 2.750L11.500 8.500H4" />;
 }

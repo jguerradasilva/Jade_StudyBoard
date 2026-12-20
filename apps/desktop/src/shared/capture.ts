@@ -19,7 +19,13 @@ export interface CaptureBrowserState {
   loadError: string | null;
   /** A capture is running. */
   capturing: boolean;
+  /** The page is the one Google shows when it refuses to sign in inside this browser (ADR 032). */
+  signInRefused: boolean;
 }
+
+/** The web panes of the app: the lesson, the assistant chat and the music. */
+export const WEB_PANES = ['capture', 'assistant', 'music'] as const;
+export type WebPaneName = (typeof WEB_PANES)[number];
 
 /** The music pane (ADR 031): what a pane says, and whether a page is open and making sound. */
 export interface MusicPaneState extends CaptureBrowserState {

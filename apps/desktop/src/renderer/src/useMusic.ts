@@ -13,6 +13,7 @@ const NO_MUSIC: MusicPaneState = {
   canGoForward: false,
   loadError: null,
   capturing: false,
+  signInRefused: false,
   open: false,
   audible: false,
 };

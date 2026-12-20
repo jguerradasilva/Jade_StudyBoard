@@ -1680,6 +1680,13 @@ textarea {
   flex: 1;
 }
 
+/* Above a web pane (ADR 032): the pane below gives it the room. */
+.notice.signin-refused {
+  flex: 0 0 auto;
+  align-items: center;
+  border-radius: 0;
+}
+
 /* The chat mode (ADR 022): the prompt to copy and Claude's answer to paste back. */
 .dialog-backdrop {
   position: fixed;

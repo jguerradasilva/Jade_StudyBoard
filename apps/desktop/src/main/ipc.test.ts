@@ -46,6 +46,7 @@ import { z } from 'zod';
 import type { CaptureOutcome, DraftCreateResult, ViewBounds } from '../shared/capture';
 import type { DraftEditResult, DraftsState, RegenerateResult } from '../shared/drafts';
 import {
+  ASSISTANT_SITES,
   EXTERNAL_LINKS,
   IPC_CHANNELS,
   type CardListInput,
@@ -148,6 +149,8 @@ function fakeCaptureBrowser() {
     url: null as string | null,
     /** The address the page has when the capture ends; the same page when null. */
     urlAfterCapture: null as string | null,
+    /** What the pane hands to the system browser when it is not the page on show. */
+    outside: null as string | null,
     robotsTxt: 'User-agent: *\nDisallow: /private/\n' as string | null,
     shown: [] as ViewBounds[],
     hidden: 0,
@@ -178,8 +181,10 @@ function fakeCaptureBrowser() {
       canGoForward: false,
       loadError: null,
       capturing: false,
+      signInRefused: false,
     }),
     currentUrl: () => state.url,
+    outsideUrl: () => state.outside ?? state.url,
     capture: (screenshot) => {
       state.captures.push(screenshot);
       if (state.url === null)
@@ -856,6 +861,52 @@ describe('capture calls', () => {
         value: { ok: false },
       });
     }
+    expect(capture.loaded).toEqual(['https://example.com/lesson']);
+  });
+
+  it('hands the page of a pane to the system browser, by the name of the pane (ADR 032)', async () => {
+    const { handlers, capture, assistant, music, opened } = setup();
+    const dispatch = createIpcDispatcher(handlers);
+    // No page, nothing to open.
+    expect(await dispatch('web:openOutside', { pane: 'assistant' })).toEqual({
+      ok: true,
+      value: { opened: false },
+    });
+    await dispatch('assistant:open', { site: 'claude' });
+    await dispatch('capture:navigate', { address: 'https://example.com/lesson' });
+    expect(await dispatch('web:openOutside', { pane: 'assistant' })).toEqual({
+      ok: true,
+      value: { opened: true },
+    });
+    expect(await dispatch('web:openOutside', { pane: 'capture' })).toMatchObject({
+      value: { opened: true },
+    });
+    // On Google's sign-in the pane names the page before it; that is what opens.
+    assistant.url = 'https://accounts.google.com/v3/signin/rejected';
+    assistant.outside = 'https://claude.ai/login';
+    await dispatch('web:openOutside', { pane: 'assistant' });
+    // Only the web leaves the app, and the renderer never names an address.
+    music.url = 'https://music.youtube.com/';
+    music.outside = 'file:///etc/passwd';
+    expect(await dispatch('web:openOutside', { pane: 'music' })).toEqual({
+      ok: true,
+      value: { opened: false },
+    });
+    for (const input of [
+      { pane: 'https://evil.example/' },
+      { pane: 'assistant', url: 'https://evil.example/' },
+      null,
+    ]) {
+      expect(await dispatch('web:openOutside', input)).toMatchObject({
+        ok: false,
+        code: 'invalid-input',
+      });
+    }
+    expect(opened).toEqual([
+      ASSISTANT_SITES.claude,
+      'https://example.com/lesson',
+      'https://claude.ai/login',
+    ]);
     expect(capture.loaded).toEqual(['https://example.com/lesson']);
   });
 

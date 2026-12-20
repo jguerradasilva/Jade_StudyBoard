@@ -10,7 +10,7 @@ import {
 } from './geometry';
 import { isAllowedCaptureNavigation, isWebUrl, toWebUrl } from '@jade/core';
 
-import { browserUserAgent } from './web-url';
+import { browserUserAgent, isGoogleSignIn, isSignInRefusal, signInUserAgent } from './web-url';
 
 describe('isWebUrl', () => {
   it('accepts http and https and nothing else', () => {
@@ -118,6 +118,46 @@ describe('browserUserAgent', () => {
     ).toBe(
       'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36',
     );
+  });
+});
+
+describe('Google sign-in pages (ADR 032)', () => {
+  it('knows the sign-in host over https and nothing else', () => {
+    expect(isGoogleSignIn('https://accounts.google.com/v3/signin/identifier?x=1')).toBe(true);
+    expect(isGoogleSignIn('https://accounts.google.com/o/oauth2/v2/auth?client_id=1')).toBe(true);
+    for (const url of [
+      'http://accounts.google.com/signin',
+      'https://www.google.com/accounts',
+      'https://gemini.google.com/app',
+      'https://music.youtube.com/',
+      'https://accounts.google.com.evil.example/signin',
+      'https://evil.example/?next=https://accounts.google.com/',
+      'https://accounts.google.com@evil.example/',
+      'not a url',
+      '',
+    ]) {
+      expect(isGoogleSignIn(url), url).toBe(false);
+    }
+  });
+
+  it('knows the page of a refused sign-in', () => {
+    expect(
+      isSignInRefusal(
+        'https://accounts.google.com/v3/signin/rejected?access_type=offline&app_domain=https%3A%2F%2Fclaude.ai',
+      ),
+    ).toBe(true);
+    expect(isSignInRefusal('https://accounts.google.com/v3/signin/identifier')).toBe(false);
+    expect(isSignInRefusal('https://example.com/v3/signin/rejected')).toBe(false);
+  });
+
+  it('names the browser without the Chrome token, and without the app and Electron', () => {
+    const own =
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) JadeStudyBoard/0.4.0 Chrome/140.0.0.0 Electron/45.8.2 Safari/537.36';
+    const plain =
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Safari/537.36';
+    expect(signInUserAgent(own)).toBe(plain);
+    expect(signInUserAgent(browserUserAgent(own))).toBe(plain);
+    expect(signInUserAgent(plain)).toBe(plain);
   });
 });
 
