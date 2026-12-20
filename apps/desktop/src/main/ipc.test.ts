@@ -8,6 +8,7 @@ import {
   type PomodoroState,
   type NotebookPage,
   type PageSummary,
+  type PlaylistResult,
   type StickyNote,
   captureFromText,
   ClaudeError,
@@ -203,6 +204,9 @@ function setup(
   database = openDatabase(':memory:');
   const capture = fakeCaptureBrowser();
   const assistant = fakeCaptureBrowser();
+  const music = fakeCaptureBrowser();
+  /** The music pane, and the apps of the computer that open an address of their own kind. */
+  const musicState = { closed: 0, apps: [] as string[] };
   const { vault, state } = memoryVault(storage);
   const others = { openai: memoryVault(storage), gemini: memoryVault(storage) };
   /** What OpenAI or Gemini lists for a key. An error: the provider refuses the key. */
@@ -262,6 +266,19 @@ function setup(
     },
     captureBrowser: capture.browser,
     assistantBrowser: assistant.browser,
+    musicBrowser: {
+      ...music.browser,
+      state: () => ({
+        ...music.browser.state(),
+        open: music.state.url !== null,
+        audible: false,
+      }),
+      close: () => {
+        musicState.closed += 1;
+        music.state.url = null;
+      },
+    },
+    hasAppFor: (address) => musicState.apps.some((scheme) => address.startsWith(scheme)),
     userFiles: {
       save: (name, text) => {
         if (userFiles.cancelSave) return Promise.resolve(false);
@@ -380,6 +397,8 @@ function setup(
     opened,
     capture: capture.state,
     assistant: assistant.state,
+    music: music.state,
+    musicPane: musicState,
     context: database.context,
   };
 }
@@ -880,6 +899,93 @@ describe('capture calls', () => {
     // Nothing of it reaches the lesson pane, the one a capture reads.
     expect(capture.loaded).toEqual([]);
     expect(capture.shown).toEqual([]);
+  });
+
+  it('keeps playlists and plays them: YouTube Music in its pane, Spotify outside', async () => {
+    const { handlers, music, musicPane, opened, capture, assistant } = setup();
+    const dispatch = createIpcDispatcher(handlers);
+    const save = async (address: string, title = '') => {
+      const result = await dispatch('music:save', { address, title });
+      const value = (result.ok ? result.value : null) as PlaylistResult | null;
+      if (!value?.ok) throw new Error('the playlist was not saved');
+      return value.playlist;
+    };
+
+    expect(await dispatch('music:save', { address: 'https://evil.example/x', title: '' })).toEqual({
+      ok: true,
+      value: { ok: false, message: expect.any(String) as string },
+    });
+    const lofi = await save(
+      'https://music.youtube.com/playlist?list=PLabcdefghijklmnop&si=tracking',
+      'Lo-fi',
+    );
+    const focus = await save('spotify:playlist:37i9dQZF1DX8NTLI2TtZa6');
+    expect(lofi).toMatchObject({
+      title: 'Lo-fi',
+      url: 'https://music.youtube.com/playlist?list=PLabcdefghijklmnop',
+    });
+    expect(focus).toMatchObject({ title: 'Spotify playlist', service: 'spotify' });
+    expect(await dispatch('music:list', null)).toMatchObject({
+      ok: true,
+      value: [{ id: focus.id }, { id: lofi.id }],
+    });
+
+    // YouTube Music plays in the pane; nothing leaves the app.
+    expect(await dispatch('music:play', { id: lofi.id })).toEqual({
+      ok: true,
+      value: { ok: true, where: 'here' },
+    });
+    expect(music.loaded).toEqual([lofi.url]);
+    expect(opened).toEqual([]);
+    expect(await dispatch('music:state', null)).toMatchObject({
+      ok: true,
+      value: { url: lofi.url, open: true },
+    });
+
+    // Spotify goes to the browser, or to the Spotify app when the computer has it.
+    expect(await dispatch('music:play', { id: focus.id })).toEqual({
+      ok: true,
+      value: { ok: true, where: 'outside' },
+    });
+    musicPane.apps.push('spotify:');
+    await dispatch('music:play', { id: focus.id });
+    await dispatch('music:openOutside', { id: lofi.id });
+    expect(opened).toEqual([
+      'https://open.spotify.com/playlist/37i9dQZF1DX8NTLI2TtZa6',
+      'spotify:playlist:37i9dQZF1DX8NTLI2TtZa6',
+      lofi.url,
+    ]);
+    expect(music.loaded).toEqual([lofi.url]);
+
+    // The start page, the pane's rectangle and Stop.
+    const bounds = { x: 420, y: 96, width: 700, height: 600 };
+    await dispatch('music:play', { id: null });
+    expect(music.loaded).toEqual([lofi.url, 'https://music.youtube.com/']);
+    expect(await dispatch('music:show', { bounds })).toEqual({ ok: true, value: null });
+    expect(await dispatch('music:hide', null)).toEqual({ ok: true, value: null });
+    expect(await dispatch('music:history', { action: 'back' })).toEqual({ ok: true, value: null });
+    expect(music.shown).toEqual([bounds]);
+    expect(music.history).toEqual(['back']);
+    expect(await dispatch('music:stop', null)).toEqual({ ok: true, value: null });
+    expect(musicPane.closed).toBe(1);
+    expect(await dispatch('music:state', null)).toMatchObject({ ok: true, value: { open: false } });
+
+    // A removed entry is not played, and an address is never taken from the call itself.
+    expect(await dispatch('music:remove', { id: focus.id })).toEqual({
+      ok: true,
+      value: { removed: true },
+    });
+    expect(await dispatch('music:play', { id: focus.id })).toMatchObject({
+      ok: true,
+      value: { ok: false },
+    });
+    expect(await dispatch('music:play', { url: 'https://evil.example/' })).toMatchObject({
+      ok: false,
+      code: 'invalid-input',
+    });
+    // The panes of the study browser are not involved.
+    expect(capture.loaded).toEqual([]);
+    expect(assistant.loaded).toEqual([]);
   });
 
   it('passes the rectangle, the history actions and the state through', async () => {

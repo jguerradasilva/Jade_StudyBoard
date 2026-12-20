@@ -3242,3 +3242,101 @@ div.review-option {
   flex-direction: column;
   gap: 8px;
 }
+
+/* The Music area (ADR 031): the saved playlists beside the stage of YouTube Music. */
+.music-lead {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.music-list {
+  display: flex;
+  flex: 0 0 340px;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding: 16px;
+  overflow-y: auto;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+}
+
+.music-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.music-form .field {
+  width: 100%;
+}
+
+.music-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.music-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-medium);
+}
+
+.music-row-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.music-row-title {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.music-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.music-note {
+  font-size: 12px;
+}
+
+.music-now {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* On the rail: the Music button while it sounds, and the button that stops it. */
+.rail-item.playing::after {
+  position: absolute;
+  top: 8px;
+  right: 14px;
+  width: 7px;
+  height: 7px;
+  content: '';
+  background: var(--brand);
+  border-radius: 50%;
+}
+
+.rail-stop-music {
+  color: var(--on-chrome);
+}

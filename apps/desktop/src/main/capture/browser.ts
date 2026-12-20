@@ -7,10 +7,10 @@ import type { Clock } from '@jade/core';
 import { session, WebContentsView, type BrowserWindow, type Session } from 'electron';
 import type { WebContents } from 'electron';
 
-import type { CaptureBrowserState, ViewBounds } from '../../shared/capture';
+import type { CaptureBrowserState, MusicPaneState, ViewBounds } from '../../shared/capture';
 import { clampBounds, readLimited } from './geometry';
 import { capturePage } from './pipeline';
-import type { CaptureBrowser, WebPaneBrowser } from './service';
+import type { CaptureBrowser, MusicBrowser, WebPaneBrowser } from './service';
 import { isAllowedCaptureNavigation, isWebUrl } from '@jade/core';
 
 import { browserUserAgent } from './web-url';
@@ -83,6 +83,10 @@ export interface CaptureBrowserOptions {
 interface WebPane extends WebPaneBrowser {
   /** The page of the pane while it is attached to the window. */
   attachedContents: () => WebContents | null;
+  /** The page of the pane, on show or not. */
+  contents: () => WebContents | null;
+  /** Closes the page of the pane. A later load starts a new one. */
+  close: () => void;
   publish: () => void;
 }
 
@@ -160,6 +164,7 @@ function createWebPane(
       'did-navigate',
       'did-navigate-in-page',
       'page-title-updated',
+      'audio-state-changed',
     ] as const) {
       contents.on(event as 'did-stop-loading', publish);
     }
@@ -167,6 +172,8 @@ function createWebPane(
       if (view === created) {
         view = null;
         host = null;
+        loadError = null;
+        publish();
       }
     });
     view = created;
@@ -188,9 +195,11 @@ function createWebPane(
         detach();
         window.contentView.addChildView(target);
         host = window;
+        // Held here: a view whose page was closed (the music pane) has no page to ask for.
+        const page = target.webContents;
         window.once('closed', () => {
           // The view goes with its window; the session, and so the sign-in, stays.
-          if (!target.webContents.isDestroyed()) target.webContents.close();
+          if (!page.isDestroyed()) page.close();
         });
       }
       target.setBounds(clamped);
@@ -221,6 +230,15 @@ function createWebPane(
       const contents = view?.webContents;
       return contents && !contents.isDestroyed() && host ? contents : null;
     },
+    contents: () => {
+      const contents = view?.webContents;
+      return contents && !contents.isDestroyed() ? contents : null;
+    },
+    close: () => {
+      const contents = view?.webContents;
+      detach();
+      if (contents && !contents.isDestroyed()) contents.close();
+    },
     publish,
   };
 }
@@ -234,6 +252,37 @@ export function createAssistantBrowser(
 ): WebPaneBrowser {
   const { show, hide, load, history, state, currentUrl } = createWebPane(options, () => false);
   return { show, hide, load, history, state, currentUrl };
+}
+
+/**
+ * The music pane (ADR 031): a third web view under the same rules, for YouTube Music. Hiding
+ * it only takes it off the window, so the music plays on; `close` ends the page. As with the
+ * assistant pane, the app never reads the page or runs a script in it: what it knows is what
+ * Chromium tells about any tab (the address, the title, whether it makes sound).
+ */
+export function createMusicBrowser(options: {
+  window: () => BrowserWindow | null;
+  onState: (state: MusicPaneState) => void;
+}): MusicBrowser {
+  const musicState = (): MusicPaneState => {
+    const contents = pane.contents();
+    return {
+      ...pane.state(),
+      open: contents !== null,
+      audible: contents?.isCurrentlyAudible() ?? false,
+    };
+  };
+  const pane = createWebPane(
+    {
+      window: options.window,
+      onState: () => {
+        options.onState(musicState());
+      },
+    },
+    () => false,
+  );
+  const { show, hide, load, history, currentUrl, close } = pane;
+  return { show, hide, load, history, currentUrl, close, state: musicState };
 }
 
 export function createCaptureBrowser(options: CaptureBrowserOptions): CaptureBrowser {

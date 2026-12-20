@@ -482,7 +482,11 @@ export const en = {
     browser: 'Browser',
     notebook: 'Notebook',
     calendar: 'Calendar',
+    music: 'Music',
     settings: 'Settings',
+    musicPlaying: '(playing)',
+    musicOn: 'Stop',
+    stopMusic: 'Stop the music',
   },
   exam: {
     title: 'Exam simulation',
@@ -728,6 +732,38 @@ export const en = {
       `${count(n, 'media file is', 'media files are')} not on this computer and went without: the cards in the package still name ${n === 1 ? 'it' : 'them'}.`,
     importMissing: (n: number) =>
       `${count(n, 'media file', 'media files')} did not come with the imported file. The cards say so where the player would be.`,
+  },
+  music: {
+    title: 'Music',
+    lead: 'YouTube Music plays here and keeps playing while you study. Spotify opens in Spotify.',
+    savedTitle: 'Saved playlists',
+    address: 'Address',
+    addressPlaceholder: 'https://music.youtube.com/playlist?list=…',
+    addressHint:
+      'Paste the address of a playlist, album, track or artist from YouTube Music or Spotify, or of a YouTube video (Share, then Copy link).',
+    name: 'Name (optional)',
+    save: 'Save',
+    saved: (title: string) => `“${title}” is saved.`,
+    removed: (title: string) => `“${title}” was removed.`,
+    empty: 'Nothing saved yet.',
+    play: 'Play',
+    playNamed: (title: string) => `Play “${title}”`,
+    openInSpotify: 'Open in Spotify',
+    openInSpotifyNamed: (title: string) => `Open “${title}” in Spotify`,
+    openInBrowser: 'Open in the browser',
+    openInBrowserNamed: (title: string) => `Open “${title}” in the browser`,
+    remove: 'Remove',
+    removeNamed: (title: string) => `Remove “${title}”`,
+    openedOutside: (title: string, service: string) =>
+      `“${title}” was sent to ${service}, outside this app.`,
+    spotifyNote:
+      'Spotify does not play inside this app: its entries open in the Spotify app or, without it, in your browser.',
+    player: 'YouTube Music',
+    openPlayer: 'Open YouTube Music',
+    stop: 'Stop the music',
+    playerEmpty: 'Play something from the list, or open YouTube Music.',
+    playerHint:
+      'Sign in as you would in any browser; the app never sees your password and never reads this page. The music keeps playing in the other areas until you stop it.',
   },
   // @end
 };

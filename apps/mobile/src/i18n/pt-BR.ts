@@ -27,6 +27,7 @@ export const ptBR: MobileMessages = {
     pomodoro: 'Timer Pomodoro',
     notes: 'Notas adesivas',
     calendar: 'Calendário',
+    music: 'Música',
     notebook: 'Caderno',
     page: 'Página',
     tabs: {
@@ -479,6 +480,8 @@ export const ptBR: MobileMessages = {
     statsDetail: 'Revisões, sequência e prontidão por domínio do exame.',
     pomodoro: 'Timer Pomodoro',
     pomodoroDetail: 'Períodos de foco com pausas entre eles.',
+    music: 'Música',
+    musicDetail: 'Suas playlists do YouTube Music e do Spotify.',
     notes: 'Notas adesivas',
     notesDetail: 'Notas curtas para manter à vista.',
     calendar: 'Calendário',
@@ -695,6 +698,23 @@ export const ptBR: MobileMessages = {
       `${count(n, 'arquivo de mídia não está', 'arquivos de mídia não estão')} neste celular e ${n === 1 ? 'ficou' : 'ficaram'} de fora: os cards do pacote continuam citando ${n === 1 ? 'esse arquivo' : 'esses arquivos'}.`,
     importMissing: (n) =>
       `${count(n, 'arquivo de mídia não veio', 'arquivos de mídia não vieram')} com o arquivo importado. Os cards avisam no lugar onde o player estaria.`,
+  },
+  music: {
+    lead: 'Guarde as playlists com que você estuda. Elas abrem no YouTube Music ou no Spotify e sincronizam com os seus cards.',
+    address: 'Endereço',
+    addressHint:
+      'Cole o endereço de uma playlist, álbum, faixa ou artista do YouTube Music ou do Spotify, ou de um vídeo do YouTube (Compartilhar e depois Copiar link).',
+    name: 'Nome (opcional)',
+    save: 'Salvar',
+    saved: (title: string) => `“${title}” foi salva.`,
+    removed: (title: string) => `“${title}” foi removida.`,
+    savedTitle: 'Playlists salvas',
+    empty: 'Nada salvo ainda.',
+    openIn: (service: string) => `Abrir no ${service}`,
+    openNamed: (title: string, service: string) => `Abrir “${title}” no ${service}`,
+    remove: 'Remover',
+    removeNamed: (title: string) => `Remover “${title}”`,
+    cannotOpen: 'Nenhum app deste celular conseguiu abrir o endereço.',
   },
   // @end
 };

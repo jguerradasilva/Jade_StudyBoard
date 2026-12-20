@@ -158,6 +158,23 @@ export const corePtBR: CoreMessages = {
     otherFormat: (version, read) =>
       `este arquivo usa o formato de exportação ${String(version)}, e esta versão do app lê o formato ${String(read)}`,
   },
+  music: {
+    notAccepted:
+      'Use um endereço do YouTube Music, de um vídeo ou playlist do YouTube, ou do Spotify (playlist, álbum, faixa, artista ou podcast).',
+    limit: (n) => `Já existem ${String(n)} playlists salvas. Remova uma antes.`,
+    gone: 'Esta playlist não está mais salva.',
+    services: { youtubeMusic: 'YouTube Music', spotify: 'Spotify' },
+    kinds: {
+      playlist: 'playlist',
+      album: 'álbum',
+      track: 'faixa',
+      artist: 'artista',
+      podcast: 'podcast',
+      episode: 'episódio',
+      page: 'página',
+    },
+    untitled: (service, kind) => `${kind.charAt(0).toUpperCase()}${kind.slice(1)} do ${service}`,
+  },
   media: {
     linkNotAccepted:
       'Use um endereço do YouTube, ou um endereço https que termine em .mp4, .webm, .mp3, .m4a, .ogg ou .wav.',

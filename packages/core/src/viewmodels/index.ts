@@ -19,6 +19,7 @@ export * from './readiness';
 export * from './chat-relay';
 export * from './exam';
 export * from './pomodoro';
+export * from './music';
 export * from './notes';
 export * from './calendar';
 export * from './ink';

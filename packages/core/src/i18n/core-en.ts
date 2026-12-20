@@ -167,6 +167,23 @@ export const coreEn = {
     otherFormat: (version: number, read: number) =>
       `this file uses export format ${String(version)}, and this version of the app reads format ${String(read)}`,
   },
+  music: {
+    notAccepted:
+      'Use an address of YouTube Music, of a YouTube video or playlist, or of Spotify (a playlist, an album, a track, an artist or a podcast).',
+    limit: (n: number) => `There are ${String(n)} saved playlists already. Remove one first.`,
+    gone: 'This playlist is not saved any more.',
+    services: { youtubeMusic: 'YouTube Music', spotify: 'Spotify' },
+    kinds: {
+      playlist: 'playlist',
+      album: 'album',
+      track: 'track',
+      artist: 'artist',
+      podcast: 'podcast',
+      episode: 'episode',
+      page: 'page',
+    },
+    untitled: (service: string, kind: string) => `${service} ${kind}`,
+  },
   media: {
     linkNotAccepted:
       'Use a YouTube address, or an https address that ends in .mp4, .webm, .mp3, .m4a, .ogg or .wav.',

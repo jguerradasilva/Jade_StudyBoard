@@ -15,7 +15,7 @@ the cards.
 
 ## The areas
 
-The same five areas on both apps; only the layout changes (a rail on the desktop, tabs and a
+The same six areas on both apps; only the layout changes (a rail on the desktop, tabs and a
 list of tools on Android).
 
 | Area | What it holds |
@@ -25,6 +25,7 @@ list of tools on Android).
 | **Browser** | On the desktop, the lesson and an assistant chat side by side (ADR 024), with capture from the lesson pane. On Android, the import browser. |
 | **Notebook** | Pages of typed text with pen, highlighter and eraser on the same sheet, undo and redo (ADR 029). |
 | **Calendar** | Study sessions, exam dates and other entries on a month, next to what each day holds: cards due, reviews done, focus minutes, simulations (ADR 026). |
+| **Music** | The playlists of YouTube Music and Spotify the user studies to, saved by pasting their address, and synced (ADR 031). On the desktop YouTube Music plays inside the app, in a web view of the study browser's kind, and keeps playing while the user works in the other areas until they stop it; Spotify entries open in the Spotify app or the browser. On Android every entry opens in the YouTube Music or Spotify app. |
 
 The **Pomodoro timer** is not an area: it sits in the frame, keeps counting while the user
 moves around, and its finished focus periods feed the Board and the calendar. **Settings**
@@ -61,6 +62,9 @@ The suite is a set of basic tools, not a replacement for a full editor or planne
 - Exam simulation: multiple choice only, as the cards; no question bank outside the user's own.
 - Card media: one item with the question and one with the explanation, files up to 50 MB;
   no images, no recording inside the app, no trimming.
+- Music: Spotify does not play inside the app (its web player needs a rights-management
+  module the app cannot ship, ADR 031) and the app does not control either service: no
+  play, pause or "now playing" of its own, no pause on a Pomodoro break.
 - Browser: no extensions, downloads manager or password manager; sign-in to a site happens on
   the site, in a session the app cannot read.
 
@@ -77,6 +81,9 @@ Stated here so nobody takes them for tested (the pull requests say the same):
 - Card media: YouTube playback in the player (the build machines cannot reach YouTube), a
   real video file played and sought on the desktop, and every media screen on an Android
   device (file picker, players, package export and import, media in the sync folder).
+- Music: YouTube Music loading and playing inside the desktop view, Google's sign-in in it,
+  playback going on while the view is off the window, and the hand-off of a Spotify entry to
+  the Spotify app on each system. The build machines cannot reach either service.
 
 ## What could come next
 

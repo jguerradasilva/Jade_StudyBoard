@@ -146,6 +146,17 @@ export function CalendarIcon() {
   );
 }
 
+export function MusicIcon() {
+  return (
+    <RailIcon d="M7.500 15V5l8-1.500V13M7.500 15a2 2 0 11-4 0 2 2 0 014 0zM15.500 13a2 2 0 11-4 0 2 2 0 014 0z" />
+  );
+}
+
+/** The square of a player's stop button. */
+export function StopMusicIcon() {
+  return <RailIcon d="M6.500 6.500h7v7h-7z" />;
+}
+
 export function SettingsIcon() {
   return (
     <RailIcon d="M4 6h5M13 6h3M4 10h2M10 10h6M4 14h7M15 14h1M11 4.500v3M8 8.500v3M13 12.500v3" />

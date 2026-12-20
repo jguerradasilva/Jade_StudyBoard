@@ -43,7 +43,8 @@ function isTheFile(file: MediaFile, bytes: Uint8Array): boolean {
 /**
  * Brings the media files of this device and of the folder in step, one file at a time. A file
  * that cannot be read or written now, or that is still being uploaded by another device (it
- * does not match its name yet), is left for the next sync and counted as waiting.
+ * does not match its name yet), is left for the next sync and counted as waiting. A device that
+ * has the file writes it again over a copy of another length.
  */
 export async function syncMediaFiles(
   context: DbContext,
@@ -62,7 +63,9 @@ export async function syncMediaFiles(
     const here = await store.has(file);
     const there = inFolder.get(name);
     try {
-      if (here && there === undefined) {
+      if (here && there !== file.bytes) {
+        // Not in the folder, or there with another length: a write that failed half way leaves
+        // such a file under the final name, and only a device with the whole file can repair it.
         await access.write(folder, name, await store.read(file));
         counts.sent += 1;
       } else if (!here && there !== undefined) {

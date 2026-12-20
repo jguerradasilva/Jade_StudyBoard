@@ -11,16 +11,19 @@ import { DraftsScreen, type UnsavedDraftEdit } from './DraftsScreen';
 import { BoardScreen } from './BoardScreen';
 import { CalendarScreen } from './CalendarScreen';
 import { ExamScreen } from './ExamScreen';
+import { MusicScreen } from './MusicScreen';
 import { NotebookScreen } from './NotebookScreen';
 import { PomodoroWidget } from './PomodoroWidget';
 import { ReviewScreen } from './ReviewScreen';
 import { SettingsScreen } from './SettingsScreen';
 import { StatsScreen } from './StatsScreen';
 import { Sidebar } from './Sidebar';
+import { stopMusic, useMusicState } from './useMusic';
 import { useSync } from './useSync';
 import { useWorkspace } from './useWorkspace';
 import { areaOf, type Area, type View } from './view';
 import { Rail } from './Rail';
+import { StopMusicIcon } from './icons';
 import { t, useLocale } from './i18n';
 
 function SettingsArea({ banner, children }: { banner: ReactNode; children: ReactNode }) {
@@ -111,6 +114,8 @@ export function App() {
   }, []);
   // The panel of the Pomodoro timer opens over the work area.
   const [pomodoroOpen, setPomodoroOpen] = useState(false);
+  // The music pane (ADR 031) plays on while another area is on show.
+  const music = useMusicState();
   // The notebook opens on the page it was left on.
   const [notebookPage, setNotebookPage] = useState<string | null>(null);
   const syncState = useSync(
@@ -184,6 +189,7 @@ export function App() {
     else if (next === 'browser') setView({ name: 'browser' });
     else if (next === 'notebook') setView({ name: 'notebook' });
     else if (next === 'calendar') setView({ name: 'calendar' });
+    else if (next === 'music') setView({ name: 'music' });
     else setView({ name: 'settings' });
   };
   const relayOnShow = chatPrompt !== null && chatDocked && view.name === 'browser';
@@ -217,7 +223,19 @@ export function App() {
         />
       )}
       {!examFocus && (
-        <Rail area={area} onOpen={openArea}>
+        <Rail area={area} onOpen={openArea} musicPlaying={music.audible}>
+          {music.open && (
+            <button
+              type="button"
+              className="rail-item rail-stop-music"
+              aria-label={t().rail.stopMusic}
+              title={t().rail.stopMusic}
+              onClick={stopMusic}
+            >
+              <StopMusicIcon />
+              <span>{t().rail.musicOn}</span>
+            </button>
+          )}
           <PomodoroWidget open={pomodoroOpen} onOpenChange={setPomodoroOpen} />
         </Rail>
       )}
@@ -362,6 +380,14 @@ export function App() {
           dataVersion={dataVersion}
           pageId={notebookPage}
           onPageChange={setNotebookPage}
+        />
+      )}
+      {view.name === 'music' && (
+        <MusicScreen
+          banner={banner}
+          covered={dialogOnShow}
+          dataVersion={dataVersion}
+          state={music}
         />
       )}
       {view.name === 'calendar' && (

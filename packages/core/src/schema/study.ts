@@ -3,6 +3,7 @@
 import { z } from 'zod';
 
 import { nonBlankString, timestampSchema } from './common';
+import { musicLinkOf } from './music';
 import {
   cardIdSchema,
   collectionIdSchema,
@@ -90,6 +91,20 @@ export const pageDataSchema = z.object({
   collectionId: collectionRef,
 });
 
+/**
+ * A saved playlist of the study music (ADR 031): a name and an address of YouTube Music or of
+ * Spotify, in the form the app builds from it.
+ */
+export const playlistDataSchema = z.object({
+  title: nonBlankString(STUDY_LIMITS.maxTitleLength),
+  url: z
+    .string()
+    .max(300)
+    .refine((url) => musicLinkOf(url)?.url === url, {
+      error: 'must be a YouTube Music or Spotify address',
+    }),
+});
+
 const itemBase = {
   id: studyItemIdSchema,
   createdAt: timestampSchema,
@@ -101,6 +116,7 @@ export const studyItemSchema = z.discriminatedUnion('kind', [
   z.object({ ...itemBase, kind: z.literal('note'), data: noteDataSchema }),
   z.object({ ...itemBase, kind: z.literal('event'), data: eventDataSchema }),
   z.object({ ...itemBase, kind: z.literal('page'), data: pageDataSchema }),
+  z.object({ ...itemBase, kind: z.literal('playlist'), data: playlistDataSchema }),
 ]);
 
 /** A focus period of the Pomodoro timer that ran to its end. `at` of the log is when it ended. */
@@ -139,7 +155,7 @@ export const studyLogSchema = z.discriminatedUnion('kind', [
   z.object({ ...logBase, kind: z.literal('exam'), data: examDataSchema }),
 ]);
 
-export const STUDY_ITEM_KINDS = ['note', 'event', 'page'] as const;
+export const STUDY_ITEM_KINDS = ['note', 'event', 'page', 'playlist'] as const;
 export const STUDY_LOG_KINDS = ['pomodoro', 'exam'] as const;
 
 export type StudyItemKind = (typeof STUDY_ITEM_KINDS)[number];

@@ -165,6 +165,24 @@ describe('media files in the sync folder', () => {
     expect([...cloud.media.keys()]).toEqual([mediaFileName(file)]);
   });
 
+  it('writes a file again over a copy of another length left by a failed upload', async () => {
+    const cloud = cloudFolder();
+    const desktop = device(1, cloud);
+    const phone = device(2, cloud);
+    const { file } = await cardWithAudio(desktop, 6);
+    await desktop.syncer.run();
+    const whole = cloud.media.get(mediaFileName(file));
+    if (!whole) throw new Error('the file was not sent');
+
+    cloud.media.set(mediaFileName(file), whole.subarray(0, 1000));
+    await desktop.syncer.run();
+    expect(cloud.media.get(mediaFileName(file))).toEqual(whole);
+    expect(desktop.message()).toContain('Sent 1 media file.');
+
+    await phone.syncer.run();
+    expect(await phone.store.has(file)).toBe(true);
+  });
+
   it('leaves the files of deleted cards alone and never removes from the folder', async () => {
     const cloud = cloudFolder();
     const desktop = device(1, cloud);

@@ -35,6 +35,7 @@ import type { CardContent } from '../schema/card';
 import type { MediaFile } from '../schema/media';
 import { createTestDatabase } from '../testing/db';
 import { ulid } from '../testing/fixtures';
+import { listPlaylists, removePlaylist, savePlaylist } from '../viewmodels/music';
 import { parseSyncJson, SYNC_SCHEMA_VERSION, type SyncFile } from './file';
 import { NO_CHANGES } from './merge';
 import { readSnapshot, syncWithFile, type SyncResult, type ThisDevice } from './store';
@@ -618,6 +619,38 @@ describe('syncWithFile: study records (ADR 026)', () => {
     ok(sync(desktop));
     ok(sync(phone));
     expect(listStudyItems(phone.context, 'note')).toEqual([]);
+  });
+
+  it('carries a saved playlist to the other device, and its removal (ADR 031)', () => {
+    const { desktop, phone, sync } = pair();
+    const saved = savePlaylist(desktop.context, {
+      address: 'https://open.spotify.com/playlist/37i9dQZF1DX8Uebhn9wzrS',
+      title: 'Deep focus',
+    });
+    if (!saved.ok) throw new Error(saved.message);
+    ok(sync(desktop));
+    ok(sync(phone));
+    expect(listPlaylists(phone.context)).toEqual([saved.playlist]);
+
+    phone.clock.advance(60_000);
+    removePlaylist(phone.context, saved.playlist.id);
+    ok(sync(phone));
+    ok(sync(desktop));
+    expect(listPlaylists(desktop.context)).toEqual([]);
+  });
+
+  it('refuses a saved playlist whose address is not one the app builds', () => {
+    const { desktop, sync } = pair();
+    const saved = savePlaylist(desktop.context, { address: 'https://youtu.be/jfKfPfyJRdk' });
+    if (!saved.ok) throw new Error(saved.message);
+    const written = ok(sync(desktop)).fileText ?? '';
+    const tampered = written.replace(
+      'https://music.youtube.com/watch?v=jfKfPfyJRdk',
+      'https://example.org/watch?v=jfKfPfyJRdk',
+    );
+    expect(tampered).not.toBe(written);
+    expect(parseSyncJson(tampered).ok).toBe(false);
+    expect(parseSyncJson(written).ok).toBe(true);
   });
 
   it('joins the session logs of both devices', () => {

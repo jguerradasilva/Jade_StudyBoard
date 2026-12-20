@@ -15,11 +15,13 @@ export type View =
   /** The notebook: pages of text with ink (ADR 029). */
   | { name: 'notebook' }
   | { name: 'calendar' }
+  /** Study music: saved playlists and YouTube Music (ADR 031). */
+  | { name: 'music' }
   | { name: 'settings' }
   | { name: 'collection'; collectionId: string };
 
 /** The areas of the suite, one button each on the rail (ADR 025). */
-export type Area = 'board' | 'cards' | 'browser' | 'notebook' | 'calendar' | 'settings';
+export type Area = 'board' | 'cards' | 'browser' | 'notebook' | 'calendar' | 'music' | 'settings';
 
 export function areaOf(view: View): Area {
   if (
@@ -27,6 +29,7 @@ export function areaOf(view: View): Area {
     view.name === 'browser' ||
     view.name === 'notebook' ||
     view.name === 'calendar' ||
+    view.name === 'music' ||
     view.name === 'settings'
   ) {
     return view.name;
