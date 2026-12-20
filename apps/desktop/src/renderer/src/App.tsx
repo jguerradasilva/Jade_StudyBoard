@@ -118,6 +118,10 @@ export function App() {
   }, []);
   // The panel of the Pomodoro timer opens over the work area.
   const [pomodoroOpen, setPomodoroOpen] = useState(false);
+  // It closes with the rail it hangs from, and does not come back open with it.
+  useEffect(() => {
+    if (!barsOnShow) setPomodoroOpen(false);
+  }, [barsOnShow]);
   // The music pane (ADR 031) plays on while another area is on show.
   const music = useMusicState();
   // The notebook opens on the page it was left on.
@@ -198,7 +202,8 @@ export function App() {
   };
   const relayOnShow = chatPrompt !== null && chatDocked && view.name === 'browser';
   // A dialog of this page would sit under the web views of the browsers, so they step aside.
-  const dialogOnShow = (chatPrompt !== null && !relayOnShow) || pomodoroOpen;
+  // The timer panel hangs from the rail: put away with it, it is no longer a dialog on show.
+  const dialogOnShow = (chatPrompt !== null && !relayOnShow) || (pomodoroOpen && barsOnShow);
 
   return (
     <div className="workspace">
