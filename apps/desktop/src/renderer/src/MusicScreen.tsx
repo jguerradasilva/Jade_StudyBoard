@@ -12,7 +12,7 @@ import {
 
 import type { MusicPaneState } from '../../shared/capture';
 import { call, messageOf } from './api';
-import { usePaneStage } from './BrowserScreen';
+import { SignInRefusedNotice, usePaneStage } from './BrowserScreen';
 import { BackIcon, ForwardIcon, ReloadIcon, StopIcon } from './icons';
 import { t } from './i18n';
 import { stopMusic } from './useMusic';
@@ -314,6 +314,7 @@ export function MusicScreen({ banner, covered, dataVersion, state }: MusicScreen
               </p>
             </div>
           </div>
+          {state.signInRefused && <SignInRefusedNotice pane="music" />}
           <div ref={stage} className="browser-stage">
             {state.loadError !== null ? (
               <p className="stage-message" role="alert">

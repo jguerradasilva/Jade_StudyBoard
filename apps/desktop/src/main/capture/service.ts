@@ -45,6 +45,11 @@ export interface WebPaneBrowser {
   state: () => CaptureBrowserState;
   /** The address of the page on show. Null when there is no web page. */
   currentUrl: () => string | null;
+  /**
+   * The address to hand to the system browser: the page on show or, on a page of Google's
+   * sign-in, the page the user came from (ADR 032). Null when there is none.
+   */
+  outsideUrl: () => string | null;
 }
 
 /** The music pane (ADR 031): a pane that keeps its page while hidden, until it is closed. */

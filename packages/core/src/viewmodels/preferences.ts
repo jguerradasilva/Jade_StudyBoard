@@ -27,6 +27,7 @@ const KEY_PROVIDER_MODELS = 'device.providerModels';
 const KEY_REMINDER = 'device.reminder';
 const KEY_LANGUAGE = 'device.language';
 const KEY_REMINDER_SHOWN_ON = 'device.reminderShownOn';
+const KEY_ANSWER_SOUNDS = 'device.answerSounds';
 
 const MINUTE_MS = 60_000;
 
@@ -59,6 +60,8 @@ export interface DevicePreferences {
   provider: Provider;
   /** The model chosen for each other provider. Null until the user chose one. */
   providerModels: Record<ListedProvider, string | null>;
+  /** A short sound marks a right and a wrong answer in a review (ADR 033). On by default. */
+  answerSounds: boolean;
 }
 
 export const DEFAULT_REMINDER: ReminderPreference = { enabled: false, time: '09:00' };
@@ -89,7 +92,14 @@ export function getDevicePreferences(context: DbContext): DevicePreferences {
       openai: null,
       gemini: null,
     },
+    answerSounds: getSetting(context, KEY_ANSWER_SOUNDS, z.boolean()) ?? true,
   };
+}
+
+/** Turns the sounds of a review on or off on this device (ADR 033). */
+export function setAnswerSounds(context: DbContext, enabled: boolean): DevicePreferences {
+  setSetting(context, KEY_ANSWER_SOUNDS, z.boolean().parse(enabled));
+  return getDevicePreferences(context);
 }
 
 /** The model that answers with the API on this device, or null when none was chosen yet. */

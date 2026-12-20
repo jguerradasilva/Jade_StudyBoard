@@ -113,6 +113,43 @@ describe('the study browser', () => {
     );
   });
 
+  it('gives the panes the room of the side bars, also with the timer panel open (MVP 5)', async () => {
+    launched = await launchApp(userData.path);
+    const { app, page } = launched;
+    await postponeKeySetup(page);
+    await openBrowser(page);
+    const lesson = page.getByLabel('Lesson: Web address');
+    await lesson.fill(servers.lessonUrl);
+    await lesson.press('Enter');
+    const [before] = await waitForPanes(app, 1);
+
+    // The timer panel is a dialog of the app: the web view steps aside for it.
+    await page
+      .getByRole('navigation', { name: 'Areas' })
+      .getByRole('button', { name: /^Pomodoro timer/ })
+      .click();
+    await page.getByRole('dialog', { name: 'Pomodoro timer' }).waitFor();
+    await waitForPanes(app, 0);
+
+    // Putting the bars away closes the panel with them: the pane is back, further left.
+    await page.keyboard.press('Control+b');
+    await page.getByRole('navigation', { name: 'Areas' }).waitFor({ state: 'detached' });
+    const deadline = Date.now() + 10_000;
+    let moved = (await panes(app))[0];
+    while ((moved?.bounds.x ?? Infinity) >= (before?.bounds.x ?? 0) && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      moved = (await panes(app))[0];
+    }
+    expect(moved?.url).toBe(servers.lessonUrl);
+    expect(moved?.bounds.x).toBeLessThan((before?.bounds.x ?? 0) - 40);
+
+    // Back with the bars, the panel stays closed and the pane returns to its place.
+    await page.getByRole('button', { name: 'Show the side bars (Ctrl+B)' }).click();
+    await page.getByRole('navigation', { name: 'Areas' }).waitFor();
+    expect(await page.getByRole('dialog', { name: 'Pomodoro timer' }).count()).toBe(0);
+    await expect.poll(async () => (await panes(app))[0]?.bounds.x).toBe(before?.bounds.x);
+  });
+
   it('answers a prompt of the chat mode next to the assistant', async () => {
     launched = await launchApp(userData.path);
     const { app, page } = launched;

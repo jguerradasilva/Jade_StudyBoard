@@ -11,6 +11,7 @@ import {
   DEFAULT_REMINDER,
   draftViaLabels,
   getDevicePreferences,
+  setAnswerSounds,
   setProvider,
   setProviderModel,
   setDraftModel,
@@ -60,8 +61,17 @@ describe('device preferences', () => {
       reminder: DEFAULT_REMINDER,
       provider: 'anthropic',
       providerModels: { openai: null, gemini: null },
+      answerSounds: true,
     });
     expect(DEFAULT_REMINDER.enabled).toBe(false);
+  });
+
+  it('keeps the choice about answer sounds, which start on (ADR 033)', () => {
+    const { context } = createTestDatabase();
+    expect(setAnswerSounds(context, false).answerSounds).toBe(false);
+    expect(getDevicePreferences(context).answerSounds).toBe(false);
+    expect(setAnswerSounds(context, true).answerSounds).toBe(true);
+    expect(() => setAnswerSounds(context, 'yes' as unknown as boolean)).toThrow();
   });
 
   it('keeps the provider and one model for each listed provider (ADR 028)', () => {

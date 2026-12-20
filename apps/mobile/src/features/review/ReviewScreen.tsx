@@ -4,16 +4,18 @@
 // offline.
 import {
   addContrastCard,
+  answerSoundFor,
   createReviewSession,
   endOfLocalDay,
   explainWrongAnswer,
+  getDevicePreferences,
   type CardContent,
   type Rating,
   type ReviewOption,
   type ReviewState,
 } from '@jade/core';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   Linking,
   Modal,
@@ -30,6 +32,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppData } from '../../db/DatabaseProvider';
 import { readSummary } from '../../db/today';
 import { useCoreQuery } from '../../db/useCoreQuery';
+import { playAnswerSound, prepareAnswerSounds } from '../../platform/answer-sound';
 import { systemRandom } from '../../platform/random';
 import { Button, Status } from '../../ui/controls';
 import { HeaderSettings } from '../../ui/ScreenHeader';
@@ -80,6 +83,17 @@ export function ReviewScreen() {
     [context, deviceId, collectionId],
   );
   const state = useSyncExternalStore(session.subscribe, session.getState);
+
+  // A short sound marks a right and a wrong answer (ADR 033), unless Settings turned it off.
+  const before = useRef<ReviewState | null>(null);
+  useEffect(() => {
+    if (getDevicePreferences(context).answerSounds) prepareAnswerSounds();
+  }, [context]);
+  useEffect(() => {
+    const sound = answerSoundFor(before.current, state);
+    before.current = state;
+    if (sound !== null && getDevicePreferences(context).answerSounds) playAnswerSound(sound);
+  }, [state, context]);
 
   // Cards added or edited on another screen show when the user comes back.
   useFocusEffect(

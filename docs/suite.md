@@ -1,6 +1,6 @@
 # Jade StudyBoard: the study suite
 
-What the app is after MVP 4, for someone who has not followed the pull requests. The decisions
+What the app is after MVP 5, for someone who has not followed the pull requests. The decisions
 behind each part are in the ADRs named in brackets; `docs/brief.md` stays the source of truth
 for the cards.
 
@@ -16,7 +16,8 @@ the cards.
 ## The areas
 
 The same six areas on both apps; only the layout changes (a rail on the desktop, tabs and a
-list of tools on Android).
+list of tools on Android). On the desktop the rail and the side panel can be put away
+together, with a button or Ctrl+B, to give the work the whole window.
 
 | Area | What it holds |
 | --- | --- |
@@ -66,7 +67,12 @@ The suite is a set of basic tools, not a replacement for a full editor or planne
   module the app cannot ship, ADR 031) and the app does not control either service: no
   play, pause or "now playing" of its own, no pause on a Pomodoro break.
 - Browser: no extensions, downloads manager or password manager; sign-in to a site happens on
-  the site, in a session the app cannot read.
+  the site, in a session the app cannot read. Google refuses sign-in inside embedded browsers:
+  on its sign-in pages the panes go by a name without the Chrome token, every pane can open
+  its page in the system browser, and a notice says so when Google refuses all the same
+  (ADR 032).
+- Review: a short sound marks a right and a wrong answer, made by the app itself; a switch in
+  Settings turns it off on each device, and the exam simulation stays silent (ADR 033).
 
 ## Not verified yet
 
@@ -77,7 +83,9 @@ Stated here so nobody takes them for tested (the pull requests say the same):
 - The Android screens of MVP 4 (notebook drawing, provider settings, timer notifications) were
   type-checked and bundled, not run on a device.
 - The macOS keychain path after the rename, and signing in to the assistant sites inside the
-  study browser.
+  study browser. Whether Google accepts the sign-in under the sign-in name of ADR 032 is not
+  verified either: the tests run against a stand-in for Google's sign-in host.
+- Answer sounds (ADR 033): how they feel to the ear, and their playback on an Android device.
 - Card media: YouTube playback in the player (the build machines cannot reach YouTube), a
   real video file played and sought on the desktop, and every media screen on an Android
   device (file picker, players, package export and import, media in the sync folder).

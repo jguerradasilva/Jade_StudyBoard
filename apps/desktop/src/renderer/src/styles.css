@@ -1680,6 +1680,13 @@ textarea {
   flex: 1;
 }
 
+/* Above a web pane (ADR 032): the pane below gives it the room. */
+.notice.signin-refused {
+  flex: 0 0 auto;
+  align-items: center;
+  border-radius: 0;
+}
+
 /* The chat mode (ADR 022): the prompt to copy and Claude's answer to paste back. */
 .dialog-backdrop {
   position: fixed;
@@ -3339,4 +3346,37 @@ div.review-option {
 
 .rail-stop-music {
   color: var(--on-chrome);
+}
+
+/* Putting the side bars away (MVP 5), and the handle that brings them back. */
+.rail-hide {
+  min-height: 44px;
+}
+
+.bars-handle {
+  display: flex;
+  flex: 0 0 14px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  color: var(--on-chrome-muted);
+  cursor: pointer;
+  background: var(--chrome-deep);
+  border: 0;
+  border-right: 1px solid var(--chrome-border);
+}
+
+.bars-handle:hover {
+  color: var(--on-chrome);
+  background: var(--chrome-raised);
+}
+
+.bars-handle:focus-visible {
+  outline-color: var(--on-chrome-selected);
+  outline-offset: -2px;
+}
+
+.bars-handle svg {
+  width: 12px;
+  height: 12px;
 }

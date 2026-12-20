@@ -1,5 +1,6 @@
-// The model that drafts on this phone (F1) and the daily reminder (F21). Both belong to this
-// device and are never synced (ADR 009); their rules and defaults are core's.
+// The model that drafts on this phone (F1), the daily reminder (F21) and the answer sounds
+// (ADR 033). They belong to this device and are never synced (ADR 009); their rules and
+// defaults are core's.
 import {
   ClaudeError,
   DRAFT_VIA,
@@ -15,6 +16,7 @@ import {
   DRAFT_MODELS,
   getDevicePreferences,
   interfaceLanguage,
+  setAnswerSounds,
   setDraftModel,
   setReminder,
   type ReminderPreference,
@@ -32,6 +34,7 @@ import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { useDatabase } from '../../db/DatabaseProvider';
 import { listModels } from '../../platform/claude';
 import { keyVaultOf } from '../../platform/key-vault';
+import { playAnswerSound } from '../../platform/answer-sound';
 import { allowNotifications, scheduleReminder } from '../../platform/reminder';
 import { Button, Field, Segmented, Status } from '../../ui/controls';
 import { COLORS, common, MIN_TOUCH_TARGET, RADII, SPACING } from '../../ui/theme';
@@ -282,6 +285,31 @@ export function ReminderSection() {
       )}
       {problem !== null && <Text style={styles.problem}>{problem}</Text>}
       {status !== null && <Status>{status}</Status>}
+    </View>
+  );
+}
+
+/** The sounds of a right and of a wrong answer in a review (ADR 033), for this phone. */
+export function AnswerSoundsSection() {
+  const context = useDatabase();
+  const [enabled, setEnabled] = useState(() => getDevicePreferences(context).answerSounds);
+  const text = useT();
+  return (
+    <View style={common.card}>
+      <Text style={common.heading}>{text.settings.soundsTitle}</Text>
+      <View style={styles.row}>
+        <Text style={[common.body, styles.grow]}>{text.settings.soundsSwitch}</Text>
+        <Switch
+          accessibilityLabel={text.settings.soundsTitle}
+          value={enabled}
+          onValueChange={(next) => {
+            setEnabled(setAnswerSounds(context, next).answerSounds);
+            // Turning them on plays one, so the user hears what was switched on.
+            if (next) playAnswerSound('correct');
+          }}
+        />
+      </View>
+      <Text style={common.muted}>{text.settings.soundsHint}</Text>
     </View>
   );
 }

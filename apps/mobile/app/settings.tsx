@@ -13,6 +13,7 @@ import {
   ListedModelSection,
   ModelSection,
   ProviderSection,
+  AnswerSoundsSection,
   ReminderSection,
 } from '../src/features/settings/PreferencesSections';
 import { SyncSection } from '../src/features/settings/SyncSection';
@@ -55,6 +56,7 @@ export default function Settings() {
         />
       )}
       <ReminderSection />
+      <AnswerSoundsSection />
       <View style={common.card}>
         <Text style={common.heading}>Jade StudyBoard</Text>
         <Text style={common.muted}>

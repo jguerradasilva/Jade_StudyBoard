@@ -13,7 +13,13 @@ import { capturePage } from './pipeline';
 import type { CaptureBrowser, MusicBrowser, WebPaneBrowser } from './service';
 import { isAllowedCaptureNavigation, isWebUrl } from '@jade/core';
 
-import { browserUserAgent } from './web-url';
+import {
+  browserUserAgent,
+  GOOGLE_SIGN_IN_PATTERN,
+  isGoogleSignIn,
+  isSignInRefusal,
+  signInUserAgent,
+} from './web-url';
 import { mainMessages } from '../messages';
 
 /** Kept on disk, so a sign-in lasts between runs. Separate from the session of the app. */
@@ -38,7 +44,24 @@ export function captureSession(): Session {
   target.webRequest.onBeforeRequest({ urls: ['file://*/*'] }, (_details, callback) => {
     callback({ cancel: true });
   });
-  target.setUserAgent(browserUserAgent(target.getUserAgent()));
+  const own = browserUserAgent(target.getUserAgent());
+  target.setUserAgent(own);
+  // Google's sign-in is asked for under the sign-in name from the first request (ADR 032), also
+  // when a site redirects there before the page has had the chance to change its own name.
+  const signIn = signInUserAgent(own);
+  target.webRequest.onBeforeSendHeaders(
+    { urls: [GOOGLE_SIGN_IN_PATTERN], types: ['mainFrame'] },
+    (details, callback) => {
+      const requestHeaders: Record<string, string> = {};
+      for (const [name, value] of Object.entries(details.requestHeaders)) {
+        const header = name.toLowerCase();
+        // The browser hints name Chromium too; a request cannot say both things.
+        if (header.startsWith('sec-ch-ua')) continue;
+        requestHeaders[name] = header === 'user-agent' ? signIn : value;
+      }
+      callback({ requestHeaders });
+    },
+  );
   prepared = target;
   return target;
 }
@@ -70,6 +93,38 @@ export function guardCaptureContents(contents: WebContents): void {
   contents.on('will-attach-webview', (event) => {
     event.preventDefault();
   });
+  followSignIn(contents);
+}
+
+/**
+ * Google refuses to sign a person in inside an embedded Chromium, which it knows by the Chrome
+ * token of the user agent. On Google's sign-in pages, and only there, the page goes by the
+ * name without that token (ADR 032).
+ *
+ * When the name changes matters. Chromium takes a new name for a navigation only as that
+ * navigation starts: changing it from `will-navigate` or `will-redirect` crashes Electron, and
+ * changing it while a page loads makes Chromium load that page again, which would send the
+ * one-time code of a sign-in twice. So the name is set as a navigation starts, and given back
+ * only then or once a page of another site has finished loading.
+ */
+function followSignIn(contents: WebContents): void {
+  const own = contents.session.getUserAgent();
+  const signIn = signInUserAgent(own);
+  const goBy = (name: string): void => {
+    if (contents.getUserAgent() !== name) contents.setUserAgent(name);
+  };
+  contents.on('did-start-navigation', (details) => {
+    if (!details.isMainFrame || details.isSameDocument) return;
+    goBy(isGoogleSignIn(details.url) ? signIn : own);
+  });
+  // A site that redirects to the sign-in gets there under the browser's own name: that page,
+  // which holds no code yet, is loaded again under the sign-in name.
+  contents.on('did-navigate', (_event, url) => {
+    if (isGoogleSignIn(url)) goBy(signIn);
+  });
+  contents.on('did-stop-loading', () => {
+    if (!isGoogleSignIn(contents.getURL())) goBy(own);
+  });
 }
 
 export interface CaptureBrowserOptions {
@@ -97,6 +152,8 @@ function createWebPane(
   let view: WebContentsView | null = null;
   let host: BrowserWindow | null = null;
   let loadError: string | null = null;
+  /** The last page that was not Google's sign-in: what the system browser is handed. */
+  let lastSite: string | null = null;
 
   const state = (): CaptureBrowserState => {
     const contents = view?.webContents;
@@ -109,6 +166,7 @@ function createWebPane(
         canGoForward: false,
         loadError,
         capturing: isCapturing(),
+        signInRefused: false,
       };
     }
     const url = contents.getURL();
@@ -120,6 +178,7 @@ function createWebPane(
       canGoForward: contents.navigationHistory.canGoForward(),
       loadError,
       capturing: isCapturing(),
+      signInRefused: isSignInRefusal(url),
     };
   };
 
@@ -153,6 +212,9 @@ function createWebPane(
     contents.on('did-start-navigation', (details) => {
       if (details.isMainFrame && !details.isSameDocument) loadError = null;
     });
+    contents.on('did-navigate', (_event, url) => {
+      if (isWebUrl(url) && !isGoogleSignIn(url)) lastSite = url;
+    });
     contents.on('did-fail-load', (_event, code, description, _url, isMainFrame) => {
       if (!isMainFrame || code === ERR_ABORTED) return;
       loadError = mainMessages().pageNotLoaded(description || String(code));
@@ -173,6 +235,7 @@ function createWebPane(
         view = null;
         host = null;
         loadError = null;
+        lastSite = null;
         publish();
       }
     });
@@ -226,6 +289,11 @@ function createWebPane(
       const url = state().url;
       return url === '' ? null : url;
     },
+    outsideUrl: () => {
+      const url = state().url;
+      if (url === '') return null;
+      return isGoogleSignIn(url) ? lastSite : url;
+    },
     attachedContents: () => {
       const contents = view?.webContents;
       return contents && !contents.isDestroyed() && host ? contents : null;
@@ -250,8 +318,9 @@ function createWebPane(
 export function createAssistantBrowser(
   options: Omit<CaptureBrowserOptions, 'clock'>,
 ): WebPaneBrowser {
-  const { show, hide, load, history, state, currentUrl } = createWebPane(options, () => false);
-  return { show, hide, load, history, state, currentUrl };
+  const pane = createWebPane(options, () => false);
+  const { show, hide, load, history, state, currentUrl, outsideUrl } = pane;
+  return { show, hide, load, history, state, currentUrl, outsideUrl };
 }
 
 /**
@@ -281,14 +350,14 @@ export function createMusicBrowser(options: {
     },
     () => false,
   );
-  const { show, hide, load, history, currentUrl, close } = pane;
-  return { show, hide, load, history, currentUrl, close, state: musicState };
+  const { show, hide, load, history, currentUrl, outsideUrl, close } = pane;
+  return { show, hide, load, history, currentUrl, outsideUrl, close, state: musicState };
 }
 
 export function createCaptureBrowser(options: CaptureBrowserOptions): CaptureBrowser {
   let capturing = false;
   const pane = createWebPane(options, () => capturing);
-  const { show, hide, load, history, state, currentUrl } = pane;
+  const { show, hide, load, history, state, currentUrl, outsideUrl } = pane;
 
   return {
     show,
@@ -297,6 +366,7 @@ export function createCaptureBrowser(options: CaptureBrowserOptions): CaptureBro
     history,
     state,
     currentUrl,
+    outsideUrl,
     capture: async (screenshot) => {
       const contents = pane.attachedContents();
       if (!contents) {

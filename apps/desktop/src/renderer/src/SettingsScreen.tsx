@@ -8,6 +8,7 @@ import {
   type PreferencesView,
   type ReminderPreference,
 } from '../../shared/ipc';
+import { playAnswerSound } from './answerSound';
 import { call, messageOf } from './api';
 import { ApiKeyForm } from './ApiKeyForm';
 import { CheckIcon, WarningIcon } from './icons';
@@ -422,6 +423,32 @@ function ReminderSection({
   );
 }
 
+function AnswerSoundsSection({
+  enabled,
+  onChange,
+}: {
+  enabled: boolean;
+  onChange: (enabled: boolean) => void;
+}) {
+  const m = t().settings;
+  return (
+    <section className="card" aria-labelledby="sounds-heading">
+      <h2 id="sounds-heading">{m.soundsTitle}</h2>
+      <label className="check-line">
+        <input
+          type="checkbox"
+          checked={enabled}
+          onChange={(event) => {
+            onChange(event.target.checked);
+          }}
+        />
+        <span>{m.soundsCheck}</span>
+      </label>
+      <p className="muted">{m.soundsHint}</p>
+    </section>
+  );
+}
+
 function TransferSection({
   collections,
   onImported,
@@ -665,6 +692,17 @@ export function SettingsScreen(props: SettingsScreenProps) {
             reminder={preferences.reminder}
             onChange={(reminder) => {
               save({ ...preferences, reminder }, call('preferences:setReminder', reminder));
+            }}
+          />
+          <AnswerSoundsSection
+            enabled={preferences.answerSounds}
+            onChange={(enabled) => {
+              // Turning them on plays one, so the user hears what was switched on.
+              if (enabled) playAnswerSound('correct');
+              save(
+                { ...preferences, answerSounds: enabled },
+                call('preferences:setAnswerSounds', { enabled }),
+              );
             }}
           />
         </>

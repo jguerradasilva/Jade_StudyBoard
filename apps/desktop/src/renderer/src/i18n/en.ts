@@ -169,6 +169,9 @@ export const en = {
     modelLead: 'The model that drafts cards on this computer.',
     modelLegend: 'Model for drafting cards',
     defaultModel: ' (default)',
+    soundsTitle: 'Answer sounds',
+    soundsCheck: 'Play a short sound for a right and for a wrong answer in a review',
+    soundsHint: 'Quiet, and never in an exam simulation. Kept on this computer.',
     reminderTitle: 'Daily reminder',
     reminderCheck: 'Remind me once a day when cards are waiting',
     reminderAt: 'At',
@@ -474,6 +477,12 @@ export const en = {
       'Pick Claude, ChatGPT or Gemini above and sign in as you would in any browser. The app never reads this page: you copy and paste.',
     relayPlaceholder: "Paste the chat's whole reply here",
     relayDetails: 'Show steps',
+    openOutside: 'Open this page in the system browser',
+    openOutsideShort: 'Open in the system browser',
+    signInRefused:
+      'Google did not accept the sign-in inside this browser. Sign in on the site with your e-mail instead (a code or a password), or open the site in your system browser.',
+    signInRefusedMusic:
+      'Google did not accept the sign-in inside this browser. Music plays without signing in; for your own library, open YouTube Music in your system browser.',
   },
   rail: {
     areas: 'Areas',
@@ -487,6 +496,9 @@ export const en = {
     musicPlaying: '(playing)',
     musicOn: 'Stop',
     stopMusic: 'Stop the music',
+    hide: 'Hide',
+    hideBars: (shortcut: string) => `Hide the side bars (${shortcut})`,
+    showBars: (shortcut: string) => `Show the side bars (${shortcut})`,
   },
   exam: {
     title: 'Exam simulation',

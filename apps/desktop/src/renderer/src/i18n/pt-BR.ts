@@ -174,6 +174,9 @@ export const ptBR: DesktopMessages = {
     modelLead: 'O modelo que cria os cards neste computador.',
     modelLegend: 'Modelo para criar cards',
     defaultModel: ' (padrão)',
+    soundsTitle: 'Sons de resposta',
+    soundsCheck: 'Tocar um som curto ao acertar e ao errar na revisão',
+    soundsHint: 'Baixos, e nunca no simulado. Vale só neste computador.',
     reminderTitle: 'Lembrete diário',
     reminderCheck: 'Me lembrar uma vez por dia quando houver cards esperando',
     reminderAt: 'Às',
@@ -485,6 +488,12 @@ export const ptBR: DesktopMessages = {
       'Escolha Claude, ChatGPT ou Gemini acima e entre como em qualquer navegador. O app nunca lê esta página: você copia e cola.',
     relayPlaceholder: 'Cole aqui a resposta inteira do chat',
     relayDetails: 'Mostrar os passos',
+    openOutside: 'Abrir esta página no navegador do sistema',
+    openOutsideShort: 'Abrir no navegador do sistema',
+    signInRefused:
+      'O Google não aceitou o login dentro deste navegador. Entre no site com seu e-mail (código ou senha), ou abra o site no navegador do sistema.',
+    signInRefusedMusic:
+      'O Google não aceitou o login dentro deste navegador. A música toca sem login; para a sua biblioteca, abra o YouTube Music no navegador do sistema.',
   },
   rail: {
     areas: 'Áreas',
@@ -498,6 +507,9 @@ export const ptBR: DesktopMessages = {
     musicPlaying: '(tocando)',
     musicOn: 'Parar',
     stopMusic: 'Parar a música',
+    hide: 'Ocultar',
+    hideBars: (shortcut: string) => `Ocultar as barras laterais (${shortcut})`,
+    showBars: (shortcut: string) => `Mostrar as barras laterais (${shortcut})`,
   },
   exam: {
     title: 'Simulado',

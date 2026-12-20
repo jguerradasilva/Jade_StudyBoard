@@ -52,6 +52,7 @@ import type {
   PasteResult,
   ScreenshotMode,
   ViewBounds,
+  WebPaneName,
 } from './capture';
 import type {
   DecideInput,
@@ -253,6 +254,8 @@ export interface PreferencesView {
   /** The tested models, the default first. */
   models: { id: string; label: string }[];
   reminder: ReminderPreference;
+  /** A short sound marks a right and a wrong answer in a review (ADR 033). */
+  answerSounds: boolean;
   /** The interface language chosen on this computer, or null to follow the system (ADR 023). */
   language: 'en' | 'pt-BR' | null;
   /** The interface language in use. */
@@ -279,6 +282,7 @@ export interface IpcContract {
   /** Only a model from the tested list. */
   'preferences:setModel': { input: { model: string }; output: PreferencesView };
   'preferences:setReminder': { input: ReminderPreference; output: PreferencesView };
+  'preferences:setAnswerSounds': { input: { enabled: boolean }; output: PreferencesView };
   'preferences:setDraftVia': { input: { via: 'api' | 'chat' }; output: PreferencesView };
   'preferences:setProvider': { input: { provider: Provider }; output: PreferencesView };
   /** Asks the provider which models the stored key can use. Costs no tokens. */
@@ -331,6 +335,11 @@ export interface IpcContract {
     output: null;
   };
   'assistant:state': { input: null; output: CaptureBrowserState };
+  /**
+   * Hands the page of a pane to the system browser (ADR 032). The address is the pane's own, as
+   * the main process holds it; from a page of Google's sign-in it is the page before it.
+   */
+  'web:openOutside': { input: { pane: WebPaneName }; output: { opened: boolean } };
   /** Study music (ADR 031): the saved playlists of YouTube Music and Spotify. */
   'music:list': { input: null; output: SavedPlaylist[] };
   /** Saves the address the user pasted, under `title` or, when blank, under what it is. */
@@ -549,6 +558,7 @@ const CHANNELS: Record<IpcChannel, true> = {
   'preferences:get': true,
   'preferences:setModel': true,
   'preferences:setReminder': true,
+  'preferences:setAnswerSounds': true,
   'preferences:setDraftVia': true,
   'preferences:setProvider': true,
   'preferences:listModels': true,
@@ -575,6 +585,7 @@ const CHANNELS: Record<IpcChannel, true> = {
   'assistant:open': true,
   'assistant:history': true,
   'assistant:state': true,
+  'web:openOutside': true,
   'music:list': true,
   'music:save': true,
   'music:remove': true,
