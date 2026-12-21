@@ -12,6 +12,8 @@ import { createFakeClaudeApi, makeResponse } from '../testing/fake-claude';
 import {
   cardsForLesson,
   COURSE_LIMITS,
+  estimateCourseRun,
+  groupCoursePages,
   createCourseRun,
   previousCourseProfile,
   restoreCourseProfile,
@@ -487,6 +489,35 @@ describe('the bounds of a course run', () => {
     await oneBad.run.settled();
     expect(oneBad.run.getState().phase).toBe('finished');
     expect(oneBad.run.getState().items.map((entry) => entry.status)).toEqual(['failed', 'done']);
+  });
+
+  it('groups the pages by module and estimates what a run asks for', () => {
+    const pages = [
+      { title: 'Catalog', group: null },
+      { title: 'A', group: 'Module 1' },
+      { title: 'B', group: 'Module 2' },
+      { title: 'C', group: 'Module 1' },
+    ];
+    expect(
+      groupCoursePages(pages).map((group) => [group.name, group.pages.map((p) => p.title)]),
+    ).toEqual([
+      [null, ['Catalog']],
+      ['Module 1', ['A', 'C']],
+      ['Module 2', ['B']],
+    ]);
+    expect(estimateCourseRun({ lessons: 2, questionPages: 1, checkQuality: true })).toEqual({
+      requests: 6,
+      minutes: 1,
+    });
+    // Without questions the style is not asked for; 40 pages wait 39 pauses of five seconds.
+    expect(estimateCourseRun({ lessons: 40, questionPages: 0, checkQuality: false })).toEqual({
+      requests: 40,
+      minutes: 4,
+    });
+    expect(estimateCourseRun({ lessons: 0, questionPages: 0, checkQuality: true })).toEqual({
+      requests: 0,
+      minutes: 1,
+    });
   });
 
   it('asks for cards by the amount of text, within the user’s cap', () => {

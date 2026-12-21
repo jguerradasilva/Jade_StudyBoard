@@ -2,22 +2,26 @@
 // asks, and captures it. The capture runs core's extraction script in the page and gets its
 // answer back through the WebView bridge; core checks every byte of it. Nothing here clicks or
 // types in the page (ADR 004). The first capture of a site asks the user first, with what the
-// site's robots.txt says.
+// site's robots.txt says. A course run (ADR 034) uses the same WebView to open and read the pages
+// the user ticked: its panel takes the place of the capture panel.
 import {
   assembleCapture,
   buildExtractExpression,
   checkSourcesAgainstCapture,
   checkRobots,
   confirmDomainConsent,
+  createCourseRun,
   describeRobots,
   domainOf,
   isAllowedCaptureNavigation,
   needsDomainConsent,
   toWebUrl,
+  type CourseOpenResult,
+  type CourseReadResult,
   type RobotsInfo,
 } from '@jade/core';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   PixelRatio,
   Pressable,
@@ -32,13 +36,15 @@ import {
 import { captureRef } from 'react-native-view-shot';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useDatabase } from '../../db/DatabaseProvider';
+import { useAppData } from '../../db/DatabaseProvider';
 import { WebView, type WebViewHandle, type WebViewNavigation } from '../../platform/webview';
 import { Button } from '../../ui/controls';
 import { COLORS, common, MIN_TOUCH_TARGET, RADII, SPACING } from '../../ui/theme';
+import { CoursePanel } from './CoursePanel';
 import { holdCapture } from './pending';
 import { sentence } from './present';
-import { useT } from '../../i18n';
+import { getRobotsText } from './robots';
+import { t, useT } from '../../i18n';
 
 const START_PAGE = 'https://www.google.com/';
 const CAPTURE_TIMEOUT_MS = 15_000;
@@ -46,32 +52,22 @@ const CAPTURE_TIMEOUT_MS = 15_000;
 const MAX_MESSAGE_CHARS = 8 * 1024 * 1024;
 /** The long edge of a screenshot sent to the model. */
 const MAX_SCREENSHOT_EDGE = 1568;
-const ROBOTS_TIMEOUT_MS = 8_000;
-
-/** Reads a robots.txt, with a time limit. Throws when the site cannot be reached. */
-async function getText(url: string): Promise<{ status: number; text: string }> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => {
-    controller.abort();
-  }, ROBOTS_TIMEOUT_MS);
-  try {
-    const response = await fetch(url, { signal: controller.signal, credentials: 'omit' });
-    return { status: response.status, text: await response.text() };
-  } finally {
-    clearTimeout(timer);
-  }
-}
+/** A page a course run opens (ADR 034) gets this long to load. */
+const OPEN_TIMEOUT_MS = 45_000;
+/** After the load: time for a page that fills itself in by script, or that moves on. */
+const SETTLE_MS = 1_500;
 
 /**
- * The code injected to capture: it runs the extraction script and posts its answer, tagged with
- * the request number, so an answer the page posts by itself is not taken for it.
+ * The code injected to read the page: it runs one of core's read-only scripts and posts its
+ * answer, tagged with the request number, so an answer the page posts by itself is not taken
+ * for it.
  */
-function captureCode(request: string): string {
+function readCode(request: string, expression: string): string {
   return `(function () {
     var post = function (value) {
       window.ReactNativeWebView.postMessage(JSON.stringify({ jadeCapture: ${JSON.stringify(request)}, href: String(location.href), value: value }));
     };
-    try { post(${buildExtractExpression()}); } catch (error) { post(null); }
+    try { post(${expression}); } catch (error) { post(null); }
   })(); true;`;
 }
 
@@ -80,9 +76,17 @@ type Asking = { url: string; domain: string; robots: RobotsInfo };
 /** What the script answered, and the address of the page it ran in. */
 type Extracted = { raw: unknown; href: string | null };
 
+/** A page a course run asked for, until it has loaded and settled, or failed. */
+interface Opening {
+  begun: () => void;
+  loaded: () => void;
+  failed: (why: string) => void;
+  left: () => void;
+}
+
 export function BrowserScreen() {
   const text = useT();
-  const context = useDatabase();
+  const { context, drafter } = useAppData();
   const insets = useSafeAreaInsets();
   const { collection: collectionId, url: sharedUrl } = useLocalSearchParams<{
     collection: string;
@@ -104,6 +108,14 @@ export function BrowserScreen() {
   const [asking, setAsking] = useState<Asking | null>(null);
   const [size, setSize] = useState({ width: 1, height: 1 });
   const waiting = useRef<{ request: string; resolve: (answer: Extracted) => void } | null>(null);
+  /** The capture of one page, or the run over the pages of a course (ADR 034). */
+  const [mode, setMode] = useState<'page' | 'course'>('page');
+  /** Counts up to load again an address the WebView already has as its source. */
+  const [loadKey, setLoadKey] = useState(0);
+  const pageUrl = useRef(firstPage);
+  const sourceUrl = useRef(firstPage);
+  const opening = useRef<Opening | null>(null);
+  const onScreen = useRef(true);
 
   const go = () => {
     const url = toWebUrl(address);
@@ -112,10 +124,12 @@ export function BrowserScreen() {
       return;
     }
     setProblem(null);
+    sourceUrl.current = url;
     setSource(url);
   };
 
   const onNavigation = (state: WebViewNavigation) => {
+    pageUrl.current = state.url;
     setPage({ url: state.url, title: state.title });
     setCanGoBack(state.canGoBack);
     if (!state.loading) setAddress(state.url);
@@ -143,8 +157,8 @@ export function BrowserScreen() {
     expected.resolve({ raw: value ?? null, href: typeof href === 'string' ? href : null });
   };
 
-  /** Runs the extraction script in the page; no answer when it did not answer in time. */
-  const extract = (): Promise<Extracted> =>
+  /** Runs a read-only script of core in the page; no answer when it did not answer in time. */
+  const evaluate = (expression: string): Promise<Extracted> =>
     new Promise((resolve) => {
       const request = `${String(Date.now())}-${String(Math.random()).slice(2)}`;
       const timer = setTimeout(() => {
@@ -158,8 +172,97 @@ export function BrowserScreen() {
           resolve(answer);
         },
       };
-      webView.current?.injectJavaScript(captureCode(request));
+      webView.current?.injectJavaScript(readCode(request, expression));
     });
+
+  /** Loads an address for a course run and waits until the page has loaded and settled. */
+  const open = (url: string): Promise<CourseOpenResult> =>
+    new Promise((resolve) => {
+      const gone: CourseOpenResult = { ok: false, stop: true, message: t().course.left };
+      if (!onScreen.current) {
+        resolve(gone);
+        return;
+      }
+      let begun = false;
+      let settle: ReturnType<typeof setTimeout> | undefined;
+      const finish = (result: CourseOpenResult) => {
+        clearTimeout(limit);
+        clearTimeout(settle);
+        if (opening.current === entry) opening.current = null;
+        resolve(result);
+      };
+      const limit = setTimeout(() => {
+        // What is left of this load must not be taken for the next page's.
+        webView.current?.stopLoading();
+        finish({ ok: false, message: t().course.tookTooLong });
+      }, OPEN_TIMEOUT_MS);
+      const entry: Opening = {
+        // A load that starts, also a later one by script, puts off the reading of the page.
+        begun: () => {
+          begun = true;
+          clearTimeout(settle);
+        },
+        // The end of a load that began before this one was asked for is not this page's.
+        loaded: () => {
+          if (!begun) return;
+          clearTimeout(settle);
+          settle = setTimeout(() => {
+            finish(onScreen.current ? { ok: true, url: pageUrl.current } : gone);
+          }, SETTLE_MS);
+        },
+        failed: (why) => {
+          finish({ ok: false, message: t().course.didNotLoad(why) });
+        },
+        left: () => {
+          finish(gone);
+        },
+      };
+      opening.current = entry;
+      if (url === sourceUrl.current) {
+        setLoadKey((before) => before + 1);
+      } else {
+        sourceUrl.current = url;
+        setSource(url);
+      }
+    });
+
+  /** Reads the text of the page on show, for a course run: the main frame, as a capture does. */
+  const read = async (): Promise<CourseReadResult> => {
+    const { raw, href } = await evaluate(buildExtractExpression());
+    const result = assembleCapture({
+      capturedAt: context.clock.now().toISOString(),
+      frames: [{ url: href ?? pageUrl.current, isMain: true, raw }],
+    });
+    return result.ok
+      ? { ok: true, capture: result.capture }
+      : { ok: false, message: sentence(result.error) };
+  };
+
+  // The run outlives a render: it reaches the WebView through what this render defined last.
+  const port = useRef({ open, read });
+  port.current = { open, read };
+  const [run] = useState(() =>
+    createCourseRun({
+      context,
+      drafter,
+      browser: { open: (url) => port.current.open(url), read: () => port.current.read() },
+      wait: (ms) =>
+        new Promise((resolve) => {
+          setTimeout(resolve, ms);
+        }),
+    }),
+  );
+  const course = useSyncExternalStore(run.subscribe, run.getState);
+  const walking = course.phase === 'visiting';
+  // A run reads pages only while its screen is there.
+  useEffect(() => {
+    onScreen.current = true;
+    return () => {
+      onScreen.current = false;
+      opening.current?.left();
+      run.stop();
+    };
+  }, [run]);
 
   const screenshot = async () => {
     const width = Math.round(size.width * PixelRatio.get());
@@ -192,11 +295,11 @@ export function BrowserScreen() {
     try {
       // Checked before anything is read: the first capture of a site asks first (F23).
       if (needsDomainConsent(context, url)) {
-        const robots = await checkRobots(getText, url, context.clock);
+        const robots = await checkRobots(getRobotsText, url, context.clock);
         setAsking({ url, domain, robots });
         return;
       }
-      const { raw, href } = await extract();
+      const { raw, href } = await evaluate(buildExtractExpression());
       // The page may have moved on between the tap and the script: what was read must come
       // from the site the user confirmed, and is filed under the address it was read at.
       if (href !== null && (domainOf(href) !== domain || needsDomainConsent(context, href))) {
@@ -248,12 +351,12 @@ export function BrowserScreen() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={text.browser.back}
-          accessibilityState={{ disabled: !canGoBack }}
-          disabled={!canGoBack}
+          accessibilityState={{ disabled: !canGoBack || walking }}
+          disabled={!canGoBack || walking}
           onPress={() => webView.current?.goBack()}
           style={styles.icon}
         >
-          <Text style={[styles.iconText, !canGoBack && styles.off]}>‹</Text>
+          <Text style={[styles.iconText, (!canGoBack || walking) && styles.off]}>‹</Text>
         </Pressable>
         <TextInput
           accessibilityLabel={text.browser.address}
@@ -267,15 +370,19 @@ export function BrowserScreen() {
           keyboardType="url"
           returnKeyType="go"
           selectTextOnFocus
+          // While a course run opens pages, the browser is not to be steered.
+          editable={!walking}
           style={styles.address}
         />
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={text.browser.reload}
+          accessibilityState={{ disabled: walking }}
+          disabled={walking}
           onPress={() => webView.current?.reload()}
           style={styles.icon}
         >
-          <Text style={styles.iconText}>↻</Text>
+          <Text style={[styles.iconText, walking && styles.off]}>↻</Text>
         </Pressable>
       </View>
 
@@ -283,11 +390,14 @@ export function BrowserScreen() {
         ref={pageView}
         collapsable={false}
         style={styles.page}
+        // The pages a run opens are read, not used: touches wait until the last one is read.
+        pointerEvents={walking ? 'none' : 'auto'}
         onLayout={(event) => {
           setSize(event.nativeEvent.layout);
         }}
       >
         <WebView
+          key={loadKey}
           ref={webView}
           source={{ uri: source }}
           // The sign-in of the user stays between sessions, in the WebView's own storage.
@@ -308,55 +418,79 @@ export function BrowserScreen() {
           }
           onNavigationStateChange={onNavigation}
           onMessage={onMessage}
+          onLoadStart={() => opening.current?.begun()}
+          onLoadEnd={() => opening.current?.loaded()}
+          onError={(event) => opening.current?.failed(event.nativeEvent.description)}
         />
       </View>
 
-      <View style={styles.panel}>
-        {asking !== null ? (
-          <View style={styles.consent} accessibilityRole="alert">
-            <Text style={common.heading}>{text.browser.firstCapture(asking.domain)}</Text>
-            <Text style={common.body}>{text.browser.consent}</Text>
-            <Text style={common.muted}>{describeRobots(asking.robots)}</Text>
-            <View style={styles.row}>
+      {mode === 'course' || course.phase !== 'idle' ? (
+        <CoursePanel
+          collectionId={collectionId}
+          pageUrl={page.url}
+          evaluate={evaluate}
+          run={run}
+          state={course}
+          onClose={() => {
+            setMode('page');
+          }}
+        />
+      ) : (
+        <View style={styles.panel}>
+          {asking !== null ? (
+            <View style={styles.consent} accessibilityRole="alert">
+              <Text style={common.heading}>{text.browser.firstCapture(asking.domain)}</Text>
+              <Text style={common.body}>{text.browser.consent}</Text>
+              <Text style={common.muted}>{describeRobots(asking.robots)}</Text>
+              <View style={styles.row}>
+                <Button
+                  label={text.browser.capture}
+                  kind="primary"
+                  style={styles.grow}
+                  onPress={confirm}
+                />
+                <Button
+                  label={text.common.cancel}
+                  style={styles.grow}
+                  onPress={() => {
+                    setAsking(null);
+                  }}
+                />
+              </View>
+            </View>
+          ) : (
+            <>
+              {problem !== null && (
+                <Text style={styles.problem} accessibilityLiveRegion="polite">
+                  {problem}
+                </Text>
+              )}
+              <View style={styles.row}>
+                <Text style={[common.body, styles.grow]}>{text.browser.withScreenshot}</Text>
+                <Switch
+                  accessibilityLabel={text.browser.withScreenshotLabel}
+                  value={withScreenshot}
+                  onValueChange={setWithScreenshot}
+                />
+              </View>
               <Button
-                label={text.browser.capture}
+                label={text.browser.captureThis}
                 kind="primary"
-                style={styles.grow}
-                onPress={confirm}
+                busy={busy}
+                onPress={() => void capture()}
               />
               <Button
-                label={text.common.cancel}
-                style={styles.grow}
+                label={text.course.wholeCourse}
+                disabled={busy}
                 onPress={() => {
-                  setAsking(null);
+                  setProblem(null);
+                  setMode('course');
                 }}
               />
-            </View>
-          </View>
-        ) : (
-          <>
-            {problem !== null && (
-              <Text style={styles.problem} accessibilityLiveRegion="polite">
-                {problem}
-              </Text>
-            )}
-            <View style={styles.row}>
-              <Text style={[common.body, styles.grow]}>{text.browser.withScreenshot}</Text>
-              <Switch
-                accessibilityLabel={text.browser.withScreenshotLabel}
-                value={withScreenshot}
-                onValueChange={setWithScreenshot}
-              />
-            </View>
-            <Button
-              label={text.browser.captureThis}
-              kind="primary"
-              busy={busy}
-              onPress={() => void capture()}
-            />
-          </>
-        )}
-      </View>
+            </>
+          )}
+        </View>
+      )}
     </View>
   );
 }

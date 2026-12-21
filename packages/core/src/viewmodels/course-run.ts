@@ -217,6 +217,39 @@ export function cardsForLesson(chars: number, cap: number): number {
   return Math.min(most, Math.max(COURSE_LIMITS.minCardsPerLesson, wanted));
 }
 
+/** The pages of a course under the module each is in, in the order the modules first appear. */
+export function groupCoursePages<Page extends { group: string | null }>(
+  pages: readonly Page[],
+): { name: string | null; pages: Page[] }[] {
+  const groups = new Map<string | null, Page[]>();
+  for (const page of pages) {
+    const group = groups.get(page.group);
+    if (group) group.push(page);
+    else groups.set(page.group, [page]);
+  }
+  return [...groups.entries()].map(([name, list]) => ({ name, pages: list }));
+}
+
+/**
+ * What a run over these pages asks for, for the setup screen: the requests to the model (in the
+ * chat mode, the prompts to paste) and the minutes the pauses between pages take. An estimate:
+ * many question pages go in more than one request, and a page that is skipped asks nothing.
+ */
+export function estimateCourseRun(input: {
+  lessons: number;
+  questionPages: number;
+  checkQuality: boolean;
+}): { requests: number; minutes: number } {
+  const pages = input.lessons + input.questionPages;
+  // The questions and their style, then each lesson and, when asked, the check of its drafts.
+  const requests = (input.questionPages > 0 ? 2 : 0) + input.lessons * (input.checkQuality ? 2 : 1);
+  const minutes = Math.max(
+    1,
+    Math.ceil((Math.max(0, pages - 1) * COURSE_LIMITS.minPauseMs) / 60_000),
+  );
+  return { requests, minutes };
+}
+
 const previousProfileKey = (collectionId: string) => `device.coursePreviousProfile.${collectionId}`;
 
 /** The profile a course run replaced in this collection, on this device. Null: there is none. */

@@ -3,6 +3,8 @@
 // of the run is in the main process; this panel only shows its state and sends the choices.
 import {
   COURSE_LIMITS,
+  estimateCourseRun,
+  groupCoursePages,
   type CourseOutline,
   type CourseRunItem,
   type OutlineItem,
@@ -65,16 +67,6 @@ interface CoursePanelProps {
   onOpenDrafts: () => void;
 }
 
-function groupsOf<T extends { group: string | null }>(items: readonly T[]) {
-  const groups = new Map<string | null, T[]>();
-  for (const item of items) {
-    const list = groups.get(item.group);
-    if (list) list.push(item);
-    else groups.set(item.group, [item]);
-  }
-  return [...groups.entries()].map(([name, pages]) => ({ name, pages }));
-}
-
 function statusText(item: CourseRunItem): string {
   const m = t().course.status;
   if (item.status === 'done') return m.done(item.draftCount);
@@ -85,7 +77,7 @@ function RunPages({ items }: { items: readonly CourseRunItem[] }) {
   const m = t().course;
   return (
     <ul className="course-list" aria-label={m.pages}>
-      {groupsOf(items).map((group) => (
+      {groupCoursePages(items).map((group) => (
         <li key={group.name ?? ''}>
           <p className="course-group">{group.name ?? m.otherPages}</p>
           <ul>
@@ -356,8 +348,11 @@ export function CoursePanel({
   const lessons = chosen.filter((item) => kindOf(item) === 'lesson').length;
   const questions = chosen.length - lessons;
   const tooMany = chosen.length > COURSE_LIMITS.maxPages;
-  const requests = (questions > 0 ? 2 : 0) + lessons * (checkQuality ? 2 : 1);
-  const minutes = Math.max(1, Math.ceil(((chosen.length - 1) * COURSE_LIMITS.minPauseMs) / 60_000));
+  const { requests, minutes } = estimateCourseRun({
+    lessons,
+    questionPages: questions,
+    checkQuality,
+  });
   const canStart =
     collectionId !== null && hasKey && chosen.length > 0 && !tooMany && !working && !listing;
 
@@ -425,7 +420,7 @@ export function CoursePanel({
               </p>
               {outline.truncated && <p className="hint left">{m.truncated}</p>}
               <ul className="course-list" aria-label={m.pages}>
-                {groupsOf(outline.items).map((group) => (
+                {groupCoursePages(outline.items).map((group) => (
                   <li key={group.name ?? ''}>
                     <p className="course-group">{group.name ?? m.otherPages}</p>
                     <ul>

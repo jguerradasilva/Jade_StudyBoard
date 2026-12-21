@@ -323,6 +323,88 @@ export const en = {
     withScreenshotLabel: 'Include a screenshot of the visible area',
     captureThis: 'Capture this page',
   },
+  course: {
+    wholeCourse: 'Whole course',
+    backToCapture: 'One page',
+    lead: 'Open the page that lists the lessons of the course, signed in as you study. The app opens the pages you tick, one at a time, reads them, sets the style of the collection from the questions the course has, and drafts cards from each lesson.',
+    yourCall:
+      'Whether the terms of the course allow this is for you to judge. Use the practice questions of the course, never the questions of a real exam.',
+    listPages: 'List the pages of this course',
+    listAgain: 'List again',
+    firstRead: (domain: string) => `First read from ${domain}`,
+    confirm: 'List the pages',
+    noLinks:
+      'No page of this course was found on the page on show. Open the page that lists its lessons.',
+    unreadable: (error: string) => `The pages of the course could not be read: ${error}.`,
+    needsKey: 'A run needs an API key, or the chat mode chosen in Settings.',
+    found: (n: number) => `${count(n, 'page', 'pages')} found`,
+    truncated: 'The page has more links than this list holds.',
+    tickAll: 'Tick all',
+    tickNone: 'Untick all',
+    otherPages: 'Other pages',
+    kindOf: (title: string, kind: string) => `${title} is read as: ${kind}. Tap to change.`,
+    kind: { lesson: 'Lesson', questions: 'Questions' },
+    ticked: (n: number, max: number) => `${String(n)} ticked, of at most ${String(max)} a run`,
+    tooMany: (max: number) =>
+      `A run reads at most ${String(max)} pages. Untick some and read the rest in another run.`,
+    noQuestions: 'No page of questions is ticked: the style of the collection stays as it is.',
+    cardsPerLesson: 'Cards per lesson, at most',
+    checkQuality: 'Check the quality of the drafts',
+    checkHint: {
+      api: 'One more request for each lesson.',
+      chat: 'One more prompt to paste for each lesson.',
+    },
+    estimate: {
+      api: (requests: number, minutes: number) =>
+        `About ${count(requests, 'request', 'requests')} to the model, and ${count(minutes, 'minute', 'minutes')} or more to read the pages.`,
+      chat: (requests: number, minutes: number) =>
+        `About ${count(requests, 'prompt', 'prompts')} for you to paste in the chat, and ${count(minutes, 'minute', 'minutes')} or more to read the pages.`,
+    },
+    start: 'Start reading',
+    phase: {
+      idle: 'Whole course',
+      visiting: 'Reading the pages',
+      questions: 'Reading the questions of the course',
+      style: 'Setting the style of the collection',
+      drafting: 'Drafting cards from the lessons',
+      finished: 'The run is finished',
+      stopped: 'The run stopped',
+      failed: 'The run could not go on',
+    },
+    progress: (done: number, total: number) =>
+      `${String(done)} of ${count(total, 'page', 'pages')}`,
+    keepOpen: 'Keep this screen open while the pages are read, and leave the page alone.',
+    keepOpenDrafting: 'Keep this screen open until the drafts are written.',
+    stop: 'Stop',
+    left: 'The run stopped: its screen was closed.',
+    didNotLoad: (why: string) => `The page did not load (${why}).`,
+    tookTooLong: 'The page took too long to load.',
+    status: {
+      waiting: 'Waiting',
+      opening: 'Opening…',
+      read: 'Read',
+      working: 'Working…',
+      done: (n: number) => count(n, 'draft', 'drafts'),
+      skipped: 'Skipped',
+      failed: 'Failed',
+    },
+    questionsFound: (n: number) =>
+      `${count(n, 'question', 'questions')} of the course became ${n === 1 ? 'a draft' : 'drafts'}.`,
+    unconfirmed: (n: number) =>
+      `${count(n, 'has', 'have')} no confirmed answer: the page did not show it. Check ${n === 1 ? 'it' : 'them'} before saving.`,
+    drafted: (n: number) => `${count(n, 'draft', 'drafts')} written from the lessons.`,
+    nothingDrafted: 'No draft came out of this run.',
+    profileSet: 'The profile of the collection now follows the questions of the course.',
+    restoreProfile: 'Put the previous profile back',
+    profileRestored: 'The previous profile is back.',
+    waiting: (n: number, weak: number) =>
+      `${count(n, 'draft waits', 'drafts wait')} for you${weak > 0 ? `, ${String(weak)} marked as weak` : ''}.`,
+    saveClear: 'Save the drafts with no objection',
+    saved: (saved: number, waiting: number) =>
+      `${count(saved, 'card', 'cards')} saved.${waiting > 0 ? ` ${count(waiting, 'draft is', 'drafts are')} left for you to look at.` : ''}`,
+    reviewDrafts: 'Look at the drafts',
+    newRun: 'New run',
+  },
   captureReview: {
     goneTitle: 'Nothing to review',
     goneBody: 'This capture is not available any more. Capture the page again.',

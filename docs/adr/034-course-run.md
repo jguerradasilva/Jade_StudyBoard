@@ -117,8 +117,12 @@ No field is added to the generation profile.
   it read last and a run takes only pages of it: the window says which pages and of what kind,
   never an address. While the pages are read the browser's controls are locked, and a run ends
   if its browser leaves the screen.
-- Android: the same run drives the WebView of the capture screen, with the limits of ADR 012
-  (main frame only).
+- Android: the same run drives the WebView of the browser screen, with the limits of ADR 012
+  (main frame only). The run is created by that screen and lives as long as it: its panel
+  ("Whole course") takes the place of the capture panel under the page, the address bar and the
+  page take no touch while the pages are read, and leaving the screen stops the run, also
+  while it drafts. A page that fails to load, or takes more than 45 seconds, is skipped on
+  both platforms; the run goes on with the next one.
 - The state of a run is in memory and on the device. Nothing about it is synced; the cards it
   leads to sync as any card.
 
