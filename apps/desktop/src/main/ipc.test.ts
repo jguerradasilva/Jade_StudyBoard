@@ -2288,6 +2288,59 @@ describe('course run calls (ADR 034)', () => {
     expect(await call<CourseView>('course:clear')).toMatchObject({ run: { phase: 'idle' } });
   });
 
+  it('reads the page on show as it stands: asks for the site first, and opens nothing', async () => {
+    const test = setup([questionsAnswer(), styleAnswer()]);
+    const dispatch = createIpcDispatcher(test.handlers);
+    const collection = createCollection(test.context, { name: 'Memory' });
+    test.vault.key = KEY;
+    test.capture.url = `${COURSE}/quiz-1`;
+    test.capture.pages = { [`${COURSE}/quiz-1`]: { text: QUIZ_TEXT } };
+    const input = {
+      collectionId: collection.id,
+      kind: 'questions',
+      cardsPerLesson: 5,
+      checkQuality: false,
+      focus: '',
+    };
+
+    // Nothing of the site is read before the user has confirmed it (F23).
+    expect(await dispatch('course:readPage', input)).toMatchObject({
+      ok: true,
+      value: { ok: false, reason: 'consent-needed', domain: 'learn.example.com' },
+    });
+    expect(test.fake.requests).toHaveLength(0);
+    await dispatch('capture:confirmConsent', { domain: 'learn.example.com' });
+
+    expect(await dispatch('course:readPage', input)).toMatchObject({
+      ok: true,
+      value: { ok: true },
+    });
+    await vi.waitFor(() => {
+      expect(test.course.views.at(-1)?.run.phase).toBe('finished');
+    });
+    const view = test.course.views.at(-1);
+    // The page is the one the browser shows, under the name the browser gives it.
+    expect(view?.run.items).toMatchObject([
+      { url: `${COURSE}/quiz-1`, title: 'Lesson 1', kind: 'questions', status: 'done' },
+    ]);
+    expect(view?.run.summary).toMatchObject({ questionsFound: 2, profileChanged: true });
+    // No page was opened, and there was no pause to wait for.
+    expect(test.capture.opened).toEqual([]);
+    expect(test.capture.loaded).toEqual([]);
+    expect(test.course.waits).toEqual([]);
+
+    // The window cannot name a page: the input has no address.
+    expect(
+      await dispatch('course:readPage', { ...input, url: `${COURSE}/lesson-1` }),
+    ).toMatchObject({ ok: false });
+    test.capture.url = null;
+    await dispatch('course:clear', null);
+    expect(await dispatch('course:readPage', input)).toMatchObject({
+      ok: true,
+      value: { ok: false, reason: 'failed', message: 'Open a web page first.' },
+    });
+  });
+
   it('opens only pages of the outline it read, and none before reading one', async () => {
     const test = setup([lessonAnswer()]);
     const { call, ended, pages, start } = ready(test);

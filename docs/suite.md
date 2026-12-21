@@ -22,7 +22,7 @@ together, with a button or Ctrl+B, to give the work the whole window.
 | Area | What it holds |
 | --- | --- |
 | **Board** | The first screen. Today in one place: cards to study, reviews done, minutes of focus, the streak, the agenda of today and what comes next, and shortcuts back to the drafts that wait, the notebook page changed last and the last simulation. Sticky notes sit under it on the desktop and one tap away on Android. It stores nothing of its own. |
-| **Cards** | Everything of MVPs 1 to 3: capture from a page, drafting in the style of the exam, triage of drafts, collections, review with FSRS, stats, readiness by exam domain. A **course run** (ADR 034) does this for a whole course: the user ticks pages of the course page, the app reads them one by one, turns the course's own practice questions into drafts, sets the collection's profile to their style and drafts each lesson with it; everything waits as drafts. Plus the **exam simulation** (ADR 027): choose the collections, the number of questions and the time; a focus mode with no feedback until the end; a report by domain. A simulation never changes the review schedule. A card may carry a **video or audio** with its question and with its explanation (ADR 030): a file the app keeps, or a link to YouTube or to a media file on the web. An export with media files is a zip package, and the sync folder carries the files. |
+| **Cards** | Everything of MVPs 1 to 3: capture from a page, drafting in the style of the exam, triage of drafts, collections, review with FSRS, stats, readiness by exam domain. The **autonomous mode** (ADR 034) does this in one step for the page on show, read as it stands, or for several pages of a course the user ticks: it turns the course's own practice questions into drafts, sets the collection's profile to their style and drafts each lesson with it; everything waits as drafts. Plus the **exam simulation** (ADR 027): choose the collections, the number of questions and the time; a focus mode with no feedback until the end; a report by domain. A simulation never changes the review schedule. A card may carry a **video or audio** with its question and with its explanation (ADR 030): a file the app keeps, or a link to YouTube or to a media file on the web. An export with media files is a zip package, and the sync folder carries the files. |
 | **Browser** | On the desktop, the lesson and an assistant chat side by side (ADR 024), with capture from the lesson pane. On Android, the import browser. |
 | **Notebook** | Pages of typed text with pen, highlighter and eraser on the same sheet, undo and redo (ADR 029). |
 | **Calendar** | Study sessions, exam dates and other entries on a month, next to what each day holds: cards due, reviews done, focus minutes, simulations (ADR 026). |
@@ -71,9 +71,11 @@ The suite is a set of basic tools, not a replacement for a full editor or planne
   on its sign-in pages the panes go by a name without the Chrome token, every pane can open
   its page in the system browser, and a notice says so when Google refuses all the same
   (ADR 032).
-- Course run (ADR 034): at most 40 pages a run, on the site of the
-  course page only, five seconds apart; it never clicks, types or answers a quiz, so a
-  lesson that shows its content only after a click is read as far as the page holds it.
+- Autonomous mode (ADR 034): it reads the page on show as it stands, or several pages of a
+  course in one run: at most 40 pages, on the site of the course page only, five seconds
+  apart. It never clicks, types or answers a quiz: in a course that plays a module as a set
+  of screens, the user moves from screen to screen and has each one read. A page is read
+  with the text it holds without showing (the back of a card, a closed section).
   Drafted cards keep one right answer even when the course has "choose two" questions. In the
   chat mode every request of a run is still a prompt to paste. On Android the run lives in
   the browser screen and reads the main frame only (ADR 012): leaving that screen stops it.
@@ -96,6 +98,9 @@ Stated here so nobody takes them for tested (the pull requests say the same):
   The walk is tested on a small local course; how a real platform lists its lessons, whether
   its quiz pages show their answers, and what a real model answers to the two new prompts
   (`cq1`, `cs1`) are for the owner to try. A run in the chat mode was not exercised in the app.
+  The owner's course player (screens under one address, cards that turn over) was not seen
+  from the inside: whether it keeps only the screen on show in the page, and whether its
+  cards hold their back in the page before they are turned, decides what one read takes in.
   On Android the run was never executed: its screen was type-checked and bundled, not run on
   a device, so how the WebView reports a page that loads, fails or moves on is not confirmed.
 - Card media: YouTube playback in the player (the build machines cannot reach YouTube), a

@@ -1013,6 +1013,52 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
         return started.ok ? { ok: true, view: courseView() } : started;
       },
     },
+    'course:readPage': {
+      input: z.strictObject({
+        collectionId: recordId,
+        kind: z.enum(OUTLINE_ITEM_KINDS),
+        cardsPerLesson: z
+          .number()
+          .int()
+          .min(COURSE_LIMITS.minCardsPerLesson)
+          .max(COURSE_LIMITS.maxCardsPerLesson),
+        checkQuality: z.boolean(),
+        focus: z.string().max(LIMITS.maxFocusLength),
+      }),
+      run: async ({ collectionId, kind, cardsPerLesson, checkQuality, focus }) => {
+        // The page is the one on show: the window says what kind it is, never its address.
+        const url = captureBrowser.currentUrl();
+        const domain = url === null ? null : domainOf(url);
+        if (url === null || domain === null) {
+          return { ok: false, reason: 'failed', message: mainMessages().openPageFirst };
+        }
+        if (needsDomainConsent(context, url)) {
+          const robots = await checkRobots(captureBrowser.getText, url, context.clock);
+          asked = { domain, robots };
+          return {
+            ok: false,
+            reason: 'consent-needed',
+            domain,
+            robots,
+            robotsText: describeRobots(robots),
+          };
+        }
+        const title = captureBrowser.state().title.trim() || url;
+        const started = courseRun.start({
+          collectionId,
+          courseUrl: url,
+          courseTitle: title,
+          items: [{ url, title, group: null, kind }],
+          cardsPerLesson,
+          checkQuality,
+          readAsShown: true,
+          focus,
+        });
+        return started.ok
+          ? { ok: true, view: courseView() }
+          : { ok: false, reason: 'failed', message: started.message };
+      },
+    },
     'course:stop': {
       input: noInput,
       run: () => {

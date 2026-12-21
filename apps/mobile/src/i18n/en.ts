@@ -324,9 +324,32 @@ export const en = {
     captureThis: 'Capture this page',
   },
   course: {
-    wholeCourse: 'Whole course',
-    backToCapture: 'One page',
-    lead: 'Open the page that lists the lessons of the course, signed in as you study. The app opens the pages you tick, one at a time, reads them, sets the style of the collection from the questions the course has, and drafts cards from each lesson.',
+    wholeCourse: 'Autonomous mode',
+    backToCapture: 'Back to capture',
+    lead: 'Open a lesson or a quiz of the course, signed in as you study. The app reads the page on show as it stands and opens nothing else: the questions it holds become drafts and set the style of the collection, and a lesson is drafted in that style.',
+    pageKind: 'This page is',
+    kindHint: {
+      lesson: 'Cards are drafted from its text, in the style of the collection.',
+      questions:
+        'Its questions become drafts, and their style goes into the profile of the collection. Leave the answers on show if the page can show them.',
+    },
+    readPage: 'Read this page',
+    confirmRead: 'Read this page',
+    focus: 'Focus (optional)',
+    focusPlaceholder: 'For example: only the card about context windows',
+    focusHint: 'Read the same page again with another focus to draft cards about another part.',
+    nextRead: 'Next read',
+    nextLead: 'Move on in the course yourself, then have the page on show read.',
+    readSize: (read: number, hidden: number) =>
+      `${count(read, 'character', 'characters')} read${hidden > 0 ? `, ${String(hidden)} of them in parts the page holds without showing (the back of a card, a closed section)` : ''}.`,
+    pageEstimate: {
+      api: (requests: number) => `About ${count(requests, 'request', 'requests')} to the model.`,
+      chat: (requests: number) =>
+        `About ${count(requests, 'prompt', 'prompts')} for you to paste in the chat.`,
+    },
+    listLead:
+      'For several pages at once, open the page that lists the lessons of the course and list them: the app then opens the pages you tick, one at a time.',
+    onlyThisPage: 'Only this page',
     yourCall:
       'Whether the terms of the course allow this is for you to judge. Use the practice questions of the course, never the questions of a real exam.',
     listPages: 'List the pages of this course',
@@ -362,7 +385,7 @@ export const en = {
     },
     start: 'Start reading',
     phase: {
-      idle: 'Whole course',
+      idle: 'Autonomous mode',
       visiting: 'Reading the pages',
       questions: 'Reading the questions of the course',
       style: 'Setting the style of the collection',

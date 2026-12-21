@@ -333,9 +333,32 @@ export const ptBR: MobileMessages = {
     captureThis: 'Capturar esta página',
   },
   course: {
-    wholeCourse: 'Curso inteiro',
-    backToCapture: 'Uma página',
-    lead: 'Abra a página que lista as aulas do curso, com o seu login. O app abre as páginas que você marcar, uma de cada vez, lê cada uma, ajusta o estilo da coleção pelas questões que o curso tem e cria cards de cada aula.',
+    wholeCourse: 'Modo autônomo',
+    backToCapture: 'Voltar à captura',
+    lead: 'Abra uma aula ou um quiz do curso, com o seu login. O app lê a página que está na tela, do jeito que está, e não abre mais nada: as questões que ela tem viram rascunhos e definem o estilo da coleção, e uma aula vira cards nesse estilo.',
+    pageKind: 'Esta página é',
+    kindHint: {
+      lesson: 'Os cards são criados a partir do texto dela, no estilo da coleção.',
+      questions:
+        'As questões dela viram rascunhos, e o estilo delas vai para o perfil da coleção. Deixe o gabarito à mostra, se a página mostrar.',
+    },
+    readPage: 'Ler esta página',
+    confirmRead: 'Ler esta página',
+    focus: 'Foco (opcional)',
+    focusPlaceholder: 'Por exemplo: só o cartão sobre janela de contexto',
+    focusHint: 'Leia a mesma página de novo com outro foco para criar cards de outra parte.',
+    nextRead: 'Próxima leitura',
+    nextLead: 'Avance no curso você mesmo e depois mande ler a página que está na tela.',
+    readSize: (read, hidden) =>
+      `${count(read, 'caractere lido', 'caracteres lidos')}${hidden > 0 ? `, ${String(hidden)} deles em partes que a página guarda sem mostrar (verso de cartão, seção fechada)` : ''}.`,
+    pageEstimate: {
+      api: (requests) => `Cerca de ${count(requests, 'pedido', 'pedidos')} ao modelo.`,
+      chat: (requests) =>
+        `Cerca de ${count(requests, 'prompt', 'prompts')} para você colar no chat.`,
+    },
+    listLead:
+      'Para várias páginas de uma vez, abra a página que lista as aulas do curso e liste: o app então abre as páginas que você marcar, uma de cada vez.',
+    onlyThisPage: 'Só esta página',
     yourCall:
       'Cabe a você avaliar se os termos do curso permitem isso. Use as questões de prática do curso, nunca as questões de uma prova real.',
     listPages: 'Listar as páginas deste curso',
@@ -372,7 +395,7 @@ export const ptBR: MobileMessages = {
     },
     start: 'Começar a leitura',
     phase: {
-      idle: 'Curso inteiro',
+      idle: 'Modo autônomo',
       visiting: 'Lendo as páginas',
       questions: 'Lendo as questões do curso',
       style: 'Ajustando o estilo da coleção',

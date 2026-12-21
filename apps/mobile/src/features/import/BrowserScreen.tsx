@@ -428,6 +428,7 @@ export function BrowserScreen() {
         <CoursePanel
           collectionId={collectionId}
           pageUrl={page.url}
+          pageTitle={page.title}
           evaluate={evaluate}
           run={run}
           state={course}
