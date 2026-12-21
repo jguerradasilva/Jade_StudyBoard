@@ -448,6 +448,7 @@ export const en = {
     noQuestions:
       'No page of questions is ticked: the style of the collection stays as it is, and the lessons are drafted with it.',
     cardsPerLesson: 'Cards per lesson, at most',
+    cardsThisPage: 'Cards from this page',
     checkQuality: 'Check the quality of the drafts',
     checkHint: {
       api: 'One more request for each lesson.',

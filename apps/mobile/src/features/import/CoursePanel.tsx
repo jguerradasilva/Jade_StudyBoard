@@ -40,7 +40,7 @@ import { useHasApiKey } from '../api-key/useApiKey';
 import { sentence } from './present';
 import { getRobotsText } from './robots';
 
-const CARD_CAPS = [3, 5, 8, 10].map((cap) => [cap, String(cap)] as const);
+const CARD_CAPS = [1, 2, 3, 5, 8, 10].map((cap) => [cap, String(cap)] as const);
 const DEFAULT_CARDS_PER_LESSON = 5;
 const ENDED = new Set(['finished', 'stopped', 'failed']);
 
@@ -454,7 +454,7 @@ export function CoursePanel({
             {thisKind === 'lesson' && (
               <>
                 <Segmented
-                  legend={m.cardsPerLesson}
+                  legend={m.cardsThisPage}
                   value={cardsPerLesson}
                   choices={CARD_CAPS}
                   onChange={setCardsPerLesson}

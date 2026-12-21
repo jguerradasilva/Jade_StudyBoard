@@ -382,6 +382,7 @@ export const ptBR: MobileMessages = {
       `Uma leitura abre no máximo ${String(max)} páginas. Desmarque algumas e leia o resto em outra leitura.`,
     noQuestions: 'Nenhuma página de questões está marcada: o estilo da coleção fica como está.',
     cardsPerLesson: 'Cards por aula, no máximo',
+    cardsThisPage: 'Cards desta página',
     checkQuality: 'Verificar a qualidade dos rascunhos',
     checkHint: {
       api: 'Um pedido a mais para cada aula.',

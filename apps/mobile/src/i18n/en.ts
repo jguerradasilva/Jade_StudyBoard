@@ -372,6 +372,7 @@ export const en = {
       `A run reads at most ${String(max)} pages. Untick some and read the rest in another run.`,
     noQuestions: 'No page of questions is ticked: the style of the collection stays as it is.',
     cardsPerLesson: 'Cards per lesson, at most',
+    cardsThisPage: 'Cards from this page',
     checkQuality: 'Check the quality of the drafts',
     checkHint: {
       api: 'One more request for each lesson.',
