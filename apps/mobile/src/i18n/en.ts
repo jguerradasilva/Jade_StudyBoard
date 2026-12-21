@@ -335,6 +335,13 @@ export const en = {
     },
     readPage: 'Read this page',
     confirmRead: 'Read this page',
+    focus: 'Focus (optional)',
+    focusPlaceholder: 'For example: only the card about context windows',
+    focusHint: 'Read the same page again with another focus to draft cards about another part.',
+    nextRead: 'Next read',
+    nextLead: 'Move on in the course yourself, then have the page on show read.',
+    readSize: (read: number, hidden: number) =>
+      `${count(read, 'character', 'characters')} read${hidden > 0 ? `, ${String(hidden)} of them in parts the page holds without showing (the back of a card, a closed section)` : ''}.`,
     pageEstimate: {
       api: (requests: number) => `About ${count(requests, 'request', 'requests')} to the model.`,
       chat: (requests: number) =>

@@ -6,6 +6,7 @@ import {
   COURSE_LIMITS,
   estimateCourseRun,
   groupCoursePages,
+  LIMITS,
   looksLikeQuestions,
   type CourseOutline,
   type CourseRunItem,
@@ -121,6 +122,8 @@ export function CoursePanel({
   const [listing, setListing] = useState(false);
   /** The kind the user gave to the page on show, kept while that page is. */
   const [pageKind, setPageKind] = useState<{ url: string; kind: OutlineItemKind } | null>(null);
+  /** The part of the page a lesson is drafted about. Empty: all of it. */
+  const [focus, setFocus] = useState('');
   const [consent, setConsent] = useState<Consent | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [cardsPerLesson, setCardsPerLesson] = useState(DEFAULT_CARDS_PER_LESSON);
@@ -190,9 +193,12 @@ export function CoursePanel({
         kind: thisKind,
         cardsPerLesson,
         checkQuality,
+        focus: thisKind === 'lesson' ? focus.trim() : '',
       });
       if (result.ok) onView(result.view);
       else if (result.reason === 'consent-needed') {
+        // The question is asked on the setup view: the run that ended makes room for it.
+        if (phase !== 'idle') onView(await call('course:clear', null));
         setConsent({ domain: result.domain, robotsText: result.robotsText, then: 'read' });
       } else setProblem(result.message);
     } catch (caught) {
@@ -244,12 +250,69 @@ export function CoursePanel({
   const m = t().course;
   const hasPage = browser.url !== '' && !browser.loading;
 
+  /** What the page on show is, and what to draft about: asked before each read of a page. */
+  const pageChoice = (
+    <>
+      <div>
+        <label className="field-label" htmlFor={`${ids}-page-kind`}>
+          {m.pageKind}
+        </label>
+        <select
+          id={`${ids}-page-kind`}
+          className="text-input"
+          value={thisKind}
+          disabled={!hasPage}
+          onChange={(event) => {
+            setPageKind({
+              url: browser.url,
+              kind: event.target.value === 'questions' ? 'questions' : 'lesson',
+            });
+          }}
+        >
+          <option value="lesson">{m.kind.lesson}</option>
+          <option value="questions">{m.kind.questions}</option>
+        </select>
+        <p className="hint left">{m.kindHint[thisKind]}</p>
+      </div>
+      {thisKind === 'lesson' && (
+        <div>
+          <label className="field-label" htmlFor={`${ids}-page-focus`}>
+            {t().create.focus} <span className="muted">{t().create.optional}</span>
+          </label>
+          <textarea
+            id={`${ids}-page-focus`}
+            className="text-input focus-input"
+            placeholder={m.focusPlaceholder}
+            maxLength={LIMITS.maxFocusLength}
+            value={focus}
+            onChange={(event) => {
+              setFocus(event.target.value);
+            }}
+          />
+          <p className="hint left">{m.focusHint}</p>
+        </div>
+      )}
+    </>
+  );
+  const readButton = (primary: boolean) => (
+    <button
+      type="button"
+      className={primary ? 'button primary large' : 'button large'}
+      disabled={collectionId === null || !hasKey || !hasPage || listing || working}
+      onClick={() => void readPage()}
+    >
+      {listing ? m.listing : m.readPage}
+    </button>
+  );
+
   if (view && phase !== 'idle') {
     const { run } = view;
     const { summary } = run;
     const read = run.items.filter(
       (item) => item.status !== 'waiting' && item.status !== 'opening',
     ).length;
+    /** The page of a run that read the page on show by itself. */
+    const onePage = run.items.length === 1 && run.items[0]?.group === null ? run.items[0] : null;
     return (
       <>
         <div className="panel-scroll">
@@ -310,6 +373,9 @@ export function CoursePanel({
               {summary.waitingCount > 0 && (
                 <p>{m.waiting(summary.waitingCount, summary.weakCount)}</p>
               )}
+              {onePage !== null && onePage.readChars > 0 && (
+                <p className="muted">{m.readSize(onePage.readChars, onePage.hiddenChars)}</p>
+              )}
               {done !== null && (
                 <p className="notice correct" role="status">
                   {done}
@@ -321,6 +387,15 @@ export function CoursePanel({
           <section className="panel-section">
             <RunPages items={run.items} />
           </section>
+
+          {/* After a page read by itself, the next one is a click away: the user moves on. */}
+          {ended && onePage !== null && (
+            <section className="panel-section" aria-labelledby={`${ids}-next`}>
+              <h2 id={`${ids}-next`}>{m.nextRead}</h2>
+              <p className="muted">{m.nextLead}</p>
+              {pageChoice}
+            </section>
+          )}
         </div>
 
         <section className="panel-section panel-footer">
@@ -367,6 +442,7 @@ export function CoursePanel({
                     </button>
                   </>
                 )}
+                {onePage !== null && readButton(summary.waitingCount === 0)}
                 <button
                   type="button"
                   className="button"
@@ -511,27 +587,7 @@ export function CoursePanel({
           ) : (
             <>
               <p className="muted">{m.lead}</p>
-              <div>
-                <label className="field-label" htmlFor={`${ids}-page-kind`}>
-                  {m.pageKind}
-                </label>
-                <select
-                  id={`${ids}-page-kind`}
-                  className="text-input"
-                  value={thisKind}
-                  disabled={!hasPage}
-                  onChange={(event) => {
-                    setPageKind({
-                      url: browser.url,
-                      kind: event.target.value === 'questions' ? 'questions' : 'lesson',
-                    });
-                  }}
-                >
-                  <option value="lesson">{m.kind.lesson}</option>
-                  <option value="questions">{m.kind.questions}</option>
-                </select>
-                <p className="hint left">{m.kindHint[thisKind]}</p>
-              </div>
+              {pageChoice}
             </>
           )}
           {outline && !consent && (
@@ -671,16 +727,7 @@ export function CoursePanel({
         {!outline && !consent && (
           <>
             <p className="hint left">{m.pageEstimate[draftVia](pageRequests)}</p>
-            <div className="form-actions stacked">
-              <button
-                type="button"
-                className="button primary large"
-                disabled={collectionId === null || !hasKey || !hasPage || listing || working}
-                onClick={() => void readPage()}
-              >
-                {listing ? m.listing : m.readPage}
-              </button>
-            </div>
+            <div className="form-actions stacked">{readButton(true)}</div>
             <p className="hint">{m.yourCall}</p>
           </>
         )}

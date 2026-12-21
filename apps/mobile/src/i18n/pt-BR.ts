@@ -344,6 +344,13 @@ export const ptBR: MobileMessages = {
     },
     readPage: 'Ler esta página',
     confirmRead: 'Ler esta página',
+    focus: 'Foco (opcional)',
+    focusPlaceholder: 'Por exemplo: só o cartão sobre janela de contexto',
+    focusHint: 'Leia a mesma página de novo com outro foco para criar cards de outra parte.',
+    nextRead: 'Próxima leitura',
+    nextLead: 'Avance no curso você mesmo e depois mande ler a página que está na tela.',
+    readSize: (read, hidden) =>
+      `${count(read, 'caractere lido', 'caracteres lidos')}${hidden > 0 ? `, ${String(hidden)} deles em partes que a página guarda sem mostrar (verso de cartão, seção fechada)` : ''}.`,
     pageEstimate: {
       api: (requests) => `Cerca de ${count(requests, 'pedido', 'pedidos')} ao modelo.`,
       chat: (requests) =>

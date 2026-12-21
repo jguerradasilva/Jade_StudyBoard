@@ -419,6 +419,39 @@ describe('the bounds of a course run', () => {
     ).toBe(false);
   });
 
+  it('drafts a page on show about the part the user named, and says how much it read', async () => {
+    const lesson = pageOf(`${SITE}/lesson-1`, 'Why we forget', LESSON_1);
+    const flipped = {
+      ...lesson,
+      frames: lesson.frames.map((frame) => ({
+        ...frame,
+        // The last block is the back of a card: in the page, but not on show.
+        blocks: frame.blocks.map((block, at) =>
+          at === frame.blocks.length - 1 ? { ...block, hidden: true } : block,
+        ),
+      })),
+    };
+    const { fake, run, plan } = setup(
+      [draftAnswer('Stability is the number of days', 'What is stability?')],
+      { onShow: `${SITE}/lesson-1`, pages: { [`${SITE}/lesson-1`]: flipped } },
+    );
+    run.start(
+      plan([item('lesson-1', 'Why we forget')], {
+        readAsShown: true,
+        focus: '  only the part about stability  ',
+      }),
+    );
+    await run.settled();
+    const [read] = run.getState().items;
+    expect(read).toMatchObject({ status: 'done', draftCount: 1 });
+    expect(read?.readChars).toBe(LESSON_1.replaceAll('\n\n', '').length);
+    expect(read?.hiddenChars).toBe(LESSON_1.split('\n\n').at(-1)?.length);
+    const sent = JSON.stringify(fake.requests[0]?.messages);
+    expect(sent).toContain('Focus: only the part about stability');
+    // What the page holds without showing goes to the model, marked as such.
+    expect(sent).toContain('[hidden] Difficulty describes');
+  });
+
   it('stops a read of the page on show when the page is on another site by then', async () => {
     const moved = pageOf('https://sso.example.org/login', 'Sign in', LESSON_1);
     const { fake, run, plan } = setup([], {

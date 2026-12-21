@@ -49,6 +49,29 @@ to open an address in its capture browser and to read the page on show.
 6. **Triage.** Everything waits as drafts. One action keeps and saves the drafts no check
    objected to.
 
+### The page on show, by itself
+
+The first thing the mode offers is the smallest run: the page on show, read as it stands. The
+owner's course (2026-12-21) plays a module as a set of screens under one address, with cards
+that turn over; the owner moves from screen to screen and wants cards from each.
+
+- Nothing is loaded: the run reads the page where the user left it, so what a click of theirs
+  revealed is there. The text the page holds without showing (the back of a card, a closed
+  section) is read and goes to the model marked as hidden, as in any capture.
+- The user says whether the page is a lesson or a page of questions; a title or an address
+  that reads like a quiz sets the first guess. The rest of the run is the same: questions
+  become drafts and set the profile, a lesson is drafted with it.
+- A lesson can be drafted about one part of the page, named by the user (the focus of the
+  drafting prompt): reading the same page again with another focus gives cards about another
+  part. Each read stores its own capture.
+- When such a run ends, the next read is offered at once: the user moves on in the course and
+  has the page on show read. The summary says how much text was read and how much of it the
+  page did not show.
+- On the desktop the address comes from the capture browser, never from the window
+  (`course:readPage`). The app still clicks nothing: moving through the screens is the user's.
+
+The list of pages stays for reading several pages in one go.
+
 ### The rule that replaces "never crawls" for a course run
 
 ADR 004 keeps its rule for the Capture button. A course run may load pages on its own, within
@@ -113,13 +136,13 @@ No field is added to the generation profile.
 ### Platforms
 
 - Desktop: the main process drives the capture pane, and the window shows the run. The run is
-  in the Create screen, beside the browser ("Whole course"). The main process keeps the outline
+  in the Create screen, beside the browser ("Autonomous mode"). The main process keeps the outline
   it read last and a run takes only pages of it: the window says which pages and of what kind,
   never an address. While the pages are read the browser's controls are locked, and a run ends
   if its browser leaves the screen.
 - Android: the same run drives the WebView of the browser screen, with the limits of ADR 012
   (main frame only). The run is created by that screen and lives as long as it: its panel
-  ("Whole course") takes the place of the capture panel under the page, the address bar and the
+  ("Autonomous mode") takes the place of the capture panel under the page, the address bar and the
   page take no touch while the pages are read, and leaving the screen stops the run, also
   while it drafts. A page that fails to load, or takes more than 45 seconds, is skipped on
   both platforms; the run goes on with the next one.

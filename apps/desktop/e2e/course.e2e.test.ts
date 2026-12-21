@@ -124,7 +124,7 @@ async function untick(panel: ReturnType<typeof coursePanel>, ...titles: string[]
 
 describe('Course run', () => {
   it('reads only the page on show, as it stands, and sets the profile from its questions', async () => {
-    const { page, log } = await start([QUESTIONS, STYLE]);
+    const { page, log } = await start([QUESTIONS, STYLE, LESSON_CARDS, QUALITY]);
     await createCollection(page, 'Memory');
     await openCreate(page);
     await openPage(page, servers.courseUrl.replace('index.html', 'quiz-1.html'));
@@ -148,6 +148,31 @@ describe('Course run', () => {
       [],
     );
     expect(log().requests).toHaveLength(2);
+    await panel.getByText(/characters read/).waitFor();
+
+    // The next read is a click away: the user moves on in the course, here to a lesson, and
+    // has it read with a focus. The profile the quiz set goes with the request.
+    await page
+      .getByLabel('Web address')
+      .fill(servers.courseUrl.replace('index.html', 'lesson-1.html'));
+    await page.getByLabel('Web address').press('Enter');
+    await expect.poll(() => servers.requests).toContain('/course/lesson-1.html');
+    await panel
+      .getByRole('button', { name: 'Read this page' })
+      .and(page.locator(':enabled'))
+      .waitFor();
+    await panel.getByLabel('This page is').selectOption('lesson');
+    await panel.getByLabel(/Focus/).fill('only the part about stability');
+    const loaded = servers.requests.length;
+    await panel.getByRole('button', { name: 'Read this page' }).click();
+    await panel.getByText('3 drafts written from the lessons.').waitFor({ timeout: 60_000 });
+    expect(servers.requests.slice(loaded).filter((route) => route.startsWith('/course/'))).toEqual(
+      [],
+    );
+    const { requests } = log();
+    expect(requests).toHaveLength(4);
+    expect(JSON.stringify(requests[2]?.messages)).toContain('Focus: only the part about stability');
+    expect(JSON.stringify(requests[2]?.system)).toContain('Direct questions that open with');
   });
 
   it('reads the ticked pages, sets the profile from the course questions and drafts the lesson', async () => {

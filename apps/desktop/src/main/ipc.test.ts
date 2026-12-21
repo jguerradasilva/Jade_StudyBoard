@@ -2300,6 +2300,7 @@ describe('course run calls (ADR 034)', () => {
       kind: 'questions',
       cardsPerLesson: 5,
       checkQuality: false,
+      focus: '',
     };
 
     // Nothing of the site is read before the user has confirmed it (F23).

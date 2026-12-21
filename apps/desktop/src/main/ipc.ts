@@ -1023,8 +1023,9 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
           .min(COURSE_LIMITS.minCardsPerLesson)
           .max(COURSE_LIMITS.maxCardsPerLesson),
         checkQuality: z.boolean(),
+        focus: z.string().max(LIMITS.maxFocusLength),
       }),
-      run: async ({ collectionId, kind, cardsPerLesson, checkQuality }) => {
+      run: async ({ collectionId, kind, cardsPerLesson, checkQuality, focus }) => {
         // The page is the one on show: the window says what kind it is, never its address.
         const url = captureBrowser.currentUrl();
         const domain = url === null ? null : domainOf(url);
@@ -1051,6 +1052,7 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
           cardsPerLesson,
           checkQuality,
           readAsShown: true,
+          focus,
         });
         return started.ok
           ? { ok: true, view: courseView() }

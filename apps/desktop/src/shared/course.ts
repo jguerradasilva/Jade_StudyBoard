@@ -26,6 +26,8 @@ export interface CoursePageStartInput {
   kind: OutlineItemKind;
   cardsPerLesson: number;
   checkQuality: boolean;
+  /** For a lesson: the part of the page to draft about, in the user's words. Empty: all of it. */
+  focus: string;
 }
 
 export type CoursePageStartResult =

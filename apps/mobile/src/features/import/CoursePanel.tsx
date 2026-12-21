@@ -11,6 +11,7 @@ import {
   estimateCourseRun,
   getDevicePreferences,
   groupCoursePages,
+  LIMITS,
   looksLikeQuestions,
   buildOutlineExpression,
   needsDomainConsent,
@@ -33,7 +34,7 @@ import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-nat
 import { notifyDataChanged } from '../../db/changes';
 import { useDatabase } from '../../db/DatabaseProvider';
 import { useT } from '../../i18n';
-import { Button, Segmented, Status } from '../../ui/controls';
+import { Button, Field, Segmented, Status } from '../../ui/controls';
 import { COLORS, common, MIN_TOUCH_TARGET, RADII, SPACING } from '../../ui/theme';
 import { useHasApiKey } from '../api-key/useApiKey';
 import { sentence } from './present';
@@ -88,6 +89,8 @@ export function CoursePanel({
   const [asking, setAsking] = useState<Asking | null>(null);
   /** The kind the user gave to the page on show, kept while that page is. */
   const [pageKind, setPageKind] = useState<{ url: string; kind: OutlineItemKind } | null>(null);
+  /** The part of the page a lesson is drafted about. Empty: all of it. */
+  const [focus, setFocus] = useState('');
   // What reads like a quiz is taken for a page of questions, until the user says otherwise.
   const thisKind: OutlineItemKind =
     pageKind?.url === pageUrl
@@ -177,6 +180,8 @@ export function CoursePanel({
     try {
       if (needsDomainConsent(context, pageUrl)) {
         const robots = await checkRobots(getRobotsText, pageUrl, context.clock);
+        // The question is asked on the setup view: a run that ended makes room for it.
+        run.clear();
         setAsking({ domain, robots, then: 'read' });
         return;
       }
@@ -189,6 +194,7 @@ export function CoursePanel({
         cardsPerLesson,
         checkQuality,
         readAsShown: true,
+        focus: thisKind === 'lesson' ? focus : '',
       });
       setProblem(started.ok ? null : started.message);
     } catch (error) {
@@ -220,6 +226,31 @@ export function CoursePanel({
 
   const { phase, summary } = state;
 
+  /** What the page on show is, and what to draft about: asked before each read of a page. */
+  const pageChoice = (
+    <>
+      <Segmented
+        legend={m.pageKind}
+        value={thisKind}
+        choices={KIND_VALUES.map((kind) => [kind, m.kind[kind]] as const)}
+        onChange={(kind) => {
+          setPageKind({ url: pageUrl, kind });
+        }}
+      />
+      <Text style={common.muted}>{m.kindHint[thisKind]}</Text>
+      {thisKind === 'lesson' && (
+        <Field
+          label={m.focus}
+          hint={m.focusHint}
+          placeholder={m.focusPlaceholder}
+          maxLength={LIMITS.maxFocusLength}
+          value={focus}
+          onChangeText={setFocus}
+        />
+      )}
+    </>
+  );
+
   if (phase !== 'idle') {
     const ended = ENDED.has(phase);
     const read = state.items.filter(
@@ -227,6 +258,9 @@ export function CoursePanel({
     ).length;
     const canRestore =
       summary.profileChanged && previousCourseProfile(context, collectionId) !== null;
+    /** The page of a run that read the page on show by itself. */
+    const onePage =
+      state.items.length === 1 && state.items[0]?.group === null ? state.items[0] : null;
     return (
       <View style={styles.panel}>
         <ScrollView contentContainerStyle={styles.scroll}>
@@ -284,6 +318,11 @@ export function CoursePanel({
                   {m.waiting(summary.waitingCount, summary.weakCount)}
                 </Text>
               )}
+              {onePage !== null && onePage.readChars > 0 && (
+                <Text style={common.muted}>
+                  {m.readSize(onePage.readChars, onePage.hiddenChars)}
+                </Text>
+              )}
               {done !== null && <Status>{done}</Status>}
             </View>
           )}
@@ -302,6 +341,16 @@ export function CoursePanel({
               ))}
             </View>
           ))}
+
+          {/* After a page read by itself, the next one is a tap away: the user moves on. */}
+          {ended && onePage !== null && (
+            <View style={styles.summary}>
+              <Text style={common.heading}>{m.nextRead}</Text>
+              <Text style={common.muted}>{m.nextLead}</Text>
+              {pageChoice}
+              {problem !== null && <Text style={styles.problem}>{problem}</Text>}
+            </View>
+          )}
         </ScrollView>
 
         <View style={styles.footer}>
@@ -334,6 +383,15 @@ export function CoursePanel({
                     }}
                   />
                 </>
+              )}
+              {onePage !== null && (
+                <Button
+                  label={m.readPage}
+                  kind={summary.waitingCount === 0 ? 'primary' : 'secondary'}
+                  busy={busy}
+                  disabled={!canAsk}
+                  onPress={() => void readPage()}
+                />
               )}
               <Button
                 label={m.newRun}
@@ -392,15 +450,7 @@ export function CoursePanel({
           <>
             <Text style={common.heading}>{m.wholeCourse}</Text>
             <Text style={common.body}>{m.lead}</Text>
-            <Segmented
-              legend={m.pageKind}
-              value={thisKind}
-              choices={KIND_VALUES.map((kind) => [kind, m.kind[kind]] as const)}
-              onChange={(kind) => {
-                setPageKind({ url: pageUrl, kind });
-              }}
-            />
-            <Text style={common.muted}>{m.kindHint[thisKind]}</Text>
+            {pageChoice}
             {thisKind === 'lesson' && (
               <>
                 <Segmented
