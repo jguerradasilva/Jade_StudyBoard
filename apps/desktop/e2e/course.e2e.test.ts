@@ -194,6 +194,26 @@ describe('Course run', () => {
     await page.getByRole('heading', { level: 1, name: /draft/ }).waitFor();
   });
 
+  it('skips a page that fails to load and goes on with the pages after it', async () => {
+    servers.failing.add('/course/lesson-2.html');
+    const { page, log } = await start([LESSON_CARDS]);
+    const panel = await listCourse(page);
+    await panel.getByRole('button', { name: 'Untick all' }).click();
+    await panel.getByRole('checkbox', { name: 'Why we forget' }).check();
+    await panel.getByRole('checkbox', { name: 'Review logs' }).check();
+    await panel.getByRole('checkbox', { name: 'Welcome video' }).check();
+    await panel.getByRole('checkbox', { name: 'Check the quality of the drafts' }).uncheck();
+    await panel.getByRole('button', { name: 'Start reading' }).click();
+
+    await panel.getByRole('heading', { name: 'The run is finished' }).waitFor({ timeout: 60_000 });
+    // The browser stayed for the page after the one that failed, and the lesson read before it
+    // was drafted.
+    expect(servers.requests).toContain('/course/video.html');
+    await panel.getByText(/This page could not be loaded/).waitFor();
+    await panel.getByText('3 drafts written from the lessons.').waitFor();
+    expect(log().requests).toHaveLength(1);
+  });
+
   it('stops at a page that leaves the site of the course, and asks the model nothing', async () => {
     const { page, log } = await start([]);
     const panel = await listCourse(page);

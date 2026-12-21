@@ -63,6 +63,8 @@ export interface FixtureServers {
   frameUrl: string;
   /** Paths requested from the page server, in order. */
   requests: string[];
+  /** Paths the page server drops the connection on, as a site that is down does. */
+  failing: Set<string>;
   close(): void;
 }
 
@@ -81,9 +83,14 @@ export async function startFixtureServers(): Promise<FixtureServers> {
   const frameUrl = `http://localhost:${String(framePort)}/frame.html`;
 
   const requests: string[] = [];
+  const failing = new Set<string>();
   const pageServer = http.createServer((request, response) => {
     const route = (request.url ?? '/').split('?')[0] ?? '/';
     requests.push(route);
+    if (failing.has(route)) {
+      request.socket.destroy();
+      return;
+    }
     const image = IMAGES[route];
     if (route === '/lesson.html') {
       html(response, read('lesson.html').replace('__FRAME_URL__', frameUrl));
@@ -109,6 +116,7 @@ export async function startFixtureServers(): Promise<FixtureServers> {
     courseUrl: `${base}/course/index.html`,
     frameUrl,
     requests,
+    failing,
     close: () => {
       pageServer.close();
       frameServer.close();

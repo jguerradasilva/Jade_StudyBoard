@@ -460,8 +460,9 @@ export function CreateScreen({
   const [draftProblem, setDraftProblem] = useState<Problem | null>(null);
 
   const hasPage = browser.url !== '' || browser.loading;
+  // A page of a course run that fails to load is skipped: the browser stays for the next one.
   const stage = useBrowserStage(
-    active && !covered && mode !== 'paste' && hasPage && browser.loadError === null,
+    active && !covered && mode !== 'paste' && hasPage && (browser.loadError === null || walking),
   );
 
   // The chosen collection, or the first one while none is chosen or the chosen one is gone.
@@ -675,7 +676,7 @@ export function CreateScreen({
         <BrowserBar browser={browser} mode={mode} locked={walking} onModeChange={changeMode} />
         {mode !== 'paste' ? (
           <div ref={stage} className="browser-stage">
-            {browser.loadError !== null ? (
+            {browser.loadError !== null && !walking ? (
               <p className="stage-message" role="alert">
                 {browser.loadError}
               </p>
