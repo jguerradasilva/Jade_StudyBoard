@@ -439,6 +439,7 @@ describe('the bounds of a course run', () => {
       plan([item('lesson-1', 'Why we forget')], {
         readAsShown: true,
         focus: '  only the part about stability  ',
+        cardsPerLesson: 2,
       }),
     );
     await run.settled();
@@ -448,6 +449,8 @@ describe('the bounds of a course run', () => {
     expect(read?.hiddenChars).toBe(LESSON_1.split('\n\n').at(-1)?.length);
     const sent = JSON.stringify(fake.requests[0]?.messages);
     expect(sent).toContain('Focus: only the part about stability');
+    // For the page on show the number is the one the user named, whatever the amount of text.
+    expect(sent).toContain('Cards: 2');
     // What the page holds without showing goes to the model, marked as such.
     expect(sent).toContain('[hidden] Difficulty describes');
   });
@@ -608,6 +611,9 @@ describe('the bounds of a course run', () => {
     expect(cardsForLesson(60_000, 10)).toBe(10);
     expect(cardsForLesson(60_000, 6)).toBe(6);
     expect(cardsForLesson(60_000, 99)).toBe(10);
-    expect(cardsForLesson(60_000, 1)).toBe(3);
+    // A cap below the usual least is the user's word: one or two cards from a lesson.
+    expect(cardsForLesson(60_000, 1)).toBe(1);
+    expect(cardsForLesson(500, 2)).toBe(2);
+    expect(cardsForLesson(500, 0)).toBe(1);
   });
 });

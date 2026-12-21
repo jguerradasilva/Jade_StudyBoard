@@ -620,7 +620,7 @@ export function CoursePanel({
             <div className="count-fields">
               <div>
                 <label className="field-label" htmlFor={`${ids}-per-lesson`}>
-                  {m.cardsPerLesson}
+                  {outline ? m.cardsPerLesson : m.cardsThisPage}
                 </label>
                 <select
                   id={`${ids}-per-lesson`}

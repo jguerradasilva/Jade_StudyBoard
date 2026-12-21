@@ -61,6 +61,8 @@ that turn over; the owner moves from screen to screen and wants cards from each.
 - The user says whether the page is a lesson or a page of questions; a title or an address
   that reads like a quiz sets the first guess. The rest of the run is the same: questions
   become drafts and set the profile, a lesson is drafted with it.
+- The user names the number of cards for the page, from one to ten; in a run over a list of
+  pages the number is the most a lesson gives, and the amount of text decides below it.
 - A lesson can be drafted about one part of the page, named by the user (the focus of the
   drafting prompt): reading the same page again with another focus gives cards about another
   part. Each read stores its own capture.

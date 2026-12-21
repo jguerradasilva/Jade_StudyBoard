@@ -50,7 +50,9 @@ export const COURSE_LIMITS = {
   minLessonChars: 400,
   /** A question page with less text than this holds no question. */
   minQuestionPageChars: 150,
-  minCardsPerLesson: 3,
+  minCardsPerLesson: 1,
+  /** A lesson gets at least this many cards, unless the user's cap is lower. */
+  lessonFloorCards: 3,
   maxCardsPerLesson: 10,
   /** About one card for this much lesson text. */
   charsPerCard: 1_200,
@@ -71,7 +73,7 @@ export interface CoursePlan {
   courseUrl: string;
   courseTitle: string;
   items: CoursePlanItem[];
-  /** The most cards drafted from one lesson. */
+  /** The most cards drafted from one lesson; for the page on show, the number asked for. */
   cardsPerLesson: number;
   /** Run the quality check on the drafts of each lesson (ADR 016). One more request a lesson. */
   checkQuality: boolean;
@@ -220,12 +222,17 @@ const FATAL: ReadonlySet<DraftFailureKind> = new Set<DraftFailureKind>([
 
 /** How many cards to ask for from a lesson with this much text, up to the user's cap. */
 export function cardsForLesson(chars: number, cap: number): number {
-  const most = Math.min(
-    COURSE_LIMITS.maxCardsPerLesson,
-    Math.max(COURSE_LIMITS.minCardsPerLesson, Math.round(cap)),
-  );
+  const most = cardsWithinLimits(cap);
   const wanted = Math.round(chars / COURSE_LIMITS.charsPerCard);
-  return Math.min(most, Math.max(COURSE_LIMITS.minCardsPerLesson, wanted));
+  return Math.min(most, Math.max(Math.min(COURSE_LIMITS.lessonFloorCards, most), wanted));
+}
+
+/** The number of cards the user chose, held to what one lesson may be asked for. */
+function cardsWithinLimits(count: number): number {
+  return Math.min(
+    COURSE_LIMITS.maxCardsPerLesson,
+    Math.max(COURSE_LIMITS.minCardsPerLesson, Math.round(count)),
+  );
 }
 
 /** The pages of a course under the module each is in, in the order the modules first appear. */
@@ -581,7 +588,10 @@ export function createCourseRun(services: {
         screenshots: [],
         includeChrome: false,
         settings: {
-          cardCount: cardsForLesson(lessonText(capture).length, plan.cardsPerLesson),
+          // For the page on show the user names the number; for the pages of a list, the most.
+          cardCount: plan.readAsShown
+            ? cardsWithinLimits(plan.cardsPerLesson)
+            : cardsForLesson(lessonText(capture).length, plan.cardsPerLesson),
           optionsPerCard: collection.generationProfile.defaultOptionsPerCard,
           ...(plan.focus ? { focus: plan.focus } : {}),
         },

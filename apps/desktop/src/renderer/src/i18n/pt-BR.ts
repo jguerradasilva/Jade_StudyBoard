@@ -458,6 +458,7 @@ export const ptBR: DesktopMessages = {
     noQuestions:
       'Nenhuma página de questões está marcada: o estilo da coleção fica como está, e as aulas são criadas com ele.',
     cardsPerLesson: 'Cards por aula, no máximo',
+    cardsThisPage: 'Cards desta página',
     checkQuality: 'Verificar a qualidade dos rascunhos',
     checkHint: {
       api: 'Um pedido a mais para cada aula.',
