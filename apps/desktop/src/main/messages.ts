@@ -21,6 +21,13 @@ const en = {
   forbiddenCall: 'This call is not allowed.',
   pageNotLoaded: (why: string) => `This page could not be loaded (${why}).`,
   pageNoAnswer: 'The page did not answer. Reload it and try again.',
+  browserBusy: 'The browser is reading a page. Try again in a moment.',
+  courseBrowserHidden:
+    'The run stopped: its browser left the screen. Keep the Create screen open while the pages are read.',
+  courseOutlineFirst: 'Read the pages of the course again before starting.',
+  courseNoLinks:
+    'No page of this course was found on the page on show. Open the page that lists its lessons.',
+  courseOutlineFailed: (why: string) => `The pages of the course could not be read: ${why}.`,
   cannotCapture: (why: string) => `This page could not be captured: ${why}.`,
   cannotCaptureBecause: (why: string) => `This page could not be captured (${why}).`,
   screenshotPartial: 'The screenshot does not cover the whole page.',
@@ -56,6 +63,13 @@ const ptBR: MainMessages = {
   forbiddenCall: 'Esta chamada não é permitida.',
   pageNotLoaded: (why) => `Não foi possível carregar esta página (${why}).`,
   pageNoAnswer: 'A página não respondeu. Recarregue e tente de novo.',
+  browserBusy: 'O navegador está lendo uma página. Tente de novo em instantes.',
+  courseBrowserHidden:
+    'A leitura parou: o navegador saiu da tela. Mantenha a tela Criar aberta enquanto as páginas são lidas.',
+  courseOutlineFirst: 'Leia as páginas do curso de novo antes de começar.',
+  courseNoLinks:
+    'Nenhuma página deste curso foi encontrada na página aberta. Abra a página que lista as aulas.',
+  courseOutlineFailed: (why) => `Não foi possível ler as páginas do curso: ${why}.`,
   cannotCapture: (why) => `Não foi possível capturar esta página: ${why}.`,
   cannotCaptureBecause: (why) => `Não foi possível capturar esta página (${why}).`,
   screenshotPartial: 'A captura de tela não cobre a página inteira.',

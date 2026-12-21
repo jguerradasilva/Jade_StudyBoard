@@ -41,7 +41,7 @@ export async function startWithReplay(
   userDataPath: string,
   replayPath: string,
   answers: (unknown[] | { json: unknown })[],
-  options: { withKey: boolean },
+  options: { withKey: boolean; env?: Record<string, string> },
 ) {
   const file = join(replayPath, 'answers.json');
   writeFileSync(
@@ -62,7 +62,10 @@ export async function startWithReplay(
       })),
     }),
   );
-  const launched = await launchApp(userDataPath, [], { JADE_E2E_CLAUDE_REPLAY: file });
+  const launched = await launchApp(userDataPath, [], {
+    ...options.env,
+    JADE_E2E_CLAUDE_REPLAY: file,
+  });
   const { page } = launched;
   const log = (): ReplayLog =>
     existsSync(`${file}.log.json`)

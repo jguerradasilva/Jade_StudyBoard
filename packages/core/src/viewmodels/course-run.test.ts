@@ -162,6 +162,9 @@ function setup(
       opened.push(url);
       onShow = url;
       if (url.endsWith('/broken')) return Promise.resolve({ ok: false, message: '' });
+      if (url.endsWith('/hidden')) {
+        return Promise.resolve({ ok: false, stop: true, message: 'The browser is not on show.' });
+      }
       if (url.endsWith('/locked')) {
         return Promise.resolve({ ok: true, url: 'https://sso.example.org/login?next=x' });
       }
@@ -391,6 +394,40 @@ describe('the bounds of a course run', () => {
     expect(run.getState().message).toMatch(/"Members only" ended on another site/);
     expect(opened).toEqual([`${SITE}/lesson-1`, `${SITE}/locked`]);
     expect(fake.requests).toHaveLength(0);
+  });
+
+  it('stops when a page moved to another site after it had loaded', async () => {
+    const moved = pageOf('https://sso.example.org/login', 'Sign in', LESSON_1);
+    const { fake, run, plan, opened } = setup([], {
+      pages: { ...PAGES, [`${SITE}/late`]: moved },
+    });
+    run.start(plan([item('late', 'Late redirect'), item('lesson-2', 'Review logs')]));
+    await run.settled();
+    expect(run.getState().phase).toBe('stopped');
+    expect(run.getState().message).toMatch(/"Late redirect" ended on another site/);
+    expect(opened).toEqual([`${SITE}/late`]);
+    expect(fake.requests).toHaveLength(0);
+  });
+
+  it('ends when the browser cannot open anything, and can be cleared', async () => {
+    const { fake, run, plan, opened } = setup([]);
+    run.start(plan([item('lesson-1', 'Why we forget'), item('hidden', 'Next'), item('quiz', 'Q')]));
+    run.clear();
+    expect(run.getState().phase).toBe('visiting');
+    await run.settled();
+    expect(run.getState()).toMatchObject({
+      phase: 'stopped',
+      message: 'The browser is not on show.',
+    });
+    expect(run.getState().items.map((entry) => entry.status)).toEqual([
+      'read',
+      'waiting',
+      'waiting',
+    ]);
+    expect(opened).toHaveLength(2);
+    expect(fake.requests).toHaveLength(0);
+    run.clear();
+    expect(run.getState()).toMatchObject({ phase: 'idle', items: [] });
   });
 
   it('goes on after a page that does not load or cannot be read', async () => {

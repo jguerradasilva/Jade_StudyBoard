@@ -4,6 +4,15 @@
 import { randomUUID } from 'node:crypto';
 
 import {
+  COURSE_LIMITS,
+  createCourseRun,
+  OUTLINE_ITEM_KINDS,
+  OUTLINE_LIMITS,
+  previousCourseProfile,
+  readOutline,
+  restoreCourseProfile,
+  saveClearCourseDrafts,
+  type CourseOutline,
   CAPTURE_LIMITS,
   captureFromText,
   coreMessages,
@@ -158,6 +167,7 @@ import {
   type IpcResult,
 } from '../shared/ipc';
 import { WEB_PANES, type CaptureOutcome, type CollectionDetails } from '../shared/capture';
+import type { CourseView } from '../shared/course';
 import type { DraftsState } from '../shared/drafts';
 import type { CaptureFiles } from './capture/files';
 import type { LinkPlayerWindow } from './media-player';
@@ -226,6 +236,10 @@ export interface IpcServices {
   mediaStore: MediaStore;
   /** The window that plays a media link, apart from the app. */
   linkPlayer: LinkPlayerWindow;
+  /** Waits this long: the pause between two pages of a course run (ADR 034). */
+  wait: (ms: number) => Promise<void>;
+  /** A course run moved on. For the window, which is not asked. */
+  courseChanged: (view: CourseView) => void;
 }
 
 /** A capture waiting in the main process for the user to keep or drop it. */
@@ -356,7 +370,7 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
   const { assistantBrowser, musicBrowser, hasAppFor } = services;
   const { captureFiles, thumbnailOf, reportError, deviceId, random, userFiles } = services;
   const { syncer, pickFolder, chat, writeClipboard, systemLocale, pomodoro } = services;
-  const { mediaStore, linkPlayer } = services;
+  const { mediaStore, linkPlayer, wait, courseChanged } = services;
   setLocale(interfaceLanguage(context, systemLocale));
 
   /**
@@ -377,6 +391,28 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
     readKey: (provider) => keyVaults[provider].read(),
     createClaudeApi,
     chat,
+  });
+
+  // One course run at a time (ADR 034). It opens and reads pages through the capture browser
+  // and asks through the drafter above, so a run and a draft request never overlap.
+  const courseRun = createCourseRun({
+    context,
+    drafter,
+    browser: { open: captureBrowser.open, read: captureBrowser.readText },
+    wait,
+  });
+  /** The outline read last. A run only takes pages of it. */
+  let outline: CourseOutline | null = null;
+  const courseView = (): CourseView => {
+    const run = courseRun.getState();
+    return {
+      run,
+      canRestoreProfile:
+        run.collectionId !== null && previousCourseProfile(context, run.collectionId) !== null,
+    };
+  };
+  courseRun.subscribe(() => {
+    courseChanged(courseView());
   });
 
   // One review at a time. The session holds the card on show and the order of its options; the
@@ -893,6 +929,126 @@ export function createIpcHandlers(services: IpcServices): IpcHandlers {
         });
         asked = null;
         return { confirmed: true };
+      },
+    },
+    'course:outline': {
+      input: noInput,
+      run: async () => {
+        const url = captureBrowser.currentUrl();
+        const domain = url === null ? null : domainOf(url);
+        if (url === null || domain === null) {
+          return { ok: false, reason: 'failed', message: mainMessages().openPageFirst };
+        }
+        // The same question as for a capture, before anything of the site is read (F23).
+        if (needsDomainConsent(context, url)) {
+          const robots = await checkRobots(captureBrowser.getText, url, context.clock);
+          asked = { domain, robots };
+          return {
+            ok: false,
+            reason: 'consent-needed',
+            domain,
+            robots,
+            robotsText: describeRobots(robots),
+          };
+        }
+        const read = await captureBrowser.outline();
+        if (!read.ok) return { ok: false, reason: 'failed', message: read.message };
+        const result = readOutline(read.raw, read.url);
+        if (!result.ok) {
+          return {
+            ok: false,
+            reason: 'failed',
+            message: mainMessages().courseOutlineFailed(result.error),
+          };
+        }
+        // The page may have moved to another site while it was read.
+        if (needsDomainConsent(context, result.outline.url)) {
+          return { ok: false, reason: 'failed', message: mainMessages().pageChanged };
+        }
+        if (result.outline.items.length === 0) {
+          return { ok: false, reason: 'failed', message: mainMessages().courseNoLinks };
+        }
+        outline = result.outline;
+        return { ok: true, outline };
+      },
+    },
+    'course:start': {
+      input: z.strictObject({
+        collectionId: recordId,
+        pages: z
+          .array(
+            z.strictObject({
+              url: z.string().min(1).max(OUTLINE_LIMITS.maxHrefLength),
+              kind: z.enum(OUTLINE_ITEM_KINDS),
+            }),
+          )
+          .max(OUTLINE_LIMITS.maxItems),
+        cardsPerLesson: z
+          .number()
+          .int()
+          .min(COURSE_LIMITS.minCardsPerLesson)
+          .max(COURSE_LIMITS.maxCardsPerLesson),
+        checkQuality: z.boolean(),
+      }),
+      run: ({ collectionId, pages, cardsPerLesson, checkQuality }) => {
+        const read = outline;
+        if (!read) return { ok: false, message: mainMessages().courseOutlineFirst };
+        // Only pages of the outline, in the order of the course, with the names it read: the
+        // window says which of them and of what kind, never an address of its own.
+        const ticked = new Map(pages.map((page) => [page.url, page.kind]));
+        const items = read.items.flatMap((item) => {
+          const kind = ticked.get(item.url);
+          return kind === undefined
+            ? []
+            : [{ url: item.url, title: item.title, group: item.group, kind }];
+        });
+        const started = courseRun.start({
+          collectionId,
+          courseUrl: read.url,
+          courseTitle: read.title,
+          items,
+          cardsPerLesson,
+          checkQuality,
+        });
+        return started.ok ? { ok: true, view: courseView() } : started;
+      },
+    },
+    'course:stop': {
+      input: noInput,
+      run: () => {
+        courseRun.stop();
+        return courseView();
+      },
+    },
+    'course:state': {
+      input: noInput,
+      run: () => {
+        // The user may have saved or discarded drafts of the run on the Drafts screen.
+        courseRun.refresh();
+        return courseView();
+      },
+    },
+    'course:saveClear': {
+      input: noInput,
+      run: () => {
+        const saved = saveClearCourseDrafts(context, courseRun.getState().summary.captureIds);
+        courseRun.refresh();
+        return { ...saved, view: courseView() };
+      },
+    },
+    'course:restoreProfile': {
+      input: noInput,
+      run: () => {
+        const { collectionId } = courseRun.getState();
+        const restored = collectionId !== null && restoreCourseProfile(context, collectionId);
+        return { restored, view: courseView() };
+      },
+    },
+    'course:clear': {
+      input: noInput,
+      run: () => {
+        courseRun.clear();
+        return courseView();
       },
     },
     'capture:discard': {

@@ -124,7 +124,9 @@ export interface CourseRunSummary {
   unconfirmedCount: number;
   /** Drafts written from the lessons. */
   draftedCount: number;
-  /** Drafts of the run a check objected to, among those still waiting. */
+  /** Drafts of the run that still wait for the user. */
+  waitingCount: number;
+  /** Of those, the ones a check objected to. */
   weakCount: number;
   /** The captures of the run that still have drafts waiting. */
   captureIds: string[];
@@ -144,7 +146,10 @@ export interface CourseRunState {
   summary: CourseRunSummary;
 }
 
-export type CourseOpenResult = { ok: true; url: string } | { ok: false; message: string };
+export type CourseOpenResult =
+  | { ok: true; url: string }
+  /** `stop`: no page can be opened now (the browser is not on show), so the run ends here. */
+  | { ok: false; message: string; stop?: boolean };
 export type CourseReadResult = { ok: true; capture: CapturedPage } | { ok: false; message: string };
 
 /** The capture browser, as a run uses it. It loads an address and reads a page: nothing else. */
@@ -166,12 +171,15 @@ export interface CourseRun extends ReadableStore<CourseRunState> {
   settled: () => Promise<void>;
   /** Counts the drafts of the last run again, after the user saved or discarded some. */
   refresh: () => void;
+  /** Forgets the run that ended, so a new one can be set up. The drafts it stored stay. */
+  clear: () => void;
 }
 
 const EMPTY_SUMMARY: CourseRunSummary = {
   questionsFound: 0,
   unconfirmedCount: 0,
   draftedCount: 0,
+  waitingCount: 0,
   weakCount: 0,
   captureIds: [],
   profileChanged: false,
@@ -287,15 +295,17 @@ export function createCourseRun(services: {
   /** The drafts of the run that are still waiting, counted from the database. */
   function summarize(base: CourseRunSummary, items: readonly CourseRunItem[]): CourseRunSummary {
     const captureIds: string[] = [];
+    let waitingCount = 0;
     let weakCount = 0;
     for (const item of items) {
       if (item.captureId === null || getCapture(context, item.captureId) === null) continue;
       const drafts = listDrafts(context, item.captureId);
       if (drafts.length === 0) continue;
       captureIds.push(item.captureId);
+      waitingCount += drafts.length;
       weakCount += drafts.filter((draft) => draft.quality?.verdict === 'weak').length;
     }
-    return { ...base, captureIds, weakCount };
+    return { ...base, captureIds, waitingCount, weakCount };
   }
 
   const end = (phase: CoursePhase, message: string | null = null) => {
@@ -330,6 +340,11 @@ export function createCourseRun(services: {
       const opened = await browser.open(item.url);
       if (halted()) return;
       if (!opened.ok) {
+        if (opened.stop) {
+          patchItem(index, { status: 'waiting' });
+          end('stopped', opened.message);
+          return;
+        }
         patchItem(index, { status: 'failed', note: opened.message || messages.didNotLoad });
         continue;
       }
@@ -344,6 +359,13 @@ export function createCourseRun(services: {
       if (!read.ok) {
         patchItem(index, { status: 'failed', note: read.message });
         continue;
+      }
+      // The same, for a page that moved on by script after it had loaded.
+      const readUrl = read.capture.url;
+      if (readUrl !== null && domainOf(readUrl) !== domain) {
+        patchItem(index, { status: 'failed', note: null });
+        end('stopped', messages.leftSite(item.title));
+        return;
       }
       const chars = lessonText(read.capture).length;
       const least =
@@ -623,6 +645,11 @@ export function createCourseRun(services: {
       const state = store.getState();
       if (active || state.phase === 'idle') return;
       patch({ summary: summarize(state.summary, state.items) });
+    },
+
+    clear() {
+      if (active) return;
+      store.set(IDLE);
     },
   };
 }

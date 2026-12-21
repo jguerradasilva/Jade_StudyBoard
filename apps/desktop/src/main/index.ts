@@ -81,6 +81,8 @@ const devServerUrl = app.isPackaged ? undefined : process.env['ELECTRON_RENDERER
 // Set by the end-to-end tests only: answers from a file instead of the Claude API. A packaged
 // app never looks at it.
 const claudeReplayFile = app.isPackaged ? undefined : process.env['JADE_E2E_CLAUDE_REPLAY'];
+/** Tests shorten the pause between two pages of a course run. A packaged app never does. */
+const coursePauseMs = app.isPackaged ? undefined : process.env['JADE_E2E_COURSE_PAUSE_MS'];
 /** How the one model of each provider is named in the end-to-end tests. */
 const E2E_MODEL_PREFIX = { openai: 'gpt', gemini: 'gemini' } as const;
 
@@ -399,6 +401,13 @@ function start(): void {
     userFiles: createUserFiles(() => mainWindow),
     mediaStore,
     linkPlayer: createLinkPlayer({ parent: () => mainWindow, title: PRODUCT_NAME }),
+    wait: (ms) =>
+      new Promise((resolve) => {
+        setTimeout(resolve, coursePauseMs === undefined ? ms : Number(coursePauseMs) || 0);
+      }),
+    courseChanged: (view) => {
+      sendToWindow('course:changed', view);
+    },
     // Next to the database, outside it: image bytes never enter an export or the sync file.
     captureFiles: createCaptureFiles(join(app.getPath('userData'), 'captures')),
     thumbnailOf,

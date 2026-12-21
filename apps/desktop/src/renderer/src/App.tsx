@@ -279,6 +279,7 @@ export function App() {
         requestedCollectionId={view.name === 'create' ? (view.collectionId ?? null) : null}
         summary={summary}
         hasKey={canAskClaude}
+        draftVia={keyStatus.draftVia}
         covered={dialogOnShow}
         pageRequest={pageRequest}
         banner={banner}
@@ -293,6 +294,12 @@ export function App() {
         onOpenCollection={(collectionId) => {
           setView({ name: 'collection', collectionId });
         }}
+        onOpenDrafts={() => {
+          void refresh().then(() => {
+            setView({ name: 'drafts' });
+          });
+        }}
+        onChanged={() => void refresh()}
       />
       {view.name === 'review' && (
         <ReviewScreen

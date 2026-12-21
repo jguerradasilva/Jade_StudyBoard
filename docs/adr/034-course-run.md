@@ -94,7 +94,8 @@ No field is added to the generation profile.
   `explanationLength`; `questionLanguage`; and `examDomains`, taken from the module names of
   the outline when they read like domains.
 - The profile is applied to the collection at once. The profile it replaces is kept on the
-  device (`course.previousProfile`), and the summary of the run offers to put it back.
+  device (the setting `device.coursePreviousProfile.<collectionId>`, never synced), and the
+  summary of the run offers to put it back.
 - Drafted cards keep one right answer (prompt `v4` is unchanged). The style request is told so,
   so the instructions describe what the drafter can follow; "choose two" questions of the course
   are in the collection as imported cards only.
@@ -103,7 +104,7 @@ No field is added to the generation profile.
 ### Drafting and the quick triage
 
 - A lesson page is drafted from its text only, with no images or screenshots. The number of
-  cards follows the amount of text, between 3 and the cap the user sets (10 at most by default).
+  cards follows the amount of text, between 3 and the cap the user sets (10 at most).
 - The quality check runs after each page with an API key. In chat mode it is off unless the
   user turns it on, because it costs one more paste a page.
 - `keepAllClear` keeps the undecided drafts that have no "weak" verdict. A run offers it over
@@ -111,7 +112,11 @@ No field is added to the generation profile.
 
 ### Platforms
 
-- Desktop: the main process drives the capture pane, and the window shows the run.
+- Desktop: the main process drives the capture pane, and the window shows the run. The run is
+  in the Create screen, beside the browser ("Whole course"). The main process keeps the outline
+  it read last and a run takes only pages of it: the window says which pages and of what kind,
+  never an address. While the pages are read the browser's controls are locked, and a run ends
+  if its browser leaves the screen.
 - Android: the same run drives the WebView of the capture screen, with the limits of ADR 012
   (main frame only).
 - The state of a run is in memory and on the device. Nothing about it is synced; the cards it

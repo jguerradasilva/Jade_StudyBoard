@@ -51,6 +51,7 @@ describe('the outline script on the fixture course', () => {
       ['Desired retention', 'Module 2: Scheduling', 'lesson', true],
       ['Welcome video', 'Module 2: Scheduling', 'lesson', true],
       ['Check what you learned', 'Module 2: Scheduling', 'questions', true],
+      ['Members lesson', 'Module 2: Scheduling', 'lesson', true],
       ['Terms', 'Module 2: Scheduling', 'lesson', false],
     ]);
     expect(result.outline.items[1]?.url).toBe(`${base}/lesson-1.html`);
