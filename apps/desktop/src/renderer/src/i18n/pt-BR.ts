@@ -410,9 +410,26 @@ export const ptBR: DesktopMessages = {
     partsSent: 'Só as partes que você mantiver são enviadas, com o perfil da coleção.',
   },
   course: {
-    wholeCourse: 'Curso inteiro',
-    panel: 'Curso inteiro',
-    lead: 'Abra a página que lista as aulas do curso, com o seu login. O app abre as páginas que você marcar, uma de cada vez, lê cada uma, ajusta o estilo da coleção pelas questões que o curso tem e cria cards de cada aula.',
+    wholeCourse: 'Modo autônomo',
+    panel: 'Modo autônomo',
+    lead: 'Abra uma aula ou um quiz do curso, com o seu login. O app lê a página que está na tela, do jeito que está, e não abre mais nada: as questões que ela tem viram rascunhos e definem o estilo da coleção, e uma aula vira cards nesse estilo.',
+    pageKind: 'Esta página é',
+    kindHint: {
+      lesson: 'Os cards são criados a partir do texto dela, no estilo da coleção.',
+      questions:
+        'As questões dela viram rascunhos, e o estilo delas vai para o perfil da coleção. Deixe o gabarito à mostra, se a página mostrar.',
+    },
+    readPage: 'Ler esta página',
+    confirmRead: 'Confirmo, ler esta página',
+    pageEstimate: {
+      api: (requests) => `Cerca de ${count(requests, 'pedido', 'pedidos')} ao modelo.`,
+      chat: (requests) =>
+        `Cerca de ${count(requests, 'prompt', 'prompts')} para você colar no chat.`,
+    },
+    severalPages: 'Várias páginas de uma vez',
+    listLead:
+      'Abra a página que lista as aulas do curso e liste aqui. O app então abre as páginas que você marcar, uma de cada vez.',
+    onlyThisPage: 'Só esta página',
     yourCall:
       'Cabe a você avaliar se os termos do curso permitem isso. Use as questões de prática do curso, nunca as questões de uma prova real.',
     listPages: 'Listar as páginas deste curso',
@@ -448,7 +465,7 @@ export const ptBR: DesktopMessages = {
     },
     start: 'Começar a leitura',
     phase: {
-      idle: 'Curso inteiro',
+      idle: 'Modo autônomo',
       visiting: 'Lendo as páginas',
       questions: 'Lendo as questões do curso',
       style: 'Ajustando o estilo da coleção',

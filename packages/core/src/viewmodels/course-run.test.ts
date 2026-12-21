@@ -143,7 +143,13 @@ const qualityAnswer = (weak: number[] = []) =>
 
 function setup(
   answers: (ReturnType<typeof makeResponse> | Error)[],
-  options: { key?: string | null; consent?: boolean; pages?: Record<string, CapturedPage> } = {},
+  options: {
+    key?: string | null;
+    consent?: boolean;
+    pages?: Record<string, CapturedPage>;
+    /** The page the browser shows before the run. */
+    onShow?: string;
+  } = {},
 ) {
   const { context } = createTestDatabase();
   const collection = createCollection(context, { name: 'Memory' });
@@ -158,7 +164,7 @@ function setup(
   const opened: string[] = [];
   const waits: number[] = [];
   const pages = options.pages ?? PAGES;
-  let onShow: string | null = null;
+  let onShow: string | null = options.onShow ?? null;
   const browser: CourseBrowser = {
     open: (url) => {
       opened.push(url);
@@ -380,6 +386,49 @@ describe('the bounds of a course run', () => {
     run.start(plan([item('lesson-1', 'Why we forget'), item('lesson-1', 'Again')]));
     await run.settled();
     expect(opened).toEqual([`${SITE}/lesson-1`]);
+  });
+
+  it('reads the page on show as it stands, without loading anything', async () => {
+    const { context, collection, fake, run, plan, opened, waits } = setup(
+      [questionsAnswer(), styleAnswer()],
+      { onShow: `${SITE}/quiz` },
+    );
+    const started = run.start(
+      plan([item('quiz', 'Module quiz', 'questions')], { readAsShown: true }),
+    );
+    expect(started).toEqual({ ok: true });
+    await run.settled();
+    expect(opened).toEqual([]);
+    expect(waits).toEqual([]);
+    expect(run.getState()).toMatchObject({
+      phase: 'finished',
+      summary: { questionsFound: 2, profileChanged: true, waitingCount: 2 },
+    });
+    expect(fake.requests).toHaveLength(2);
+    expect(getCollection(context, collection.id)?.generationProfile.styleInstructions).toMatch(
+      /Direct questions/,
+    );
+    // One page: a plan that names more is not such a run.
+    run.clear();
+    expect(
+      run.start(
+        plan([item('quiz', 'Module quiz', 'questions'), item('lesson-1', 'Why we forget')], {
+          readAsShown: true,
+        }),
+      ).ok,
+    ).toBe(false);
+  });
+
+  it('stops a read of the page on show when the page is on another site by then', async () => {
+    const moved = pageOf('https://sso.example.org/login', 'Sign in', LESSON_1);
+    const { fake, run, plan } = setup([], {
+      onShow: `${SITE}/quiz`,
+      pages: { [`${SITE}/quiz`]: moved },
+    });
+    run.start(plan([item('quiz', 'Module quiz', 'questions')], { readAsShown: true }));
+    await run.settled();
+    expect(run.getState()).toMatchObject({ phase: 'stopped' });
+    expect(fake.requests).toHaveLength(0);
   });
 
   it('stops when a page ends on another site, and asks nothing', async () => {

@@ -1,5 +1,6 @@
-// The panel of a course run (MVP 6, ADR 034) under the in-app browser: the user lists the pages
-// of the course on show, ticks the ones to read, and follows the run. The run itself is core's
+// The panel of a course run (MVP 6, ADR 034) under the in-app browser: the user has the page on
+// show read as it stands or, for several pages, lists the pages of the course, ticks the ones
+// to read, and follows the run. The run itself is core's
 // (`createCourseRun`); the browser screen gives it the WebView to open and read pages with.
 import {
   checkRobots,
@@ -10,6 +11,7 @@ import {
   estimateCourseRun,
   getDevicePreferences,
   groupCoursePages,
+  looksLikeQuestions,
   buildOutlineExpression,
   needsDomainConsent,
   readOutline,
@@ -45,6 +47,7 @@ interface CoursePanelProps {
   collectionId: string;
   /** The address of the page on show in the browser above. */
   pageUrl: string;
+  pageTitle: string;
   /** Runs an expression in the page and hands back its value, unread, with the page's address. */
   evaluate: (expression: string) => Promise<{ raw: unknown; href: string | null }>;
   run: CourseRun;
@@ -53,7 +56,10 @@ interface CoursePanelProps {
   onClose: () => void;
 }
 
-type Asking = { domain: string; robots: RobotsInfo };
+/** The question about a site, and what the user asked for when it came up. */
+type Asking = { domain: string; robots: RobotsInfo; then: 'list' | 'read' };
+
+const KIND_VALUES = ['lesson', 'questions'] as const;
 
 function statusText(item: CourseRunItem, words: ReturnType<typeof useT>['course']['status']) {
   if (item.status === 'done') return words.done(item.draftCount);
@@ -63,6 +69,7 @@ function statusText(item: CourseRunItem, words: ReturnType<typeof useT>['course'
 export function CoursePanel({
   collectionId,
   pageUrl,
+  pageTitle,
   evaluate,
   run,
   state,
@@ -79,6 +86,15 @@ export function CoursePanel({
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const [kinds, setKinds] = useState<Readonly<Record<string, OutlineItemKind>>>({});
   const [asking, setAsking] = useState<Asking | null>(null);
+  /** The kind the user gave to the page on show, kept while that page is. */
+  const [pageKind, setPageKind] = useState<{ url: string; kind: OutlineItemKind } | null>(null);
+  // What reads like a quiz is taken for a page of questions, until the user says otherwise.
+  const thisKind: OutlineItemKind =
+    pageKind?.url === pageUrl
+      ? pageKind.kind
+      : looksLikeQuestions(pageTitle, pageUrl)
+        ? 'questions'
+        : 'lesson';
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [cardsPerLesson, setCardsPerLesson] = useState(DEFAULT_CARDS_PER_LESSON);
@@ -107,7 +123,7 @@ export function CoursePanel({
       // The same question as for a capture, before anything of the site is read (F23).
       if (needsDomainConsent(context, pageUrl)) {
         const robots = await checkRobots(getRobotsText, pageUrl, context.clock);
-        setAsking({ domain, robots });
+        setAsking({ domain, robots, then: 'list' });
         return;
       }
       const { raw, href } = await evaluate(buildOutlineExpression());
@@ -145,7 +161,41 @@ export function CoursePanel({
       confirmDomainConsent(context, { url: pageUrl, robots: asking.robots });
     }
     setAsking(null);
-    void list();
+    void (asking.then === 'read' ? readPage() : list());
+  };
+
+  /** Reads the page on show as it stands: no page is opened. */
+  const readPage = async () => {
+    const domain = domainOf(pageUrl);
+    if (domain === null) {
+      setProblem(text.browser.openFirst);
+      return;
+    }
+    setBusy(true);
+    setProblem(null);
+    setDone(null);
+    try {
+      if (needsDomainConsent(context, pageUrl)) {
+        const robots = await checkRobots(getRobotsText, pageUrl, context.clock);
+        setAsking({ domain, robots, then: 'read' });
+        return;
+      }
+      const title = pageTitle.trim() || pageUrl;
+      const started = run.start({
+        collectionId,
+        courseUrl: pageUrl,
+        courseTitle: title,
+        items: [{ url: pageUrl, title, group: null, kind: thisKind }],
+        cardsPerLesson,
+        checkQuality,
+        readAsShown: true,
+      });
+      setProblem(started.ok ? null : started.message);
+    } catch (error) {
+      setProblem(sentence(error instanceof Error ? error.message : String(error)));
+    } finally {
+      setBusy(false);
+    }
   };
 
   const start = () => {
@@ -240,7 +290,10 @@ export function CoursePanel({
 
           {groupCoursePages(state.items).map((group) => (
             <View key={group.name ?? ''} style={styles.group}>
-              <Text style={styles.groupName}>{group.name ?? m.otherPages}</Text>
+              {/* One page read by itself is in no module, and needs no heading. */}
+              {(group.name !== null || state.items.length > 1) && (
+                <Text style={styles.groupName}>{group.name ?? m.otherPages}</Text>
+              )}
               {group.pages.map((item) => (
                 <View key={item.url} style={styles.page}>
                   <Text style={[common.body, styles.grow]}>{item.title}</Text>
@@ -305,6 +358,12 @@ export function CoursePanel({
     checkQuality,
   });
 
+  const pageRequests = estimateCourseRun({
+    lessons: thisKind === 'lesson' ? 1 : 0,
+    questionPages: thisKind === 'questions' ? 1 : 0,
+    checkQuality,
+  }).requests;
+
   return (
     <View style={styles.panel}>
       <ScrollView contentContainerStyle={styles.scroll}>
@@ -314,7 +373,12 @@ export function CoursePanel({
             <Text style={common.body}>{text.browser.consent}</Text>
             <Text style={common.muted}>{describeRobots(asking.robots)}</Text>
             <View style={styles.row}>
-              <Button label={m.confirm} kind="primary" style={styles.grow} onPress={confirm} />
+              <Button
+                label={asking.then === 'read' ? m.confirmRead : m.confirm}
+                kind="primary"
+                style={styles.grow}
+                onPress={confirm}
+              />
               <Button
                 label={text.common.cancel}
                 style={styles.grow}
@@ -328,7 +392,39 @@ export function CoursePanel({
           <>
             <Text style={common.heading}>{m.wholeCourse}</Text>
             <Text style={common.body}>{m.lead}</Text>
+            <Segmented
+              legend={m.pageKind}
+              value={thisKind}
+              choices={KIND_VALUES.map((kind) => [kind, m.kind[kind]] as const)}
+              onChange={(kind) => {
+                setPageKind({ url: pageUrl, kind });
+              }}
+            />
+            <Text style={common.muted}>{m.kindHint[thisKind]}</Text>
+            {thisKind === 'lesson' && (
+              <>
+                <Segmented
+                  legend={m.cardsPerLesson}
+                  value={cardsPerLesson}
+                  choices={CARD_CAPS}
+                  onChange={setCardsPerLesson}
+                />
+                <View style={styles.row}>
+                  <View style={styles.grow}>
+                    <Text style={common.body}>{m.checkQuality}</Text>
+                    <Text style={common.muted}>{m.checkHint[draftVia]}</Text>
+                  </View>
+                  <Switch
+                    accessibilityLabel={m.checkQuality}
+                    value={checkQuality}
+                    onValueChange={setCheckChoice}
+                  />
+                </View>
+              </>
+            )}
+            <Text style={common.muted}>{m.pageEstimate[draftVia](pageRequests)}</Text>
             <Text style={styles.problem}>{m.yourCall}</Text>
+            <Text style={common.muted}>{m.listLead}</Text>
           </>
         ) : (
           <>
@@ -436,23 +532,41 @@ export function CoursePanel({
 
       {asking === null && (
         <View style={styles.footer}>
-          {outline !== null && (
+          {outline !== null ? (
             <Button
               label={m.start}
               kind="primary"
               disabled={!canAsk || chosen.length === 0 || tooMany || busy}
               onPress={start}
             />
+          ) : (
+            <Button
+              label={m.readPage}
+              kind="primary"
+              busy={busy}
+              disabled={!canAsk}
+              onPress={() => void readPage()}
+            />
           )}
           <View style={styles.row}>
             <Button
               label={outline === null ? m.listPages : m.listAgain}
-              kind={outline === null ? 'primary' : 'secondary'}
-              busy={busy}
+              disabled={busy}
               style={styles.grow}
               onPress={() => void list()}
             />
-            <Button label={m.backToCapture} style={styles.grow} onPress={onClose} />
+            {outline === null ? (
+              <Button label={m.backToCapture} style={styles.grow} onPress={onClose} />
+            ) : (
+              <Button
+                label={m.onlyThisPage}
+                style={styles.grow}
+                onPress={() => {
+                  setOutline(null);
+                  setProblem(null);
+                }}
+              />
+            )}
           </View>
         </View>
       )}

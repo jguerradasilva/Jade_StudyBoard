@@ -67,6 +67,8 @@ import type {
 import type {
   CourseOutlineResult,
   CourseSaveResult,
+  CoursePageStartInput,
+  CoursePageStartResult,
   CourseStartInput,
   CourseStartResult,
   CourseView,
@@ -385,6 +387,8 @@ export interface IpcContract {
   'course:outline': { input: null; output: CourseOutlineResult };
   /** Starts a run over pages of the outline read last. `course:changed` says how it goes. */
   'course:start': { input: CourseStartInput; output: CourseStartResult };
+  /** Starts a run about the page on show alone: it is read as it stands, nothing is loaded. */
+  'course:readPage': { input: CoursePageStartInput; output: CoursePageStartResult };
   'course:stop': { input: null; output: CourseView };
   'course:state': { input: null; output: CourseView };
   /** Saves the drafts of the run no check objected to; the others stay as drafts. */
@@ -623,6 +627,7 @@ const CHANNELS: Record<IpcChannel, true> = {
   'capture:confirmConsent': true,
   'course:outline': true,
   'course:start': true,
+  'course:readPage': true,
   'course:stop': true,
   'course:state': true,
   'course:saveClear': true,

@@ -20,6 +20,20 @@ export interface CourseStartInput {
   checkQuality: boolean;
 }
 
+/** The page on show, read as it stands: the main process takes its address from the browser. */
+export interface CoursePageStartInput {
+  collectionId: string;
+  kind: OutlineItemKind;
+  cardsPerLesson: number;
+  checkQuality: boolean;
+}
+
+export type CoursePageStartResult =
+  | { ok: true; view: CourseView }
+  /** The user has not confirmed this site yet (F23). */
+  | { ok: false; reason: 'consent-needed'; domain: string; robots: RobotsInfo; robotsText: string }
+  | { ok: false; reason: 'failed'; message: string };
+
 export interface CourseView {
   run: CourseRunState;
   /** True when a run replaced the profile of this collection and the one before can come back. */

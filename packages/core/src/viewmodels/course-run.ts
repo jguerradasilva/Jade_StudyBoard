@@ -75,6 +75,11 @@ export interface CoursePlan {
   cardsPerLesson: number;
   /** Run the quality check on the drafts of each lesson (ADR 016). One more request a lesson. */
   checkQuality: boolean;
+  /**
+   * The run is about the page on show alone: it is read as it stands, and nothing is loaded.
+   * `items` is then that one page.
+   */
+  readAsShown?: boolean;
 }
 
 export type CourseItemStatus =
@@ -370,22 +375,25 @@ export function createCourseRun(services: {
       if (index > 0) await wait(COURSE_LIMITS.minPauseMs);
       if (halted()) return;
       patchItem(index, { status: 'opening' });
-      const opened = await browser.open(item.url);
-      if (halted()) return;
-      if (!opened.ok) {
-        if (opened.stop) {
-          patchItem(index, { status: 'waiting' });
-          end('stopped', opened.message);
+      // The page on show is read as the user left it: what a click of theirs revealed is there.
+      if (!plan.readAsShown) {
+        const opened = await browser.open(item.url);
+        if (halted()) return;
+        if (!opened.ok) {
+          if (opened.stop) {
+            patchItem(index, { status: 'waiting' });
+            end('stopped', opened.message);
+            return;
+          }
+          patchItem(index, { status: 'failed', note: opened.message || messages.didNotLoad });
+          continue;
+        }
+        // A page that ends on another site is a sign-in or a paywall: the run goes no further.
+        if (domainOf(opened.url) !== domain) {
+          patchItem(index, { status: 'failed', note: null });
+          end('stopped', messages.leftSite(item.title));
           return;
         }
-        patchItem(index, { status: 'failed', note: opened.message || messages.didNotLoad });
-        continue;
-      }
-      // A page that ends on another site is a sign-in or a paywall: the run goes no further.
-      if (domainOf(opened.url) !== domain) {
-        patchItem(index, { status: 'failed', note: null });
-        end('stopped', messages.leftSite(item.title));
-        return;
       }
       const read = await browser.read();
       if (halted()) return;
@@ -611,6 +619,7 @@ export function createCourseRun(services: {
         return true;
       });
       if (items.length === 0) return { ok: false, message: messages.noPages };
+      if (plan.readAsShown && items.length !== 1) return { ok: false, message: messages.noPages };
       if (items.length > COURSE_LIMITS.maxPages) {
         return { ok: false, message: messages.tooManyPages(COURSE_LIMITS.maxPages) };
       }

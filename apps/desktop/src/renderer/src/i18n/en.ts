@@ -401,9 +401,26 @@ export const en = {
     partsSent: 'Only the parts you keep are sent, with the profile of the collection.',
   },
   course: {
-    wholeCourse: 'Whole course',
-    panel: 'Whole course',
-    lead: 'Open the page that lists the lessons of the course, signed in as you study. The app opens the pages you tick, one at a time, reads them, sets the style of the collection from the questions the course has, and drafts cards from each lesson.',
+    wholeCourse: 'Autonomous mode',
+    panel: 'Autonomous mode',
+    lead: 'Open a lesson or a quiz of the course, signed in as you study. The app reads the page on show as it stands and opens nothing else: the questions it holds become drafts and set the style of the collection, and a lesson is drafted in that style.',
+    pageKind: 'This page is',
+    kindHint: {
+      lesson: 'Cards are drafted from its text, in the style of the collection.',
+      questions:
+        'Its questions become drafts, and their style goes into the profile of the collection. Leave the answers on show if the page can show them.',
+    },
+    readPage: 'Read this page',
+    confirmRead: 'I confirm, read this page',
+    pageEstimate: {
+      api: (requests: number) => `About ${count(requests, 'request', 'requests')} to the model.`,
+      chat: (requests: number) =>
+        `About ${count(requests, 'prompt', 'prompts')} for you to paste in the chat.`,
+    },
+    severalPages: 'Several pages at once',
+    listLead:
+      'Open the page that lists the lessons of the course and list them here. The app then opens the pages you tick, one at a time.',
+    onlyThisPage: 'Only this page',
     yourCall:
       'Whether the terms of the course allow this is for you to judge. Use the practice questions of the course, never the questions of a real exam.',
     listPages: 'List the pages of this course',
@@ -438,7 +455,7 @@ export const en = {
     },
     start: 'Start reading',
     phase: {
-      idle: 'Whole course',
+      idle: 'Autonomous mode',
       visiting: 'Reading the pages',
       questions: 'Reading the questions of the course',
       style: 'Setting the style of the collection',

@@ -1,10 +1,12 @@
 // The panel of a course run (MVP 6, ADR 034), in the place of the capture panel of Create: the
-// user lists the pages of the course on show, ticks the ones to read, and follows the run. All
-// of the run is in the main process; this panel only shows its state and sends the choices.
+// user has the page on show read as it stands or, for several pages, lists the pages of the
+// course, ticks the ones to read, and follows the run. All of the run is in the main process;
+// this panel only shows its state and sends the choices.
 import {
   COURSE_LIMITS,
   estimateCourseRun,
   groupCoursePages,
+  looksLikeQuestions,
   type CourseOutline,
   type CourseRunItem,
   type OutlineItem,
@@ -50,6 +52,8 @@ export function isWalking(view: CourseView | null): boolean {
 interface Consent {
   domain: string;
   robotsText: string;
+  /** What the user asked for when the question came up. */
+  then: 'list' | 'read';
 }
 
 interface CoursePanelProps {
@@ -79,7 +83,10 @@ function RunPages({ items }: { items: readonly CourseRunItem[] }) {
     <ul className="course-list" aria-label={m.pages}>
       {groupCoursePages(items).map((group) => (
         <li key={group.name ?? ''}>
-          <p className="course-group">{group.name ?? m.otherPages}</p>
+          {/* One page read by itself is in no module, and needs no heading. */}
+          {(group.name !== null || items.length > 1) && (
+            <p className="course-group">{group.name ?? m.otherPages}</p>
+          )}
           <ul>
             {group.pages.map((item) => (
               <li key={item.url} className="course-page" data-status={item.status}>
@@ -112,6 +119,8 @@ export function CoursePanel({
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const [kinds, setKinds] = useState<Readonly<Record<string, OutlineItemKind>>>({});
   const [listing, setListing] = useState(false);
+  /** The kind the user gave to the page on show, kept while that page is. */
+  const [pageKind, setPageKind] = useState<{ url: string; kind: OutlineItemKind } | null>(null);
   const [consent, setConsent] = useState<Consent | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [cardsPerLesson, setCardsPerLesson] = useState(DEFAULT_CARDS_PER_LESSON);
@@ -149,10 +158,43 @@ export function CoursePanel({
           new Set(result.outline.items.filter((item) => item.suggested).map((item) => item.url)),
         );
       } else if (result.reason === 'consent-needed') {
-        setConsent({ domain: result.domain, robotsText: result.robotsText });
+        setConsent({ domain: result.domain, robotsText: result.robotsText, then: 'list' });
       } else {
         setProblem(result.message);
       }
+    } catch (caught) {
+      setProblem(messageOf(caught));
+    } finally {
+      setListing(false);
+    }
+  };
+
+  // What reads like a quiz is taken for a page of questions, until the user says otherwise.
+  const thisKind: OutlineItemKind =
+    pageKind?.url === browser.url
+      ? pageKind.kind
+      : looksLikeQuestions(browser.title, browser.url)
+        ? 'questions'
+        : 'lesson';
+
+  /** Reads the page on show as it stands: no page is opened. */
+  const readPage = async () => {
+    if (collectionId === null) return;
+    setListing(true);
+    setProblem(null);
+    setConsent(null);
+    setDone(null);
+    try {
+      const result = await call('course:readPage', {
+        collectionId,
+        kind: thisKind,
+        cardsPerLesson,
+        checkQuality,
+      });
+      if (result.ok) onView(result.view);
+      else if (result.reason === 'consent-needed') {
+        setConsent({ domain: result.domain, robotsText: result.robotsText, then: 'read' });
+      } else setProblem(result.message);
     } catch (caught) {
       setProblem(messageOf(caught));
     } finally {
@@ -164,8 +206,9 @@ export function CoursePanel({
     try {
       const { confirmed } = await call('capture:confirmConsent', { domain: asked.domain });
       setConsent(null);
-      if (confirmed) await list();
-      else setProblem(t().create.pageChangedMeanwhile);
+      if (!confirmed) setProblem(t().create.pageChangedMeanwhile);
+      else if (asked.then === 'read') await readPage();
+      else await list();
     } catch (caught) {
       setProblem(messageOf(caught));
     }
@@ -353,6 +396,11 @@ export function CoursePanel({
     questionPages: questions,
     checkQuality,
   });
+  const pageRequests = estimateCourseRun({
+    lessons: thisKind === 'lesson' ? 1 : 0,
+    questionPages: thisKind === 'questions' ? 1 : 0,
+    checkQuality,
+  }).requests;
   const canStart =
     collectionId !== null && hasKey && chosen.length > 0 && !tooMany && !working && !listing;
 
@@ -379,7 +427,7 @@ export function CoursePanel({
                   disabled={listing}
                   onClick={() => void confirmConsent(consent)}
                 >
-                  {m.confirm}
+                  {consent.then === 'read' ? m.confirmRead : m.confirm}
                 </button>
                 <button
                   type="button"
@@ -463,27 +511,55 @@ export function CoursePanel({
           ) : (
             <>
               <p className="muted">{m.lead}</p>
-              <p className="notice warning">
-                <WarningIcon />
-                {m.yourCall}
-              </p>
+              <div>
+                <label className="field-label" htmlFor={`${ids}-page-kind`}>
+                  {m.pageKind}
+                </label>
+                <select
+                  id={`${ids}-page-kind`}
+                  className="text-input"
+                  value={thisKind}
+                  disabled={!hasPage}
+                  onChange={(event) => {
+                    setPageKind({
+                      url: browser.url,
+                      kind: event.target.value === 'questions' ? 'questions' : 'lesson',
+                    });
+                  }}
+                >
+                  <option value="lesson">{m.kind.lesson}</option>
+                  <option value="questions">{m.kind.questions}</option>
+                </select>
+                <p className="hint left">{m.kindHint[thisKind]}</p>
+              </div>
             </>
           )}
-          {!consent && (
+          {outline && !consent && (
             <div className="form-actions">
               <button
                 type="button"
-                className={outline ? 'button' : 'button primary'}
+                className="button"
                 disabled={!hasPage || listing || working}
                 onClick={() => void list()}
               >
-                {listing ? m.listing : outline ? m.listAgain : m.listPages}
+                {listing ? m.listing : m.listAgain}
+              </button>
+              <button
+                type="button"
+                className="button"
+                disabled={listing || working}
+                onClick={() => {
+                  setOutline(null);
+                  setProblem(null);
+                }}
+              >
+                {m.onlyThisPage}
               </button>
             </div>
           )}
         </section>
 
-        {outline && !consent && (
+        {!consent && (outline !== null || thisKind === 'lesson') && (
           <section className="panel-section">
             <div className="count-fields">
               <div>
@@ -524,6 +600,23 @@ export function CoursePanel({
                 <span className="muted"> {m.checkHint[draftVia]}</span>
               </span>
             </label>
+          </section>
+        )}
+
+        {!outline && !consent && (
+          <section className="panel-section" aria-labelledby={`${ids}-several`}>
+            <h2 id={`${ids}-several`}>{m.severalPages}</h2>
+            <p className="muted">{m.listLead}</p>
+            <div className="form-actions">
+              <button
+                type="button"
+                className="button"
+                disabled={!hasPage || listing || working}
+                onClick={() => void list()}
+              >
+                {m.listPages}
+              </button>
+            </div>
           </section>
         )}
       </div>
@@ -570,6 +663,22 @@ export function CoursePanel({
                 onClick={() => void start()}
               >
                 {m.start}
+              </button>
+            </div>
+            <p className="hint">{m.yourCall}</p>
+          </>
+        )}
+        {!outline && !consent && (
+          <>
+            <p className="hint left">{m.pageEstimate[draftVia](pageRequests)}</p>
+            <div className="form-actions stacked">
+              <button
+                type="button"
+                className="button primary large"
+                disabled={collectionId === null || !hasKey || !hasPage || listing || working}
+                onClick={() => void readPage()}
+              >
+                {listing ? m.listing : m.readPage}
               </button>
             </div>
             <p className="hint">{m.yourCall}</p>

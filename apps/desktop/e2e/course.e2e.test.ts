@@ -88,7 +88,7 @@ const QUALITY = {
 };
 
 const coursePanel = (page: LaunchedApp['page']) =>
-  page.getByRole('complementary', { name: 'Whole course' });
+  page.getByRole('complementary', { name: 'Autonomous mode' });
 
 async function start(answers: (unknown[] | { json: unknown })[]) {
   const started = await startWithReplay(userData.path, replay.path, answers, {
@@ -104,7 +104,7 @@ async function listCourse(page: LaunchedApp['page']) {
   await createCollection(page, 'Memory');
   await openCreate(page);
   await openPage(page, servers.courseUrl);
-  await page.getByRole('button', { name: 'Whole course' }).click();
+  await page.getByRole('button', { name: 'Autonomous mode' }).click();
   const panel = coursePanel(page);
   // Nothing of the site is read before the user has confirmed it (F23).
   await panel.getByRole('button', { name: 'List the pages of this course' }).click();
@@ -123,6 +123,33 @@ async function untick(panel: ReturnType<typeof coursePanel>, ...titles: string[]
 }
 
 describe('Course run', () => {
+  it('reads only the page on show, as it stands, and sets the profile from its questions', async () => {
+    const { page, log } = await start([QUESTIONS, STYLE]);
+    await createCollection(page, 'Memory');
+    await openCreate(page);
+    await openPage(page, servers.courseUrl.replace('index.html', 'quiz-1.html'));
+    await page.getByRole('button', { name: 'Autonomous mode' }).click();
+    const panel = coursePanel(page);
+    // A page that reads like a quiz is taken for a page of questions.
+    expect(await panel.getByLabel('This page is').inputValue()).toBe('questions');
+    await panel.getByText(/About 2 requests to the model/).waitFor();
+
+    await panel.getByRole('button', { name: 'Read this page' }).click();
+    const consent = panel.getByRole('group', { name: 'First read on this site' });
+    await consent.getByText('First capture on 127.0.0.1.').waitFor();
+    const before = servers.requests.length;
+    await consent.getByRole('button', { name: 'I confirm, read this page' }).click();
+
+    await panel.getByRole('heading', { name: 'The run is finished' }).waitFor({ timeout: 60_000 });
+    await panel.getByText('2 questions of the course became drafts.').waitFor();
+    await panel.getByText('The profile of the collection now follows the questions').waitFor();
+    // The page was read where it stood: it was not loaded again, and no other page was opened.
+    expect(servers.requests.slice(before).filter((route) => route.startsWith('/course/'))).toEqual(
+      [],
+    );
+    expect(log().requests).toHaveLength(2);
+  });
+
   it('reads the ticked pages, sets the profile from the course questions and drafts the lesson', async () => {
     const { page, log } = await start([QUESTIONS, STYLE, LESSON_CARDS, QUALITY]);
     const panel = await listCourse(page);
