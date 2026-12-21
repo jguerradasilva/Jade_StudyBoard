@@ -9,7 +9,7 @@ import type { WebContents } from 'electron';
 
 import type { CaptureBrowserState, MusicPaneState, ViewBounds } from '../../shared/capture';
 import { clampBounds, readLimited } from './geometry';
-import { capturePage } from './pipeline';
+import { capturePage, readPageOutline, readPageText } from './pipeline';
 import type { CaptureBrowser, MusicBrowser, WebPaneBrowser } from './service';
 import { isAllowedCaptureNavigation, isWebUrl } from '@jade/core';
 
@@ -29,6 +29,20 @@ const TEXT_TIMEOUT_MS = 10_000;
 const MAX_TEXT_BYTES = 600_000;
 /** Chromium's code for a load that was replaced by another one: not an error for the user. */
 const ERR_ABORTED = -3;
+/** A page a course run opens (ADR 034) gets this long to load. */
+const OPEN_TIMEOUT_MS = 45_000;
+/** After the load: time for a page that fills itself in by script, or that moves on. */
+const SETTLE_MS = 1_500;
+const SETTLE_STEP_MS = 250;
+const MAX_SETTLE_MS = 10_000;
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/** Chromium's error code of a failed load, as Electron attaches it to the rejection. */
+function loadErrorCode(error: unknown): number | null {
+  const code = (error as { errno?: unknown } | null)?.errno;
+  return typeof code === 'number' ? code : null;
+}
 
 let prepared: Session | null = null;
 
@@ -359,6 +373,24 @@ export function createCaptureBrowser(options: CaptureBrowserOptions): CaptureBro
   const pane = createWebPane(options, () => capturing);
   const { show, hide, load, history, state, currentUrl, outsideUrl } = pane;
 
+  /** One read of the page at a time: a capture, or a step of a course run. */
+  const reading = async <T extends { ok: boolean }>(
+    work: (contents: WebContents) => Promise<T>,
+    refused: (message: string, hidden: boolean) => T,
+  ): Promise<T> => {
+    const contents = pane.attachedContents();
+    if (!contents) return refused(mainMessages().openPageFirst, true);
+    if (capturing) return refused(mainMessages().browserBusy, false);
+    capturing = true;
+    pane.publish();
+    try {
+      return await work(contents);
+    } finally {
+      capturing = false;
+      pane.publish();
+    }
+  };
+
   return {
     show,
     hide,
@@ -367,6 +399,60 @@ export function createCaptureBrowser(options: CaptureBrowserOptions): CaptureBro
     state,
     currentUrl,
     outsideUrl,
+    open: (url) =>
+      reading(
+        async (contents) => {
+          let timer: ReturnType<typeof setTimeout> | undefined;
+          try {
+            await Promise.race([
+              contents.loadURL(url),
+              new Promise<never>((_, reject) => {
+                timer = setTimeout(() => {
+                  reject(new Error('timed out'));
+                }, OPEN_TIMEOUT_MS);
+              }),
+            ]);
+          } catch (error) {
+            if (contents.isDestroyed()) {
+              return { ok: false, stop: true, message: mainMessages().courseBrowserHidden };
+            }
+            // A load that another one replaced (a redirect by script) is not a failure yet:
+            // where the page ends up is what counts.
+            if (loadErrorCode(error) !== ERR_ABORTED) {
+              contents.stop();
+              const why = error instanceof Error ? error.message : String(error);
+              return { ok: false, message: mainMessages().pageNotLoaded(why) };
+            }
+          } finally {
+            clearTimeout(timer);
+          }
+          await sleep(SETTLE_MS);
+          for (let waited = 0; waited < MAX_SETTLE_MS; waited += SETTLE_STEP_MS) {
+            if (contents.isDestroyed() || !contents.isLoading()) break;
+            await sleep(SETTLE_STEP_MS);
+          }
+          if (contents.isDestroyed() || pane.attachedContents() !== contents) {
+            return { ok: false, stop: true, message: mainMessages().courseBrowserHidden };
+          }
+          const ended = contents.getURL();
+          if (!isWebUrl(ended)) return { ok: false, message: mainMessages().pageNoAnswer };
+          return { ok: true, url: ended };
+        },
+        (message, hidden) =>
+          hidden
+            ? { ok: false, stop: true, message: mainMessages().courseBrowserHidden }
+            : { ok: false, message },
+      ),
+    readText: () =>
+      reading(
+        (contents) => readPageText(contents, { clock: options.clock }),
+        (message) => ({ ok: false, message }),
+      ),
+    outline: () =>
+      reading(
+        (contents) => readPageOutline(contents),
+        (message) => ({ ok: false, message }),
+      ),
     capture: async (screenshot) => {
       const contents = pane.attachedContents();
       if (!contents) {

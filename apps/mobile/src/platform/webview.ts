@@ -8,6 +8,7 @@ export interface WebViewHandle {
   injectJavaScript: (code: string) => void;
   goBack: () => void;
   reload: () => void;
+  stopLoading: () => void;
 }
 
 export interface WebViewNavigation {
@@ -49,6 +50,10 @@ export interface WebViewProps {
   onShouldStartLoadWithRequest?: (request: WebViewLoadRequest) => boolean;
   onNavigationStateChange?: (state: WebViewNavigation) => void;
   onMessage?: (event: NativeSyntheticEvent<{ data: string }>) => void;
+  onLoadStart?: () => void;
+  /** The page finished loading, or gave up. */
+  onLoadEnd?: () => void;
+  onError?: (event: NativeSyntheticEvent<{ description: string }>) => void;
 }
 
 export const WebView = NativeWebView as unknown as ComponentType<WebViewProps>;

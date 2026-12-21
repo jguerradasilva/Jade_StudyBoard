@@ -8,7 +8,7 @@ simulations, a notebook with pen and highlighter, a calendar, sticky notes, a Po
 on desktop (Electron) and Android (Expo), synced through a file in the user's own cloud folder. Users bring
 their own API key (Anthropic, OpenAI or Google), or use the chat of their assistant by copy and paste.
 
-Status: MVPs 1 to 5 are built. What is not verified yet is listed in [`docs/suite.md`](docs/suite.md).
+Status: MVPs 1 to 6 are built. What is not verified yet is listed in [`docs/suite.md`](docs/suite.md).
 
 - Project brief (source of truth): [`docs/brief.md`](docs/brief.md)
 - The suite at a glance: [`docs/suite.md`](docs/suite.md)

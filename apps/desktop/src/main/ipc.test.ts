@@ -11,6 +11,8 @@ import {
   type PlaylistResult,
   type StickyNote,
   captureFromText,
+  confirmDomainConsent,
+  COURSE_LIMITS,
   ClaudeError,
   createCards,
   createCollection,
@@ -40,10 +42,11 @@ import {
   setLocale,
 } from '@jade/core';
 import { createFakeClaudeApi, makeResponse } from '@jade/core/testing/fake-claude';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
 import type { CaptureOutcome, DraftCreateResult, ViewBounds } from '../shared/capture';
+import type { CourseOutlineResult, CourseSaveResult, CourseView } from '../shared/course';
 import type { DraftEditResult, DraftsState, RegenerateResult } from '../shared/drafts';
 import {
   ASSISTANT_SITES,
@@ -158,8 +161,43 @@ function fakeCaptureBrowser() {
     history: [] as string[],
     captures: [] as string[],
     textRequests: [] as string[],
+    /** What the outline script returns on the page on show. */
+    outlineRaw: null as unknown,
+    /** The pages a course run can open: their text, or the address they end on. */
+    pages: {} as Record<string, { text: string } | { endsOn: string }>,
+    opened: [] as string[],
+    /** False: the browser is not on show, so nothing can be opened. */
+    onShow: true,
   };
   const browser: CaptureBrowser = {
+    open: (url) => {
+      state.opened.push(url);
+      if (!state.onShow) {
+        return Promise.resolve({ ok: false, stop: true, message: 'The browser left the screen.' });
+      }
+      const page = state.pages[url];
+      if (!page) return Promise.resolve({ ok: false, message: 'This page could not be loaded.' });
+      state.url = 'endsOn' in page ? page.endsOn : url;
+      return Promise.resolve({ ok: true, url: state.url });
+    },
+    readText: () => {
+      const page = state.url === null ? undefined : state.pages[state.url];
+      if (state.url === null || !page || !('text' in page)) {
+        return Promise.resolve({ ok: false, message: 'Open a web page first.' });
+      }
+      const read = captureFromText({ text: page.text, capturedAt: '2026-12-21T09:00:00.000Z' });
+      if (!read.ok) return Promise.resolve({ ok: false, message: read.error });
+      return Promise.resolve({
+        ok: true,
+        capture: { ...read.capture, kind: 'page', url: state.url },
+      });
+    },
+    outline: () =>
+      Promise.resolve(
+        state.url === null
+          ? { ok: false, message: 'Open a web page first.' }
+          : { ok: true, url: state.url, raw: state.outlineRaw },
+      ),
     show: (bounds) => {
       state.shown.push(bounds);
     },
@@ -245,6 +283,13 @@ function setup(
   });
   const chat = createChatRelayQueue();
   const clipboard: string[] = [];
+  /** What a course run told the window, and the pauses it took. */
+  const course = {
+    views: [] as CourseView[],
+    waits: [] as number[],
+    /** The pause between two pages lasts until this resolves. Null: no pause at all. */
+    hold: null as Promise<void> | null,
+  };
   const files = {
     saved: new Map<string, CaptureFileSet>(),
     failWith: null as Error | null,
@@ -270,6 +315,13 @@ function setup(
       return Promise.resolve();
     },
     captureBrowser: capture.browser,
+    wait: (ms) => {
+      course.waits.push(ms);
+      return course.hold ?? Promise.resolve();
+    },
+    courseChanged: (view) => {
+      course.views.push(view);
+    },
     assistantBrowser: assistant.browser,
     musicBrowser: {
       ...music.browser,
@@ -404,6 +456,7 @@ function setup(
     assistant: assistant.state,
     music: music.state,
     musicPane: musicState,
+    course,
     context: database.context,
   };
 }
@@ -2009,6 +2062,316 @@ describe('draft triage calls', () => {
     expect(
       test.fake.requests[1]?.messages[0]?.content.some((block) => block.type === 'image'),
     ).toBe(false);
+  });
+});
+
+describe('course run calls (ADR 034)', () => {
+  const COURSE = 'https://learn.example.com/course';
+  const LESSON_TEXT_1 = [
+    'Memory of a fact fades over time unless the fact is recalled again.',
+    'The forgetting curve describes how the chance of recalling a fact drops as days pass without a review.',
+    'Each successful recall makes the memory more stable, so the next review can wait longer.',
+    'Stability is the number of days it takes for the chance of recall to fall to ninety percent.',
+    'Difficulty describes how hard a card is for one person, and a hard card gains stability slowly.',
+  ].join('\n\n');
+  const QUIZ_TEXT = [
+    'Question 1. What does a review log record?',
+    'The rating you gave and the time of the review',
+    'Only the text of the card',
+    'Correct: the rating you gave and the time of the review.',
+    'Question 2. A learner rates a card Again. What happens to the card next?',
+    'It goes back to a short relearning step',
+    'It is deleted from the collection',
+  ].join('\n\n');
+  const FOUR = ['a', 'b', 'c', 'd'];
+
+  const link = (href: string, text: string, heading: string | null = 'Module 1: Memory') => ({
+    href,
+    text,
+    heading,
+    role: 'main',
+    current: false,
+  });
+  const OUTLINE = {
+    version: 1,
+    url: COURSE,
+    title: 'Spaced Repetition Basics',
+    links: [
+      link(`${COURSE}/lesson-1`, 'Why we forget'),
+      link(`${COURSE}/quiz-1`, 'Module quiz'),
+      link(`${COURSE}/members`, 'Members only'),
+      link('https://forum.example.org/topic', 'Forum'),
+      link('https://learn.example.com/logout', 'Sign out', null),
+    ],
+    truncated: false,
+  };
+
+  const courseQuestion = (question: string, excerpt: string, answerShown: boolean) => ({
+    page: 1,
+    question,
+    options: FOUR.map((id) => ({ id, text: `${question} answer ${id}` })),
+    correctOptionIds: ['a'],
+    answerShown,
+    explanation: 'The page says so.',
+    source: { section: '', excerpt },
+    tags: ['logs'],
+  });
+  const questionsAnswer = () =>
+    makeResponse({
+      text: JSON.stringify({
+        questions: [
+          courseQuestion(
+            'What does a review log record?',
+            'the rating you gave and the time of the review',
+            true,
+          ),
+          courseQuestion(
+            'A learner rates a card Again. What happens to the card next?',
+            'A learner rates a card Again',
+            false,
+          ),
+        ],
+      }),
+    });
+  const styleAnswer = () =>
+    makeResponse({
+      text: JSON.stringify({
+        styleInstructions: 'Direct questions that open with "What".',
+        questionStyle: 'direct',
+        difficulty: 'foundational',
+        explanationLength: 'short',
+        questionLanguage: 'en',
+        examDomains: [],
+      }),
+    });
+  const lessonAnswer = () =>
+    makeResponse({
+      text: JSON.stringify({
+        cards: ['What is stability?', 'What does difficulty describe?', 'What fades?'].map(
+          (question) => ({
+            question,
+            options: FOUR.map((id) => ({ id, text: `${question} option ${id}` })),
+            correctOptionIds: ['b'],
+            explanation: 'The lesson says so.',
+            source: { section: '', excerpt: 'Stability is the number of days' },
+            tags: ['memory'],
+          }),
+        ),
+      }),
+    });
+
+  type Setup = ReturnType<typeof setup>;
+
+  /** The course page on show, its site confirmed, a key stored and a collection to fill. */
+  function ready(test: Setup) {
+    const dispatch = createIpcDispatcher(test.handlers);
+    const call = async <T>(channel: string, input: unknown = null): Promise<T> => {
+      const result = await dispatch(channel, input);
+      if (!result.ok) throw new Error(`${result.code}: ${result.message}`);
+      return result.value as T;
+    };
+    const collection = createCollection(test.context, { name: 'Memory' });
+    test.vault.key = KEY;
+    test.capture.url = COURSE;
+    test.capture.outlineRaw = OUTLINE;
+    test.capture.pages = {
+      [`${COURSE}/lesson-1`]: { text: LESSON_TEXT_1 },
+      [`${COURSE}/quiz-1`]: { text: QUIZ_TEXT },
+      [`${COURSE}/members`]: { endsOn: 'https://sso.example.org/login' },
+    };
+    confirmDomainConsent(test.context, { url: COURSE });
+    const ended = async () => {
+      await vi.waitFor(() => {
+        expect(['finished', 'stopped', 'failed']).toContain(test.course.views.at(-1)?.run.phase);
+      });
+      return call<CourseView>('course:state');
+    };
+    const pages = (...names: string[]) =>
+      names.map((name) => ({
+        url: `${COURSE}/${name}`,
+        kind: name.startsWith('quiz') ? ('questions' as const) : ('lesson' as const),
+      }));
+    const start = (ticked: { url: string; kind: 'lesson' | 'questions' }[]) =>
+      call<{ ok: boolean; message?: string }>('course:start', {
+        collectionId: collection.id,
+        pages: ticked,
+        cardsPerLesson: 5,
+        checkQuality: false,
+      });
+    return { dispatch, call, collection, ended, pages, start };
+  }
+
+  it('asks for the confirmation of the site before reading its outline', async () => {
+    const test = setup();
+    const dispatch = createIpcDispatcher(test.handlers);
+    test.capture.url = COURSE;
+    test.capture.outlineRaw = OUTLINE;
+
+    expect(await dispatch('course:outline', null)).toMatchObject({
+      ok: true,
+      value: { ok: false, reason: 'consent-needed', domain: 'learn.example.com' },
+    });
+    await dispatch('capture:confirmConsent', { domain: 'learn.example.com' });
+    const read = await dispatch('course:outline', null);
+    if (!read.ok) throw new Error(read.message);
+    const outline = read.value as CourseOutlineResult;
+    if (!outline.ok) throw new Error('expected an outline');
+    // The forum is another site and the sign-out link acts on the account: neither is offered.
+    expect(outline.outline.items.map((item) => [item.title, item.kind, item.suggested])).toEqual([
+      ['Why we forget', 'lesson', true],
+      ['Module quiz', 'questions', true],
+      ['Members only', 'lesson', true],
+    ]);
+    expect(outline.outline).toMatchObject({ title: 'Spaced Repetition Basics', url: COURSE });
+  });
+
+  it('reads no outline without a page, and says when the page lists nothing of the course', async () => {
+    const test = setup();
+    const { call } = ready(test);
+    test.capture.outlineRaw = { ...OUTLINE, links: [link('https://forum.example.org/a', 'A')] };
+    expect(await call('course:outline')).toMatchObject({ ok: false, reason: 'failed' });
+    test.capture.outlineRaw = '<script>';
+    expect(await call<CourseOutlineResult>('course:outline')).toMatchObject({
+      ok: false,
+      message: expect.stringContaining('could not be read') as string,
+    });
+    test.capture.url = null;
+    expect(await call('course:outline')).toEqual({
+      ok: false,
+      reason: 'failed',
+      message: 'Open a web page first.',
+    });
+  });
+
+  it('walks the ticked pages, sets the profile from the questions and drafts the lesson', async () => {
+    const test = setup([questionsAnswer(), styleAnswer(), lessonAnswer()]);
+    const { call, collection, ended, pages, start } = ready(test);
+    await call('course:outline');
+
+    expect(await start(pages('quiz-1', 'lesson-1'))).toMatchObject({ ok: true });
+    const view = await ended();
+    // The order of the course, not the order the window sent.
+    expect(test.capture.opened).toEqual([`${COURSE}/lesson-1`, `${COURSE}/quiz-1`]);
+    expect(test.course.waits).toEqual([COURSE_LIMITS.minPauseMs]);
+    expect(view.run).toMatchObject({
+      phase: 'finished',
+      courseTitle: 'Spaced Repetition Basics',
+      summary: { questionsFound: 2, unconfirmedCount: 1, draftedCount: 3, profileChanged: true },
+    });
+    expect(view.run.items.map((item) => [item.title, item.group, item.status])).toEqual([
+      ['Why we forget', 'Module 1: Memory', 'done'],
+      ['Module quiz', 'Module 1: Memory', 'done'],
+    ]);
+    expect(view.canRestoreProfile).toBe(true);
+    expect(getCollection(test.context, collection.id)?.generationProfile).toMatchObject({
+      styleInstructions: expect.stringContaining('Direct questions') as string,
+      referenceQuestions: [expect.any(String), expect.any(String)],
+    });
+    // The profile goes in every request of the run as the system instruction (F4).
+    expect(test.fake.requests).toHaveLength(3);
+    expect(JSON.stringify(test.fake.requests[2]?.system)).toContain('Direct questions');
+
+    // Nothing is a card until the user says so; then only the drafts nothing objected to.
+    expect(listCards(test.context, collection.id)).toHaveLength(0);
+    const saved = await call<CourseSaveResult>('course:saveClear');
+    expect(saved).toMatchObject({ savedCount: 4, waitingCount: 1 });
+    expect(saved.view.run.summary).toMatchObject({ weakCount: 1 });
+    expect(listCards(test.context, collection.id)).toHaveLength(4);
+
+    expect(await call('course:restoreProfile')).toMatchObject({
+      restored: true,
+      view: { canRestoreProfile: false },
+    });
+    expect(getCollection(test.context, collection.id)?.generationProfile).toEqual(
+      collection.generationProfile,
+    );
+    expect(await call<CourseView>('course:clear')).toMatchObject({ run: { phase: 'idle' } });
+  });
+
+  it('opens only pages of the outline it read, and none before reading one', async () => {
+    const test = setup([lessonAnswer()]);
+    const { call, ended, pages, start } = ready(test);
+    expect(await start(pages('lesson-1'))).toEqual({
+      ok: false,
+      message: 'Read the pages of the course again before starting.',
+    });
+    await call('course:outline');
+    expect(
+      await start([
+        { url: 'https://learn.example.com/account/delete', kind: 'lesson' },
+        { url: 'https://evil.example.net/', kind: 'lesson' },
+      ]),
+    ).toEqual({ ok: false, message: 'Tick at least one page of the course.' });
+    expect(test.capture.opened).toEqual([]);
+
+    await start([...pages('lesson-1'), { url: 'https://evil.example.net/', kind: 'lesson' }]);
+    await ended();
+    expect(test.capture.opened).toEqual([`${COURSE}/lesson-1`]);
+  });
+
+  it('stops when a page ends on another site, and when the browser leaves the screen', async () => {
+    const test = setup();
+    const { call, ended, pages, start } = ready(test);
+    await call('course:outline');
+    await start(pages('members', 'lesson-1'));
+    const locked = await ended();
+    expect(locked.run.phase).toBe('stopped');
+    expect(locked.run.message).toContain('"Members only" ended on another site');
+    expect(test.fake.requests).toHaveLength(0);
+
+    // The outline was read on the course page; the browser is somewhere else now.
+    test.capture.onShow = false;
+    await call('course:clear');
+    test.course.views.length = 0;
+    await start(pages('lesson-1'));
+    expect((await ended()).run).toMatchObject({
+      phase: 'stopped',
+      message: 'The browser left the screen.',
+    });
+  });
+
+  it('stops a run on request and refuses a second one meanwhile', async () => {
+    const test = setup();
+    const { call, ended, pages, start } = ready(test);
+    await call('course:outline');
+    // The pause after the first page lasts until the test lets go.
+    let release: () => void = () => undefined;
+    const waiting = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    test.course.hold = waiting;
+    await start(pages('lesson-1', 'quiz-1'));
+    expect(await start(pages('lesson-1'))).toEqual({
+      ok: false,
+      message: 'A course run is already going.',
+    });
+    expect(await call<CourseView>('course:stop')).toMatchObject({ run: { phase: 'stopped' } });
+    release();
+    const view = await ended();
+    expect(view.run).toMatchObject({ phase: 'stopped', message: 'The run was stopped.' });
+    expect(test.capture.opened).toEqual([`${COURSE}/lesson-1`]);
+    expect(test.fake.requests).toHaveLength(0);
+  });
+
+  it('refuses a call that does not match the contract', async () => {
+    const test = setup();
+    const { dispatch, collection } = ready(test);
+    const input = {
+      collectionId: collection.id,
+      pages: [],
+      cardsPerLesson: 5,
+      checkQuality: false,
+    };
+    for (const bad of [
+      { ...input, cardsPerLesson: 50 },
+      { ...input, pages: [{ url: `${COURSE}/lesson-1`, kind: 'video' }] },
+      { ...input, courseUrl: 'https://evil.example.net/' },
+    ]) {
+      expect(await dispatch('course:start', bad)).toMatchObject({
+        ok: false,
+        code: 'invalid-input',
+      });
+    }
   });
 });
 

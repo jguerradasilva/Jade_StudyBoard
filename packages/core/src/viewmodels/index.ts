@@ -27,3 +27,4 @@ export * from './ink';
 export * from './notebook';
 export * from './board';
 export * from './card-media';
+export * from './course-run';

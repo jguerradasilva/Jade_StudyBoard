@@ -64,6 +64,14 @@ import type {
   SaveDraftsResult,
 } from './drafts';
 
+import type {
+  CourseOutlineResult,
+  CourseSaveResult,
+  CourseStartInput,
+  CourseStartResult,
+  CourseView,
+} from './course';
+
 export interface ExamSetupView {
   collections: ExamSetupCollection[];
   /** Newest first. */
@@ -370,6 +378,21 @@ export interface IpcContract {
   'capture:run': { input: { screenshot: ScreenshotMode }; output: CaptureRunResult };
   /** The user confirms the site they were asked about. False when the page changed meanwhile. */
   'capture:confirmConsent': { input: { domain: string }; output: { confirmed: boolean } };
+  /**
+   * Lists the pages of the course on show in the capture browser (ADR 034). Refused with
+   * `consent-needed` until the user has confirmed the site, as a capture is.
+   */
+  'course:outline': { input: null; output: CourseOutlineResult };
+  /** Starts a run over pages of the outline read last. `course:changed` says how it goes. */
+  'course:start': { input: CourseStartInput; output: CourseStartResult };
+  'course:stop': { input: null; output: CourseView };
+  'course:state': { input: null; output: CourseView };
+  /** Saves the drafts of the run no check objected to; the others stay as drafts. */
+  'course:saveClear': { input: null; output: CourseSaveResult };
+  /** Puts back the generation profile the run replaced. */
+  'course:restoreProfile': { input: null; output: { restored: boolean; view: CourseView } };
+  /** Forgets the run that ended, so another can be set up. Its drafts stay. */
+  'course:clear': { input: null; output: CourseView };
   'capture:discard': { input: { pendingId: string }; output: null };
   /**
    * The parts of the waiting capture described again, in the active language (ADR 023). Null when
@@ -598,6 +621,13 @@ const CHANNELS: Record<IpcChannel, true> = {
   'music:stop': true,
   'capture:run': true,
   'capture:confirmConsent': true,
+  'course:outline': true,
+  'course:start': true,
+  'course:stop': true,
+  'course:state': true,
+  'course:saveClear': true,
+  'course:restoreProfile': true,
+  'course:clear': true,
   'capture:discard': true,
   'capture:parts': true,
   'capture:paste': true,
@@ -691,6 +721,8 @@ export interface IpcEvents {
   'chat:prompt': ChatPrompt | null;
   /** The Pomodoro timer moved: a second passed, a phase ended, the user acted. */
   'pomodoro:changed': PomodoroState;
+  /** A course run moved on: a page was read, a request ended, the run stopped (ADR 034). */
+  'course:changed': CourseView;
 }
 
 export type IpcEvent = keyof IpcEvents;
@@ -703,6 +735,7 @@ const EVENTS: Record<IpcEvent, true> = {
   'sync:changed': true,
   'chat:prompt': true,
   'pomodoro:changed': true,
+  'course:changed': true,
 };
 
 export function isIpcEvent(value: unknown): value is IpcEvent {

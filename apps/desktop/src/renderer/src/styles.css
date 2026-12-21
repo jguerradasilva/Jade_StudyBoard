@@ -880,6 +880,93 @@ textarea {
   text-align: left;
 }
 
+/* A course run (ADR 034): the pages of the course by module, ticked or with their status. */
+.course-list,
+.course-list ul {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.course-list {
+  gap: 12px;
+}
+
+.course-group {
+  margin-bottom: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.course-page {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  font-size: 13px;
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+}
+
+.course-page-title {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.course-page-status {
+  flex: none;
+  max-width: 55%;
+  font-size: 12px;
+  color: var(--muted);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.course-page[data-status='failed'] .course-page-status {
+  color: var(--text);
+}
+
+.course-kind {
+  flex: none;
+  width: auto;
+  padding: 2px 6px;
+  font-size: 12px;
+}
+
+.course-ticks {
+  display: flex;
+  flex: none;
+  gap: 10px;
+}
+
+.course-summary p {
+  font-size: 13px;
+}
+
+.course-profile {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: flex-start;
+}
+
+.course-profile .text-link {
+  padding: 0;
+}
+
+.browser-controls > .button {
+  flex: none;
+  white-space: nowrap;
+}
+
 /* Drafts: the table of drafted cards and the editor of the selected one. */
 .drafts-header {
   display: flex;

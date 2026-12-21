@@ -409,6 +409,83 @@ export const ptBR: DesktopMessages = {
     pasteSent: 'O texto colado é enviado com o perfil da coleção.',
     partsSent: 'Só as partes que você mantiver são enviadas, com o perfil da coleção.',
   },
+  course: {
+    wholeCourse: 'Curso inteiro',
+    panel: 'Curso inteiro',
+    lead: 'Abra a página que lista as aulas do curso, com o seu login. O app abre as páginas que você marcar, uma de cada vez, lê cada uma, ajusta o estilo da coleção pelas questões que o curso tem e cria cards de cada aula.',
+    yourCall:
+      'Cabe a você avaliar se os termos do curso permitem isso. Use as questões de prática do curso, nunca as questões de uma prova real.',
+    listPages: 'Listar as páginas deste curso',
+    listing: 'Lendo a página…',
+    listAgain: 'Listar de novo',
+    firstRead: 'Primeira leitura neste site',
+    confirm: 'Confirmo, listar as páginas',
+    found: (n) => count(n, 'página encontrada', 'páginas encontradas'),
+    truncated: 'A página tem mais links do que esta lista comporta.',
+    tickAll: 'Marcar todas',
+    tickNone: 'Desmarcar todas',
+    pages: 'Páginas do curso',
+    otherPages: 'Outras páginas',
+    kindOf: (title) => `Tipo da página: ${title}`,
+    kind: { lesson: 'Aula', questions: 'Questões' },
+    ticked: (n, max) =>
+      `${count(n, 'marcada', 'marcadas')}, de no máximo ${String(max)} por leitura`,
+    tooMany: (max) =>
+      `Uma leitura abre no máximo ${String(max)} páginas. Desmarque algumas e leia o resto em outra leitura.`,
+    noQuestions:
+      'Nenhuma página de questões está marcada: o estilo da coleção fica como está, e as aulas são criadas com ele.',
+    cardsPerLesson: 'Cards por aula, no máximo',
+    checkQuality: 'Verificar a qualidade dos rascunhos',
+    checkHint: {
+      api: 'Um pedido a mais para cada aula.',
+      chat: 'Um prompt a mais para colar para cada aula.',
+    },
+    estimate: {
+      api: (requests, minutes) =>
+        `Cerca de ${count(requests, 'pedido', 'pedidos')} ao modelo, e ${count(minutes, 'minuto', 'minutos')} ou mais para ler as páginas.`,
+      chat: (requests, minutes) =>
+        `Cerca de ${count(requests, 'prompt', 'prompts')} para você colar no chat, e ${count(minutes, 'minuto', 'minutos')} ou mais para ler as páginas.`,
+    },
+    start: 'Começar a leitura',
+    phase: {
+      idle: 'Curso inteiro',
+      visiting: 'Lendo as páginas',
+      questions: 'Lendo as questões do curso',
+      style: 'Ajustando o estilo da coleção',
+      drafting: 'Criando cards das aulas',
+      finished: 'A leitura terminou',
+      stopped: 'A leitura parou',
+      failed: 'A leitura não pôde continuar',
+    },
+    progress: (done, total) => `${String(done)} de ${count(total, 'página', 'páginas')}`,
+    keepOpen: 'Mantenha esta tela aberta enquanto as páginas são lidas, e não mexa no navegador.',
+    stop: 'Parar',
+    status: {
+      waiting: 'Aguardando',
+      opening: 'Abrindo…',
+      read: 'Lida',
+      working: 'Trabalhando…',
+      done: (n) => count(n, 'rascunho', 'rascunhos'),
+      skipped: 'Pulada',
+      failed: 'Falhou',
+    },
+    questionsFound: (n) =>
+      `${count(n, 'questão do curso virou rascunho', 'questões do curso viraram rascunhos')}.`,
+    unconfirmed: (n) =>
+      `${count(n, 'está sem resposta confirmada', 'estão sem resposta confirmada')}: a página não mostrava a resposta. Confira antes de salvar.`,
+    drafted: (n) => `${count(n, 'rascunho criado', 'rascunhos criados')} a partir das aulas.`,
+    nothingDrafted: 'Esta leitura não gerou nenhum rascunho.',
+    profileSet: 'O perfil da coleção agora segue as questões do curso.',
+    restoreProfile: 'Voltar ao perfil anterior',
+    profileRestored: 'O perfil anterior voltou.',
+    waiting: (n, weak) =>
+      `${count(n, 'rascunho espera', 'rascunhos esperam')} por você${weak > 0 ? `, ${count(weak, 'marcado como fraco', 'marcados como fracos')}` : ''}.`,
+    saveClear: 'Salvar os rascunhos sem ressalva',
+    saved: (saved, waiting) =>
+      `${count(saved, 'card salvo', 'cards salvos')}.${waiting > 0 ? ` ${count(waiting, 'rascunho ficou', 'rascunhos ficaram')} para você olhar.` : ''}`,
+    reviewDrafts: 'Ver os rascunhos',
+    newRun: 'Nova leitura',
+  },
   drafts: {
     keep: 'Manter',
     question: 'Pergunta',

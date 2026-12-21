@@ -35,7 +35,8 @@ content at all.
 - Each text block has a role (main content, navigation, other), an optional heading, its text and
   a `hidden` flag computed from the rendered style. Open shadow roots are traversed.
 - The script does not click, dispatch events, navigate or make network requests. One page is
-  captured per user action; the app never crawls a site.
+  captured per user action; the app never crawls a site. (ADR 034 adds one bounded exception:
+  a course run, which opens the pages the user ticked on the course's own site.)
 - The host validates the returned data with a Zod schema and enforces size limits before use.
 - Blocks are labelled generically ("Main content", "Hidden content (3)", "Images (2)",
   "Navigation"). The capture review screen (F9) lets the user keep or cut each one.

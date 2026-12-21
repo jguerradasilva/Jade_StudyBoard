@@ -2,3 +2,4 @@
 export * from './v4';
 export * from './quality-v1';
 export * from './tutor-v1';
+export * from './course-v1';

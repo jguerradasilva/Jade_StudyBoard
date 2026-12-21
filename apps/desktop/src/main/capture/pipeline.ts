@@ -4,6 +4,8 @@
 import {
   assembleCapture,
   buildExtractExpression,
+  buildOutlineExpression,
+  type CourseReadResult,
   type CapturedPage,
   type Clock,
   type FrameInput,
@@ -13,7 +15,7 @@ import { nativeImage, type NativeImage, type WebContents, type WebFrameMain } fr
 
 import type { CapturedImageInfo, ScreenshotInfo, ScreenshotMode } from '../../shared/capture';
 import { decodeDataUrl, fitSize, readLimited, sliceTile, visiblePart } from './geometry';
-import type { PageCaptureResult, StoredImage } from './service';
+import type { PageCaptureResult, PageOutlineResult, StoredImage } from './service';
 import { isWebUrl } from '@jade/core';
 import { mainMessages } from '../messages';
 
@@ -421,5 +423,42 @@ export async function capturePage(
   } finally {
     // Clips and tiles scroll the page: put it back where the user had it.
     await scrollTo(contents.mainFrame, before.scrollX, before.scrollY).catch(() => undefined);
+  }
+}
+
+/**
+ * Reads the text of the page, for a course run (ADR 034). Unlike a capture it fetches no image
+ * and takes no screenshot, so the page is not scrolled.
+ */
+export async function readPageText(
+  contents: WebContents,
+  options: { clock: Clock },
+): Promise<CourseReadResult> {
+  const url = contents.getURL();
+  if (!isWebUrl(url)) return { ok: false, message: mainMessages().openPageFirst };
+  try {
+    const assembled = assembleCapture({
+      capturedAt: options.clock.now().toISOString(),
+      frames: await extractFrames(contents),
+    });
+    if (!assembled.ok) {
+      return { ok: false, message: mainMessages().cannotCapture(assembled.error) };
+    }
+    if (contents.getURL() !== url) return { ok: false, message: mainMessages().pageChanged };
+    return { ok: true, capture: assembled.capture };
+  } catch (error) {
+    return { ok: false, message: mainMessages().cannotCaptureBecause(messageOf(error)) };
+  }
+}
+
+/** Runs the outline script in the main frame of the page. Core reads what comes back. */
+export async function readPageOutline(contents: WebContents): Promise<PageOutlineResult> {
+  const url = contents.getURL();
+  if (!isWebUrl(url)) return { ok: false, message: mainMessages().openPageFirst };
+  try {
+    const raw = await runInFrame(contents.mainFrame, buildOutlineExpression(), 'Reading the page');
+    return { ok: true, url, raw };
+  } catch (error) {
+    return { ok: false, message: mainMessages().courseOutlineFailed(messageOf(error)) };
   }
 }

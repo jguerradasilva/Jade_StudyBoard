@@ -1,6 +1,6 @@
 // What the rest of the main process knows of the capture browser. No Electron here: the IPC
 // handlers are tested against a stand-in for this interface.
-import type { CapturedPage, ImageMediaType } from '@jade/core';
+import type { CapturedPage, CourseOpenResult, CourseReadResult, ImageMediaType } from '@jade/core';
 
 import type {
   CaptureBrowserState,
@@ -63,4 +63,16 @@ export interface CaptureBrowser extends WebPaneBrowser {
   capture: (screenshot: ScreenshotMode) => Promise<PageCaptureResult>;
   /** Reads a small text file, without cookies. For robots.txt. Throws when unreachable. */
   getText: (url: string) => Promise<{ status: number; text: string }>;
+  /**
+   * Loads an address in the browser on show and resolves once the page has settled, with the
+   * address it ended on. For a course run (ADR 034): the one place the app navigates by itself.
+   */
+  open: (url: string) => Promise<CourseOpenResult>;
+  /** Reads the text of the page on show: no images, no screenshot, and so no scrolling. */
+  readText: () => Promise<CourseReadResult>;
+  /** What the outline script returns in the main frame of the page on show, unread. */
+  outline: () => Promise<PageOutlineResult>;
 }
+
+export type PageOutlineResult =
+  { ok: true; url: string; raw: unknown } | { ok: false; message: string };

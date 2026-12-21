@@ -56,3 +56,4 @@ First ADRs to write: 001 build strategy (D16, D17), 002 monorepo and core bounda
 | [031](031-study-music.md) | Study music: YouTube Music and Spotify | accepted |
 | [032](032-google-sign-in.md) | Google sign-in in the desktop web panes | accepted |
 | [033](033-answer-sounds.md) | Answer sounds in a review | accepted |
+| [034](034-course-run.md) | Course run: an autonomous pass over the pages of a course | accepted |

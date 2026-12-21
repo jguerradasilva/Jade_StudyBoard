@@ -202,6 +202,23 @@ export const corePtBR: CoreMessages = {
     httpAddress: 'precisa ser um endereço http ou https',
     languageTag: 'precisa ser uma tag de idioma, como "en" ou "pt-BR"',
   },
+  course: {
+    busy: 'Já existe uma rodada de curso em andamento.',
+    noPages: 'Marque pelo menos uma página do curso.',
+    tooManyPages: (max: number) =>
+      `Uma rodada lê no máximo ${String(max)} páginas. Desmarque algumas e rode o restante depois.`,
+    otherSite: 'Uma rodada só lê páginas do site do curso.',
+    needsConsent: 'Confirme antes que você pode usar o conteúdo deste site para estudo pessoal.',
+    stopped: 'A rodada foi interrompida.',
+    leftSite: (title: string) =>
+      `"${title}" terminou em outro site, o que normalmente quer dizer que o curso pediu login. Entre na sua conta pelo navegador e comece a rodada de novo.`,
+    didNotLoad: 'A página não carregou.',
+    littleText: 'Quase não há texto nesta página: não há do que gerar cards.',
+    noQuestions: 'Nenhuma questão de múltipla escolha foi encontrada nesta página.',
+    answerNotShown: 'A página não mostra o gabarito: confira antes de manter.',
+    styleNotDescribed:
+      'Não foi possível descrever o estilo; o perfil recebeu só o que foi contado nas questões.',
+  },
   capture: {
     pageText: 'Texto da página',
     text: 'Texto',

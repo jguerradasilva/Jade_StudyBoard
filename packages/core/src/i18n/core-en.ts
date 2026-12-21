@@ -212,6 +212,23 @@ export const coreEn = {
     httpAddress: 'must be an http or https address',
     languageTag: 'must be a language tag such as "en" or "pt-BR"',
   },
+  course: {
+    busy: 'A course run is already going.',
+    noPages: 'Tick at least one page of the course.',
+    tooManyPages: (max: number) =>
+      `A run reads at most ${String(max)} pages. Untick some and run the rest afterwards.`,
+    otherSite: 'A run only reads pages of the site of the course.',
+    needsConsent: 'Confirm first that you may use the content of this site for personal study.',
+    stopped: 'The run was stopped.',
+    leftSite: (title: string) =>
+      `"${title}" ended on another site, which usually means the course asked to sign in. Sign in in the browser and start the run again.`,
+    didNotLoad: 'The page did not load.',
+    littleText: 'Almost no text on this page: nothing to draft from.',
+    noQuestions: 'No multiple-choice question was found on this page.',
+    answerNotShown: 'The page does not show the answer: check it before keeping.',
+    styleNotDescribed:
+      'The style could not be described; the profile got only what was counted in the questions.',
+  },
   capture: {
     pageText: 'Page text',
     text: 'Text',

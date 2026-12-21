@@ -63,14 +63,40 @@ export interface DraftTriage extends ReadableStore<DraftTriageState> {
   reset(draftId: string): void;
   /** Keeps every draft that is still undecided. */
   keepAllUndecided(): void;
+  /**
+   * Keeps the undecided drafts nothing objected to (`isClearDraft`). The others stay undecided,
+   * for the user to look at (ADR 034).
+   */
+  keepAllClear(): void;
   /** Replaces the content of a draft. An undecided draft that is edited becomes kept. */
   edit(draftId: string, card: DraftCard): EditResult;
   /** Replaces all drafts with new ones from the same capture (F20). */
   replaceAll(cards: readonly DraftCard[]): void;
   /** Saves the kept drafts to the collection and closes the capture (F11). */
   save(): Card[];
+  /**
+   * Saves the kept drafts and leaves the undecided ones waiting. The capture stays open while
+   * any is left (ADR 034).
+   */
+  saveKept(): Card[];
   /** Drops the capture and all its drafts. */
   discardAll(): void;
+}
+
+/**
+ * True for an undecided draft nothing objected to: the quality check did not call it weak, its
+ * excerpt is in the page, and no saved card or earlier draft asks almost the same thing. A draft
+ * that was never checked counts as clear.
+ */
+export function isClearDraft(
+  draft: Pick<TriageDraft, 'decision' | 'quality' | 'excerptFound' | 'similarTo'>,
+): boolean {
+  return (
+    draft.decision === 'undecided' &&
+    draft.quality?.verdict !== 'weak' &&
+    draft.excerptFound &&
+    draft.similarTo === null
+  );
 }
 
 function closer(a: SimilarCard | null, b: SimilarCard | null): SimilarCard | null {
@@ -169,6 +195,17 @@ export function createDraftTriage(options: { context: DbContext; captureId: stri
       reload();
     },
 
+    keepAllClear() {
+      if (!isOpen()) return;
+      context.db.transaction((tx) => {
+        const inner = { ...context, db: tx };
+        for (const draft of store.getState().drafts) {
+          if (isClearDraft(draft)) setDraftDecision(inner, draft.id, 'keep');
+        }
+      });
+      reload();
+    },
+
     edit(draftId, card) {
       const draft = store.getState().drafts.find((entry) => entry.id === draftId);
       if (!isOpen() || !draft) return { ok: false, issues: [coreMessages().drafting.draftClosed] };
@@ -195,6 +232,14 @@ export function createDraftTriage(options: { context: DbContext; captureId: stri
       if (!store.getState().canSave) return [];
       const saved = saveKeptDrafts(context, captureId);
       store.set(build('saved', [], saved));
+      return saved;
+    },
+
+    saveKept() {
+      if (!store.getState().canSave) return [];
+      const saved = saveKeptDrafts(context, captureId, { leaveUndecided: true });
+      const left = listDrafts(context, captureId);
+      store.set(left.length > 0 ? build('open', left, saved) : build('saved', [], saved));
       return saved;
     },
 
