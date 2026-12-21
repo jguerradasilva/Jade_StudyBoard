@@ -52,9 +52,14 @@ const IMAGES: Record<string, [number, number]> = {
   '/hidden-figure.png': [200, 80],
 };
 
+/** The pages of the fixture course, by name: nothing else of the folder is served. */
+const COURSE_PAGE = /^\/course\/(index|lesson-[123]|video|quiz-1|knowledge-check)\.html$/;
+
 export interface FixtureServers {
   lessonUrl: string;
   hostileUrl: string;
+  /** The page of a small course: lessons, a video page and two pages of questions (ADR 034). */
+  courseUrl: string;
   frameUrl: string;
   /** Paths requested from the page server, in order. */
   requests: string[];
@@ -84,6 +89,11 @@ export async function startFixtureServers(): Promise<FixtureServers> {
       html(response, read('lesson.html').replace('__FRAME_URL__', frameUrl));
     } else if (route === '/hostile.html') {
       html(response, read('hostile.html'));
+    } else if (route === '/course/locked.html') {
+      // A lesson the course does not show without a sign-in on another site (ADR 034).
+      response.writeHead(302, { location: frameUrl }).end();
+    } else if (COURSE_PAGE.test(route)) {
+      html(response, read(route.slice(1)));
     } else if (image) {
       response.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'no-store' });
       response.end(makePng(image[0], image[1], [15, 118, 110]));
@@ -96,6 +106,7 @@ export async function startFixtureServers(): Promise<FixtureServers> {
   return {
     lessonUrl: `${base}/lesson.html`,
     hostileUrl: `${base}/hostile.html`,
+    courseUrl: `${base}/course/index.html`,
     frameUrl,
     requests,
     close: () => {

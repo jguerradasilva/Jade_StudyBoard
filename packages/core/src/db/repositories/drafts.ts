@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, ne, sql } from 'drizzle-orm';
 
 import { capturedPageSchema, type CapturedPage } from '../../capture/capture';
 import {
@@ -255,8 +255,15 @@ function cardUrlFor(url: string | null): string | null {
  * Saves the kept drafts of a capture to its collection, in one action (F11). In one transaction:
  * the source is recorded, the kept drafts become cards in list order, and the capture with all
  * its drafts is removed. Each card keeps its source: address, section and excerpt (F12).
+ *
+ * With `leaveUndecided` (the quick triage of a course run, ADR 034), the drafts nobody decided on
+ * stay with the capture, waiting; the capture goes only when none is left.
  */
-export function saveKeptDrafts(context: DbContext, captureId: string): Card[] {
+export function saveKeptDrafts(
+  context: DbContext,
+  captureId: string,
+  options: { leaveUndecided?: boolean } = {},
+): Card[] {
   return context.db.transaction((tx) => {
     const inner = { ...context, db: tx };
     const capture = requireCapture(inner, captureId);
@@ -278,6 +285,12 @@ export function saveKeptDrafts(context: DbContext, captureId: string): Card[] {
         tags: card.tags,
       }));
       saved = createCards(inner, capture.collectionId, contents, { sourceId: source.id });
+    }
+    if (options.leaveUndecided) {
+      tx.delete(drafts)
+        .where(and(eq(drafts.captureId, captureId), ne(drafts.decision, 'undecided')))
+        .run();
+      if (listDrafts(inner, captureId).length > 0) return saved;
     }
     tx.delete(drafts).where(eq(drafts.captureId, captureId)).run();
     tx.delete(captures).where(eq(captures.id, captureId)).run();
